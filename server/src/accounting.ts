@@ -605,7 +605,8 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     if (!(await db.query(`SELECT 1 FROM staff WHERE id = $1 AND (role = 'streamer' OR streams)`, [sid])).rowCount) return reply.code(404).send({ error: 'Выберите стримера' });
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(b.start))) return reply.code(400).send({ error: 'Укажите дату и время начала эфира' });
     const mins = Math.trunc(Number(b.declared_min));
-    if (!Number.isFinite(mins) || mins < 1 || mins > 720) return reply.code(400).send({ error: 'Время эфира от 1 минуты до 12 часов' });
+    // Админ указывает любое время (переработка, перенос нескольких дней); 1000 ч — защита от опечатки
+    if (!Number.isFinite(mins) || mins < 1 || mins > 60000) return reply.code(400).send({ error: 'Время эфира от 1 минуты до 1000 часов' });
     const t = (await db.query(`SELECT ($1::timestamp AT TIME ZONE '${TZ}') AS s, to_char($1::timestamp, 'YYYY-MM-DD') AS day, to_char($1::timestamp, 'YYYY-MM') AS pm`, [String(b.start)]).catch(() => null))?.rows[0];
     if (!t) return reply.code(400).send({ error: 'Укажите дату и время начала эфира' });
     if (+t.s > Date.now() + 10 * 60_000) return reply.code(400).send({ error: 'Начало эфира не может быть в будущем' });
@@ -759,7 +760,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     if (!keepsClosed && (await isClosed(cur.pm))) return reply.code(409).send({ error: 'Месяц отчёта закрыт. Откройте месяц заново в Бухгалтерии, проверьте отчёт и закройте месяц снова.' });
     if (b.action === 'approve') {
       const min = b.minutes === undefined ? cur.declared_min : Math.trunc(Number(b.minutes));
-      if (!Number.isFinite(min) || min < 1 || min > 720) return reply.code(400).send({ error: 'Время от 1 до 720 минут' });
+      if (!Number.isFinite(min) || min < 1 || min > 60000) return reply.code(400).send({ error: 'Время от 1 минуты до 1000 часов' });
       await db.query(`UPDATE shift_reports SET status = 'approved', approved_min = $2, reviewed_by = $3, reviewed_at = now() WHERE id = $1`, [cur.id, min, me.id]);
     } else if (b.action === 'reject') {
       await db.query(`UPDATE shift_reports SET status = 'rejected', reject_reason = $2, reviewed_by = $3, reviewed_at = now() WHERE id = $1`, [cur.id, str(b.reason, 500) || null, me.id]);
