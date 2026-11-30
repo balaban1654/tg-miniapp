@@ -165,8 +165,9 @@ export async function teamleadPay(leadId: number, period: string, plan: KpiPlan)
   const allDone = members.length > 0 && members.every((x) => x.hoursDone && x.leadsDone);
   const allBonus = allDone ? plan.leadAll || 0 : 0;
   const bonus = members.reduce((a, x) => a + x.bonus, 0) + allBonus;
-  // Ручные премии и штрафы из «Бонусов и штрафов»: показываются тимлиду в окне «За что бонусы»
-  const adjItems = (await db.query(`SELECT kind, amount::float AS amount, comment FROM staff_adjustments WHERE staff_id = $1 AND period = $2 AND visible ORDER BY id`, [leadId, period])).rows as { kind: string; amount: number; comment: string | null }[];
+  // Ручные премии и штрафы из «Бонусов и штрафов»: все идут в сумму (как в «Сводке»), в окне «За что бонусы» комментарий — только если он открыт
+  // (у ручных записей админа комментарий скрыт — тогда просто «Премия» / «Штраф»)
+  const adjItems = (await db.query(`SELECT kind, amount::float AS amount, CASE WHEN visible THEN comment END AS comment FROM staff_adjustments WHERE staff_id = $1 AND period = $2 ORDER BY id`, [leadId, period])).rows as { kind: string; amount: number; comment: string | null }[];
   const adjBonus = r2(adjItems.filter((x) => x.kind === 'bonus').reduce((a, x) => a + x.amount, 0));
   const adjPenalty = r2(adjItems.filter((x) => x.kind === 'penalty').reduce((a, x) => a + x.amount, 0));
   const maxBonus = members.length * (plan.leadShift + plan.leadLeads) + (members.length ? plan.leadAll || 0 : 0);
