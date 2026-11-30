@@ -4710,7 +4710,7 @@ async function viewChats(){
   head.replaceChildren(el('span',{class:'mut'},'Выберите чат слева'));
   if(pendingChat){const id=pendingChat;pendingChat=null;await openChat(id)}
   poll=setInterval(()=>{loadList().catch(()=>{});loadThread().catch(()=>{})},6000);
-  return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Чаты поддержки'),me.role==='admin'||me.role==='teamlead'?el('button',{type:'button',class:'btn o s tpl-btn',onclick:()=>tplManager(tplLoad)},'Шаблоны'):null,el('span',{class:'mut sm'},me.role==='admin'?'Вы видите все чаты':'Новый клиент другого стримера открывается всем, если тот не ответил: через 15 минут после конца эфира или через 5 минут, если он не в эфире. Кто ответит первым, тому клиент и переходит')),wrap];
+  return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Чаты поддержки'),me.role==='admin'||me.role==='teamlead'?el('button',{type:'button',class:'btn o s tpl-btn',onclick:()=>tplManager(tplLoad)},'Шаблоны'):null,el('span',{class:'mut sm'},me.role==='admin'?'Вы видите все чаты':'Новый клиент другого стримера открывается всем, если тот не ответил: через 15 минут после конца эфира или через 10 минут, если он не в эфире. Кто ответит первым, тому клиент и переходит')),wrap];
 }
 
 const TRIG={start:'Нажал /start',no_reg:'Нет регистрации',no_deposit:'Регистрация без депозита',ftd:'Депозит получен',inactive:'Давно не заходил',withdrawal:'Успешный вывод средств'};
