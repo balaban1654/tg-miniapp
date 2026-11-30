@@ -2004,7 +2004,7 @@ function dxLeadPay(d){
     p.perAll?el('div',{class:'dx-row'},el('span',{},'Вся команда выполнила план (часы и FTD)'),el('b',{style:'color:'+(p.allDone?'var(--ok)':'var(--mut)')},p.allDone?'+'+usd0(p.allBonus):'пока нет')):null,
     el('div',{class:'dx-list'},...(p.members.length?p.members.map(m=>el('div',{class:'r',style:'align-items:center;gap:8px;flex-wrap:wrap'},
       el('span',{},m.name,el('em',{},hmin(m.hoursMin).replace(' мин','м')+' из '+Math.round(m.planMin/60)+' ч · FTD '+m.ftd+' из '+m.planLeads)),
-      el('span',{style:'display:inline-flex;gap:6px;align-items:center'},ok(m.shiftsDone,'смены'),ok(m.leadsDone,'лиды'),el('b',{},'+'+usd0(m.bonus))))):[el('div',{class:'mut sm'},'В вашей команде пока нет стримеров.')])));
+      el('span',{style:'display:inline-flex;gap:6px;align-items:center'},ok(m.hoursDone??m.shiftsDone,'смены'),ok(m.leadsDone,'лиды'),el('b',{},'+'+usd0(m.bonus))))):[el('div',{class:'mut sm'},'В вашей команде пока нет стримеров.')])));
 }
 
 /* ---------- МоноБанк API (админ): токен, счета и банки, общий баланс, пополнения ---------- */
@@ -3651,7 +3651,7 @@ async function kpiCardBlock(){
     el('span',{class:'mut sm'},adv.can?(adv.byRules?'Доступно: '+adv.needH+' ч и '+adv.needF+' FTD набраны':'Доступно: по минимальным ставкам набралось '+usd2(k.minTotal)):adv.byRules?advLeftText(adv,k.minTotal):'До аванса осталось '+usd2(adv.amount-k.minTotal)+' по минимальным ставкам'));
   return el('div',{class:'card kpi-card'},
     el('div',{class:'head'},el('h3',{style:'font-size:15px'},'Мой KPI · '+perLabel(k.period)),el('span',{class:'mut sm'},'считается только зачтённое время')),
-    pbRow('План по сменам',k.shifts+'/'+planShifts+' дн. · '+hmin(k.hoursMin)+' из '+plan.hours+' ч',k.hoursMin/k.planMin*100,k.shiftsDone,k.overtimeMin?'Переработал на '+hmin(k.overtimeMin)+': эти часы не оплачиваются, доплата на усмотрение руководителя':''),
+    pbRow('План по сменам',k.shifts+'/'+planShifts+' дн. · '+hmin(k.hoursMin)+' из '+plan.hours+' ч',k.hoursMin/k.planMin*100,k.hoursDone??k.shiftsDone,k.overtimeMin?'Переработал на '+hmin(k.overtimeMin)+': эти часы не оплачиваются, доплата на усмотрение руководителя':''),
     pbRow('План по лидам (FTD)',k.ftdCount+' из '+plan.leads,k.ftdCount/plan.leads*100,k.leadsDone),
     pbRow('Сегодня зачтено '+hmin(today)+' из '+plan.shiftH+' ч',toWhole?'ещё '+toWhole+' мин до целой смены':'смена закрыта',today/shiftMin*100,!toWhole),
     el('div',{class:'two-sums'},
@@ -3950,13 +3950,13 @@ async function accSum(){
   // В итоги входит и заработок клиентов за рефералов (ставка стримерам уже внутри их «Доп.»)
   const RF=d.ref||{earned:0,paid:0,n:0,rows:[]};
   const tot=R.reduce((a,r)=>a+r.kpi.total,0)+RF.earned,paid=R.reduce((a,r)=>a+r.kpi.paid,0)+RF.paid;
-  const tiles=el('div',{class:'kpis'},...[['Начислено за месяц',usd2(tot)],['Выплачено',usd2(paid)],['К выплате',usd2(tot-paid)],['Оба плана выполнили',(()=>{const S=R.filter(r=>r.staff.role==='streamer'||r.staff.streams);return S.filter(r=>r.kpi.shiftsDone&&r.kpi.leadsDone).length+' из '+S.length})()]].map(([a,b])=>el('div',{class:'kpi'},el('small',{},a),el('b',{style:'font-size:20px'},b))));
+  const tiles=el('div',{class:'kpis'},...[['Начислено за месяц',usd2(tot)],['Выплачено',usd2(paid)],['К выплате',usd2(tot-paid)],['Оба плана выполнили',(()=>{const S=R.filter(r=>r.staff.role==='streamer'||r.staff.streams);return S.filter(r=>(r.kpi.hoursDone??r.kpi.shiftsDone)&&r.kpi.leadsDone).length+' из '+S.length})()]].map(([a,b])=>el('div',{class:'kpi'},el('small',{},a),el('b',{style:'font-size:20px'},b))));
   const detail=el('div',{style:'display:grid;gap:12px'});
   const rows=R.map(r=>{const k=r.kpi;
     const tr=el('tr',{class:'rowc',tabindex:'0'},
       td(r.staff.name),
       el('td',{class:'n'},hmin(k.hoursMin),k.overtimeMin?el('div',{class:'sm',style:'color:var(--warn)'},'переработал +'+hmin(k.overtimeMin)):null),
-      td(k.shifts+'/'+(d.plan.hours/d.plan.shiftH),'n'),el('td',{title:k.hoursDone&&!k.shiftsDone?'Часы набраны, но FTD меньше '+d.plan.baseMinFtd+': ставка за часы минимальная':''},planPill(k.shiftsDone)),
+      td(k.shifts+'/'+(d.plan.hours/d.plan.shiftH),'n'),el('td',{title:k.hoursDone&&!k.shiftsDone?'Часы набраны, но FTD меньше '+d.plan.baseMinFtd+': ставка за часы минимальная':''},planPill(k.hoursDone??k.shiftsDone)),
       td(k.ftdCount,'n'),el('td',{},planPill(k.leadsDone)),
       el('td',{class:'n'},usd2(k.act.base),el('div',{class:'sm mut'},'ставка $'+k.act.baseRate)),
       el('td',{class:'n'},usd2(k.act.leadsPay),el('div',{class:'sm mut'},(k.payCount??k.ftdCount)+'×$'+k.act.price)),
@@ -4033,7 +4033,7 @@ async function accDetail(box,id){
   const dayTbl=k.dayRows.length?ctrT(table(['День (до 03:00)','FTD от $'+plan.day.min,'Бонус'],k.dayRows.map(x=>[td(new Date(x.d+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})),td(x.n+' из '+plan.day.count+(x.all>x.n?' (всего '+x.all+')':''),'n'),td(x.hit?'+$'+plan.day.bonus:'—','n')]),'')):el('div',{class:'mut sm'},'Дней с тремя и более FTD от $'+plan.day.min+' не было.');
   const pays=d.payouts.length?ctrT(table(['Выплата','Сумма','Заметка',''],d.payouts.map(p=>[td({advance:'Аванс',final:'Итоговая',extra:'Доплата'}[p.kind]+' · '+date(p.created_at)),td(usd2(p.amount),'n'),td(p.note||'—'),el('td',{style:'white-space:nowrap'},el('button',{class:'btn o s',type:'button',title:'Эта выплата за прошлый месяц: перенести её туда',onclick:async()=>{try{await api('/payouts/'+p.id,{method:'PATCH',body:{period:perShift(d.period,-1)}});toast('Выплата перенесена в '+perLabel(perShift(d.period,-1)));accRefresh()}catch(x){toast(x.message)}}},'← в '+perLabel(perShift(d.period,-1))),' ',el('button',{class:'btn o s',type:'button',onclick:async()=>{await api('/payouts/'+p.id,{method:'DELETE'});accRefresh()}},'Удалить'))]),'')):null;
   box.replaceChildren(el('div',{class:'detailc'},
-    el('div',{class:'head'},el('h3',{style:'font-size:15px'},'Разбор начисления: '+d.staff.name+', '+perLabel(d.period)),el('div',{style:'display:flex;gap:6px;align-items:center'},el('span',{class:'mut sm'},'смены'),planPill(k.shiftsDone),el('span',{class:'mut sm'},'лиды'),planPill(k.leadsDone))),
+    el('div',{class:'head'},el('h3',{style:'font-size:15px'},'Разбор начисления: '+d.staff.name+', '+perLabel(d.period)),el('div',{style:'display:flex;gap:6px;align-items:center'},el('span',{class:'mut sm'},'смены'),planPill(k.hoursDone??k.shiftsDone),el('span',{class:'mut sm'},'лиды'),planPill(k.leadsDone))),
     el('div',{class:'steps2'},steps),
     el('div',{class:'totalc'},el('span',{class:'mut'},'Итого начислено'),el('b',{class:'mono',style:'font-size:24px;color:var(--acc2)'},usd2(k.total))),
     el('div',{class:'totalc',style:'border:0;padding:0'},el('span',{class:'mut'},'Выплачено '+usd2(k.paid)),el('b',{class:'mono'},'К выплате '+usd2(k.due))),
