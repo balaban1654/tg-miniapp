@@ -2660,10 +2660,10 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
 </script>
 <script>
 /* Новогоднее оформление: падающий снег и гирлянда (Mini App — под шапкой, Office — над разделом), иней на главной кнопке Mini App.
-   Включено с 15 декабря по 15 января (по Киеву); админам — уже сейчас, для проверки. hunterNy(admin) можно вызывать сколько угодно раз */
+   Включено с 1 декабря по 1 февраля включительно (по Киеву); админам — уже сейчас, для проверки. hunterNy(admin) можно вызывать сколько угодно раз */
 (function(){
   var started=false;
-  function inSeason(){var d=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Kyiv'})),m=d.getMonth()+1,day=d.getDate();return (m===12&&day>=15)||(m===1&&day<=15)}
+  function inSeason(){var d=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Kyiv'})),m=d.getMonth()+1,day=d.getDate();return m===12||m===1||(m===2&&day===1)}
   function css(){
     var s=document.createElement('style');
     s.textContent=
