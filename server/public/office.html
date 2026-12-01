@@ -794,7 +794,7 @@ function drawActBar(){
   document.body.append(el('div',{id:'actBar',role:'status'},el('span',{},'Вы смотрите как '+me.name+' · '+(ROLE[me.role]||me.role)+'. Действия идут от его имени'),
     el('button',{class:'btn s',type:'button',onclick:()=>actAs(null)},'Вернуться к себе ('+me.actor.name+')')));
 }
-function showApp(){
+function showApp(){if(window.hunterNy&&me)hunterNy(me.role==='admin');
   if(me.totp===false&&['admin','teamlead'].includes(me.role)&&!me.actor){$('#login').hidden=true;$('#app').hidden=true;twofaDialog(true);return}
   document.querySelectorAll('.tf-overlay').forEach(x=>x.remove());
   $('#login').hidden=true;$('#app').hidden=false;
@@ -5759,6 +5759,54 @@ async function viewPostbacks(){
     note.textContent=n<1?'Подключаюсь к серверу…':'Сервер обновляется или нет связи. Пробую снова…';
     setTimeout(()=>boot(n+1),3000);
   }
+})();
+</script>
+<script>
+/* Новогоднее оформление: падающий снег и аватарка-шар (стеклянный блик, фиолетовая верхушка со звёздочкой, лёгкое покачивание).
+   Включено с 15 декабря по 15 января (по Киеву); админам — уже сейчас, для проверки. hunterNy(admin) можно вызывать сколько угодно раз */
+(function(){
+  var started=false;
+  function inSeason(){var d=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Kyiv'})),m=d.getMonth()+1,day=d.getDate();return (m===12&&day>=15)||(m===1&&day<=15)}
+  function css(){
+    var s=document.createElement('style');
+    s.textContent=
+      '.ny-snow{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}'+
+      '.ny-snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;will-change:transform;animation:nyFall linear infinite}'+
+      '@keyframes nyFall{0%{transform:translate3d(0,-10px,0)}25%{transform:translate3d(var(--sx),25vh,0)}50%{transform:translate3d(0,50vh,0)}75%{transform:translate3d(calc(var(--sx)*-1),75vh,0)}100%{transform:translate3d(0,105vh,0)}}'+
+      '.ny-orn{position:relative;display:inline-block;flex:none;transform-origin:50% -70%;animation:nySwing 3.6s ease-in-out infinite}'+
+      '@keyframes nySwing{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}'+
+      '.ny-orn .logo{box-shadow:0 0 0 1.5px rgba(255,255,255,.35),0 6px 18px rgba(155,92,255,.45)}'+
+      '.ny-glass{position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:2;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.55) 0 9%,rgba(255,255,255,.18) 16%,transparent 32%),radial-gradient(circle at 70% 82%,rgba(255,255,255,.14),transparent 38%),radial-gradient(circle at 50% 50%,transparent 60%,rgba(201,166,255,.22) 72%,rgba(255,255,255,.28) 100%)}'+
+      '.ny-cap{position:absolute;left:50%;bottom:100%;width:54%;margin-left:-27%;margin-bottom:-26%;pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}'+
+      '.ny-cap svg{display:block;width:100%;height:auto}'+
+      '.ny-thread{position:absolute;left:50%;bottom:100%;width:1.5px;height:30px;margin-left:-.75px;margin-bottom:16%;background:linear-gradient(rgba(233,220,255,0),rgba(233,220,255,.8));pointer-events:none;z-index:1}'+
+      'html[data-theme=light] .ny-snow i{background:#a9b8d4}'+
+      '@media (prefers-reduced-motion:reduce){.ny-snow{display:none}.ny-orn{animation:none}}';
+    document.head.appendChild(s);
+  }
+  var CAP='<svg viewBox="0 0 60 60"><defs><linearGradient id="nyC2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2ccff"/><stop offset=".45" stop-color="#9b5cff"/><stop offset="1" stop-color="#4b1fa8"/></linearGradient><radialGradient id="nyC2g"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>'+
+    '<circle cx="30" cy="10" r="9" fill="url(#nyC2g)" opacity=".35"/><path d="M30 4 l2.2 4.6 5 .6 -3.7 3.4 1 4.9 -4.5 -2.5 -4.5 2.5 1 -4.9 -3.7 -3.4 5 -.6z" fill="#ffe08a"/>'+
+    '<path d="M18 24 Q30 18 42 24 L40 38 Q30 41 20 38 Z" fill="url(#nyC2)"/><path d="M22 26 Q30 22 38 26" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
+  function dress(){
+    var list=document.querySelectorAll('.brand .logo');
+    for(var i=0;i<list.length;i++){var lg=list[i];if(lg.parentNode.classList.contains('ny-orn')||lg.closest('#login'))continue;
+      var w=document.createElement('span');w.className='ny-orn';lg.parentNode.insertBefore(w,lg);w.appendChild(lg);
+      var g=document.createElement('span');g.className='ny-glass';var c=document.createElement('span');c.className='ny-cap';c.innerHTML=CAP;var t=document.createElement('span');t.className='ny-thread';
+      w.appendChild(t);w.appendChild(g);w.appendChild(c)}
+  }
+  function snow(){
+    var L=document.createElement('div');L.className='ny-snow';L.setAttribute('aria-hidden','true');
+    var n=Math.round(Math.min(60,Math.max(28,innerWidth/14)));
+    for(var i=0;i<n;i++){var f=document.createElement('i'),s=1.5+Math.random()*3.5,d=9+Math.random()*12;
+      f.style.cssText='left:'+(Math.random()*100)+'%;width:'+s+'px;height:'+s+'px;opacity:'+(.35+Math.random()*.55)+';animation-duration:'+d+'s;animation-delay:-'+(Math.random()*d)+'s;--sx:'+(Math.random()*30-15)+'px'+(s>4?';filter:blur(.6px)':'');
+      L.appendChild(f)}
+    document.body.appendChild(L);
+  }
+  window.hunterNy=function(admin){
+    if(started||!(inSeason()||admin))return;started=true;
+    css();snow();dress();
+    new MutationObserver(function(){dress()}).observe(document.body,{childList:true,subtree:true});
+  };
 })();
 </script>
 </body>
