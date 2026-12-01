@@ -125,7 +125,8 @@ export interface KpiResult {
   hoursMin: number; // зачтённые минуты за месяц
   planMin: number;
   shifts: number; // смен = часы ÷ длина смены
-  ftdCount: number; // FTD, засчитанные стримеру в зарплату в этом месяце
+  ftdCount: number; // все FTD месяца (план, пороги ставки и цены, аванс)
+  refCount?: number; // из оплачиваемых в этом месяце — рефералы (идут отдельной ставкой)
   payCount: number;
   ftdAll?: number; // все FTD его лидов за месяц (для плана команды)
   smallN?: number; // FTD этого месяца, у которых депозиты лида ещё меньше plan.ftdMin (ждут додепа)
@@ -227,8 +228,10 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
       [staffId, period, String(plan.day.cutoffH), ftdMin, plan.ftdMinFrom || '2000-01-01'],
     )
   ).rows as { amount: number; ref: boolean; fm: string; qm: string | null; dkey: string | null }[];
+  // Оплачиваются (лиды, бонусы за FTD и дневной) — FTD, у которых сумма дошла в этом месяце; в количество FTD (план, пороги) — все FTD месяца
   const ftd = ftdRows.filter((f) => f.qm === period) as { amount: number; ref: boolean; dkey: string }[];
   const ftdAll = ftdRows.filter((f) => f.fm === period).length;
+  const refCount = ftd.filter((f) => f.ref).length;
   const smallN = ftdRows.filter((f) => f.fm === period && f.qm !== period && (f.qm === null || f.qm > period)).length;
   await birthdayBonus(staffId, period, plan);
   const adj = (await db.query(`SELECT kind, coalesce(sum(amount), 0)::float AS s FROM staff_adjustments WHERE staff_id = $1 AND period = $2 GROUP BY kind`, [staffId, period])).rows;
@@ -240,7 +243,7 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
   const paid = Number((await db.query(`SELECT coalesce(sum(amount), 0)::float AS s FROM staff_payouts WHERE staff_id = $1 AND period = $2`, [staffId, period])).rows[0].s);
 
   const planMin = plan.hours * 60;
-  const n = ftd.length;
+  const n = ftdAll;
   // Рефералы идут в FTD для плана и порогов цены (40, 50), но в «Лиды» не оплачиваются: за них отдельная ставка за реферала
   const nPay = ftd.filter((f) => !f.ref).length;
   // План по часам выполнен, только если ещё и FTD не меньше baseMinFtd: иначе часы оплачиваются по минимальной ставке
@@ -301,6 +304,7 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
     ftdCount: n,
     payCount: nPay,
     ftdAll,
+    refCount,
     smallN,
     ftdMin,
     shiftsDone,
