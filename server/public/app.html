@@ -2659,7 +2659,7 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
 })();
 </script>
 <script>
-/* Новогоднее оформление: падающий снег и аватарка-шар (стеклянный блик, фиолетовая верхушка со звёздочкой, лёгкое покачивание).
+/* Новогоднее оформление: падающий снег и аватарка-игрушка (фиолетовая верхушка со звёздочкой, ниточка, лёгкое покачивание).
    Включено с 15 декабря по 15 января (по Киеву); админам — уже сейчас, для проверки. hunterNy(admin) можно вызывать сколько угодно раз */
 (function(){
   var started=false;
@@ -2672,8 +2672,6 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
       '@keyframes nyFall{0%{transform:translate3d(0,-10px,0)}25%{transform:translate3d(var(--sx),25vh,0)}50%{transform:translate3d(0,50vh,0)}75%{transform:translate3d(calc(var(--sx)*-1),75vh,0)}100%{transform:translate3d(0,105vh,0)}}'+
       '.ny-orn{position:relative;display:inline-block;flex:none;transform-origin:50% -70%;animation:nySwing 3.6s ease-in-out infinite}'+
       '@keyframes nySwing{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}'+
-      '.ny-orn .logo{box-shadow:0 0 0 1.5px rgba(255,255,255,.35),0 6px 18px rgba(155,92,255,.45)}'+
-      '.ny-glass{position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:2;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.55) 0 9%,rgba(255,255,255,.18) 16%,transparent 32%),radial-gradient(circle at 70% 82%,rgba(255,255,255,.14),transparent 38%),radial-gradient(circle at 50% 50%,transparent 60%,rgba(201,166,255,.22) 72%,rgba(255,255,255,.28) 100%)}'+
       '.ny-cap{position:absolute;left:50%;bottom:100%;width:54%;margin-left:-27%;margin-bottom:-26%;pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}'+
       '.ny-cap svg{display:block;width:100%;height:auto}'+
       '.ny-thread{position:absolute;left:50%;bottom:100%;width:1.5px;height:30px;margin-left:-.75px;margin-bottom:16%;background:linear-gradient(rgba(233,220,255,0),rgba(233,220,255,.8));pointer-events:none;z-index:1}'+
@@ -2693,8 +2691,8 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
     var list=document.querySelectorAll('.brand .logo');
     for(var i=0;i<list.length;i++){var lg=list[i];if(lg.parentNode.classList.contains('ny-orn')||lg.closest('#login'))continue;
       var w=document.createElement('span');w.className='ny-orn';lg.parentNode.insertBefore(w,lg);w.appendChild(lg);
-      var g=document.createElement('span');g.className='ny-glass';var c=document.createElement('span');c.className='ny-cap';c.innerHTML=CAP;var t=document.createElement('span');t.className='ny-thread';
-      w.appendChild(t);w.appendChild(g);w.appendChild(c)}
+      var c=document.createElement('span');c.className='ny-cap';c.innerHTML=CAP;var t=document.createElement('span');t.className='ny-thread';
+      w.appendChild(t);w.appendChild(c)}
   }
   function snow(){
     var L=document.createElement('div');L.className='ny-snow';L.setAttribute('aria-hidden','true');
