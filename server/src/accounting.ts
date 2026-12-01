@@ -363,6 +363,40 @@ export async function moveContestBonusesToNov(): Promise<void> {
   await moveBonusesToNov('contest_nov_move_2',
     `staff_id IN (SELECT id FROM staff WHERE name = 'Дарья') AND (created_at AT TIME ZONE 'Europe/Kyiv')::date = '2026-12-01'
      AND (comment ILIKE '(30.11)%Индивидуальные условия%' OR comment ILIKE '4 FTD / daily%')`);
+  // Эти же бонусы могли быть выписаны сразу в ноябрь (тимлидер был на ноябре) — тогда первые два переноса их не нашли:
+  // ставим месяц ноябрь и дату 30.11, к закрытому ноябрю добавляем сумму только тех, что не вошли в ноябрьский расчёт при закрытии
+  await moveBonusesAny('contest_nov_move_3',
+    `(a.created_at AT TIME ZONE 'Europe/Kyiv')::date = '2026-12-01' AND (a.comment ILIKE 'Конкурс в период 27.11%'
+      OR (a.staff_id IN (SELECT id FROM staff WHERE name = 'Дарья') AND (a.comment ILIKE '(30.11)%Индивидуальные условия%' OR a.comment ILIKE '4 FTD / daily%')))`);
+}
+async function moveBonusesAny(key: string, where: string): Promise<void> {
+  if ((await db.query(`SELECT 1 FROM app_settings WHERE key = $1`, [key])).rowCount) return;
+  const closedAt = (await db.query(`SELECT closed_at FROM month_closes WHERE period = '2026-11'`)).rows[0]?.closed_at as Date | undefined;
+  const moved = (await db.query(
+    `WITH t AS (SELECT a.id, a.staff_id, a.amount::float AS amount, a.period AS old_p, a.created_at AS old_c FROM staff_adjustments a
+                 WHERE a.kind = 'bonus' AND a.period IN ('2026-11','2026-12') AND ${where}),
+          u AS (UPDATE staff_adjustments s SET period = '2026-11', created_at = (TIMESTAMP '2026-11-30 12:00' AT TIME ZONE 'Europe/Kyiv')
+                  FROM t WHERE s.id = t.id RETURNING t.staff_id, t.amount, t.old_p, t.old_c)
+     SELECT * FROM u`,
+  )).rows as { staff_id: number; amount: number; old_p: string; old_c: Date }[];
+  if (closedAt) {
+    const sum = new Map<number, number>();
+    // В расчёт при закрытии вошли ноябрьские бонусы, выписанные до закрытия; остальные добавляем
+    for (const m of moved) if (m.old_p === '2026-12' || new Date(m.old_c) > new Date(closedAt)) sum.set(m.staff_id, (sum.get(m.staff_id) ?? 0) + m.amount);
+    for (const [id, add] of sum) {
+      await db.query(
+        `UPDATE kpi_closed k SET data = k.data
+            || jsonb_build_object('adjBonus', round(((k.data->>'adjBonus')::numeric + $3)::numeric, 2),
+                                  'total', round(((k.data->>'total')::numeric + $3)::numeric, 2),
+                                  'fullTotal', round(((k.data->>'fullTotal')::numeric + $3)::numeric, 2),
+                                  'minTotal', round(((k.data->>'minTotal')::numeric + $3)::numeric, 2))
+          WHERE k.period = $1 AND k.staff_id = $2 AND (SELECT role FROM staff WHERE id = $2) <> 'admin'`,
+        ['2026-11', id, add],
+      );
+    }
+  }
+  console.log(`Бонусы перенесены в ноябрь (${key}): ${moved.length}`);
+  await db.query(`INSERT INTO app_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`, [key, String(moved.length)]);
 }
 async function moveBonusesToNov(key: string, where: string): Promise<void> {
   if ((await db.query(`SELECT 1 FROM app_settings WHERE key = $1`, [key])).rowCount) return;
