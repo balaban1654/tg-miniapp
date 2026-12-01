@@ -5777,8 +5777,8 @@ async function viewPostbacks(){
       '.ny-gar svg{display:block;width:100%;height:30px;overflow:visible}'+
       '.ny-gar .b{animation:nyTw 2.4s ease-in-out infinite}'+
       '@keyframes nyTw{0%,100%{opacity:1}45%{opacity:.35}55%{opacity:.4}}'+
-      '.hd>.ny-gar{top:100%}.ny-on .hd{margin-bottom:18px}'+
-      '#main>.ny-gar{top:0}.ny-on #main{position:relative;padding-top:40px}'+
+      'body>.ny-gar{position:fixed;z-index:45}.ny-on .hd{margin-bottom:18px}'+
+      '#main>.ny-gar{top:0;z-index:45}.ny-on #main{position:relative;padding-top:40px}'+
       'html[data-theme=light] .ny-snow i{background:#a9b8d4}'+
 '.ny-on .card.hero>.btn:not(.o),.ny-on .card.hero .btn.ny-main{position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),inset 0 0 18px rgba(220,235,255,.35),0 6px 20px rgba(155,92,255,.35)}'+
       '.ny-on .card.hero>.btn:not(.o)::before{content:"";position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2060%2060%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M0.0%200.0L43.3%207.9%20M15.2%202.8L33.2%20-8.8%20M15.2%202.8L28.0%2020.0%20M26.0%204.7L37.1%20-2.4%20M26.0%204.7L33.9%2015.3%20M35.5%206.5L40.5%203.3%20M35.5%206.5L39.0%2011.2%20M0.0%200.0L28.4%2028.1%20M10.0%209.8L29.4%2010.4%20M10.0%209.8L10.7%2029.3%20M17.1%2016.9L29.1%2017.2%20M17.1%2016.9L17.6%2028.9%20M23.3%2023.1L28.7%2023.2%20M23.3%2023.1L23.5%2028.5%20M0.0%200.0L8.0%2028.9%20M2.8%2010.1L15.3%2017.8%20M2.8%2010.1L-3.9%2023.1%20M4.8%2017.3L12.5%2022.0%20M4.8%2017.3L0.7%2025.3%20M6.6%2023.7L10.0%2025.8%20M6.6%2023.7L4.7%2027.3%22%20stroke-width%3D%221%22%20stroke-opacity%3D%22.7%22/%3E%3C/g%3E%3C/svg%3E") left top/44px 44px no-repeat,url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2060%2060%22%3E%3Cg%20transform%3D%22rotate%28180%2030%2030%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M0.0%200.0L43.3%207.9%20M15.2%202.8L33.2%20-8.8%20M15.2%202.8L28.0%2020.0%20M26.0%204.7L37.1%20-2.4%20M26.0%204.7L33.9%2015.3%20M35.5%206.5L40.5%203.3%20M35.5%206.5L39.0%2011.2%20M0.0%200.0L28.4%2028.1%20M10.0%209.8L29.4%2010.4%20M10.0%209.8L10.7%2029.3%20M17.1%2016.9L29.1%2017.2%20M17.1%2016.9L17.6%2028.9%20M23.3%2023.1L28.7%2023.2%20M23.3%2023.1L23.5%2028.5%20M0.0%200.0L8.0%2028.9%20M2.8%2010.1L15.3%2017.8%20M2.8%2010.1L-3.9%2023.1%20M4.8%2017.3L12.5%2022.0%20M4.8%2017.3L0.7%2025.3%20M6.6%2023.7L10.0%2025.8%20M6.6%2023.7L4.7%2027.3%22%20stroke-width%3D%221%22%20stroke-opacity%3D%22.7%22/%3E%3C/g%3E%3C/svg%3E") right bottom/44px 44px no-repeat;opacity:.75}'+
@@ -5810,12 +5810,15 @@ async function viewPostbacks(){
       s+=26+Math.random()*12;i++}
     g.innerHTML=html;
   }
-  function garFor(host){
-    var old=host.querySelector(':scope>.ny-gar'),W=Math.round(host.getBoundingClientRect().width);
+  function garFor(host,w){
+    var old=host.querySelector(':scope>.ny-gar'),W=Math.round(w||host.getBoundingClientRect().width);
     if(!W||(old&&old.dataset.w==W))return;if(old)old.remove();
     var el=document.createElement('div');el.className='ny-gar';el.dataset.w=W;el.setAttribute('aria-hidden','true');el.innerHTML=garSvg(W);host.appendChild(el);garBulbs(el.firstChild);
   }
-  function dress(){var h=document.querySelector('.hd')||document.getElementById('main');if(h)garFor(h)}
+  // Mini App: гирлянда на верхнем слое страницы под липкой шапкой — поверх любых блоков и текста, лампочки не обрезаются
+  function dress(){var hd=document.querySelector('.hd');
+    if(hd){var b=hd.getBoundingClientRect();garFor(document.body,b.width,b.left);var g=document.querySelector('body>.ny-gar');if(g){g.style.top=b.bottom+'px';g.style.left=b.left+'px';g.style.right='auto';g.style.width=b.width+'px'}return}
+    var m=document.getElementById('main');if(m)garFor(m)}
   function snow(){
     var L=document.createElement('div');L.className='ny-snow';L.setAttribute('aria-hidden','true');
     var n=Math.round(Math.min(60,Math.max(28,innerWidth/14)));
