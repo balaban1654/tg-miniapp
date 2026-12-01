@@ -355,6 +355,34 @@ export async function closeMonth(period: string, byStaffId: number | null): Prom
   return { streamers: calc.length, total: r2(calc.reduce((a, [, k]) => a + k.total, 0)) };
 }
 
+/** Разово (просьба владельца): бонусы за конкурс 27.11–30.11, выписанные 1 декабря, переносятся в ноябрь (30.11).
+ *  Если ноябрь уже закрыт, сумма бонуса добавляется к зафиксированному ноябрьскому расчёту сотрудника, остальное не пересчитывается */
+export async function moveContestBonusesToNov(): Promise<void> {
+  if ((await db.query(`SELECT 1 FROM app_settings WHERE key = 'contest_nov_move_1'`)).rowCount) return;
+  const moved = (await db.query(
+    `UPDATE staff_adjustments SET period = '2026-11', created_at = (TIMESTAMP '2026-11-30 12:00' AT TIME ZONE 'Europe/Kyiv')
+      WHERE period = '2026-12' AND kind = 'bonus' AND comment ILIKE 'Конкурс в период 27.11%' RETURNING staff_id, amount::float AS amount`,
+  )).rows as { staff_id: number; amount: number }[];
+  // Закрытый ноябрь не пересчитываем целиком: к зафиксированному расчёту добавляем только сумму бонуса (у админа зарплаты нет — не трогаем)
+  if (moved.length && (await isClosed('2026-11'))) {
+    const sum = new Map<number, number>();
+    for (const m of moved) sum.set(m.staff_id, (sum.get(m.staff_id) ?? 0) + m.amount);
+    for (const [id, add] of sum) {
+      await db.query(
+        `UPDATE kpi_closed k SET data = k.data
+            || jsonb_build_object('adjBonus', round(((k.data->>'adjBonus')::numeric + $3)::numeric, 2),
+                                  'total', round(((k.data->>'total')::numeric + $3)::numeric, 2),
+                                  'fullTotal', round(((k.data->>'fullTotal')::numeric + $3)::numeric, 2),
+                                  'minTotal', round(((k.data->>'minTotal')::numeric + $3)::numeric, 2))
+          WHERE k.period = $1 AND k.staff_id = $2 AND (SELECT role FROM staff WHERE id = $2) <> 'admin'`,
+        ['2026-11', id, add],
+      );
+    }
+  }
+  console.log(`Бонусы конкурса перенесены в ноябрь: ${moved.length}`);
+  await db.query(`INSERT INTO app_settings (key, value) VALUES ('contest_nov_move_1', $1) ON CONFLICT (key) DO NOTHING`, [String(moved.length)]);
+}
+
 /** Количество отчётов за месяц, которые ещё не проверены или не закончены */
 export async function unreviewed(period: string): Promise<number> {
   return Number((await db.query(`SELECT count(*)::int AS n FROM shift_reports WHERE status IN ('pending','live') AND to_char(day, 'YYYY-MM') = $1`, [period])).rows[0].n);

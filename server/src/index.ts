@@ -1,3 +1,4 @@
+import { moveContestBonusesToNov } from './accounting.js';
 import { setPlanReportApp, startPlanReport } from './planReport.js';
 import { startBlockCheck } from './leadblock.js';
 import { monoHookRoutes, startMonoWorker } from './mono.js';
@@ -33,6 +34,7 @@ process.on('uncaughtException', (e) => app.log.error(e, 'Необработан�
 await app.register(cookie);
 
 await migrate();
+await moveContestBonusesToNov().catch((e) => console.error('Перенос бонусов конкурса:', e));
 await ensureAdmin();
 await seedDefaultRules();
 await seedTemplates();
