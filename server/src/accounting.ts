@@ -368,6 +368,22 @@ export async function moveContestBonusesToNov(): Promise<void> {
   await moveBonusesAny('contest_nov_move_3',
     `(a.created_at AT TIME ZONE 'Europe/Kyiv')::date = '2026-12-01' AND (a.comment ILIKE 'Конкурс в период 27.11%'
       OR (a.staff_id IN (SELECT id FROM staff WHERE name = 'Дарья') AND (a.comment ILIKE '(30.11)%Индивидуальные условия%' OR a.comment ILIKE '4 FTD / daily%')))`);
+  // Четвёртый заход: шире поиск (без первой буквы — регистр кириллицы в базе может не сравниваться, любое имя сотрудника),
+  // и в лог — какие бонусы от 30.11–02.12 есть до и после, чтобы увидеть результат в логе деплоя
+  const v4 = !(await db.query(`SELECT 1 FROM app_settings WHERE key = 'contest_nov_move_4'`)).rowCount;
+  if (v4) await logDec1Bonuses('до');
+  await moveBonusesAny('contest_nov_move_4',
+    `(a.created_at AT TIME ZONE 'Europe/Kyiv')::date = '2026-12-01' AND (a.comment LIKE '%онкурс%' OR a.comment LIKE '%ндивидуальн%услови%' OR a.comment LIKE '%FTD%daily%')`);
+  if (v4) await logDec1Bonuses('после');
+}
+async function logDec1Bonuses(when: string): Promise<void> {
+  const r = (await db.query(
+    `SELECT a.id, s.name, a.period, to_char(a.created_at AT TIME ZONE 'Europe/Kyiv', 'DD.MM HH24:MI') AS d, a.amount::float AS amount, left(coalesce(a.comment, ''), 40) AS c
+       FROM staff_adjustments a JOIN staff s ON s.id = a.staff_id
+      WHERE a.kind = 'bonus' AND a.created_at >= TIMESTAMP '2026-11-30 00:00' AT TIME ZONE 'Europe/Kyiv' AND a.created_at < TIMESTAMP '2026-12-03 00:00' AT TIME ZONE 'Europe/Kyiv'
+      ORDER BY a.id`)).rows;
+  console.log(`Бонусы 30.11–02.12 ${when} переноса: ${r.length}`);
+  for (const x of r) console.log(`Бонус #${x.id} ${x.name} · месяц ${x.period} · ${x.d} · $${x.amount} · ${x.c}`);
 }
 async function moveBonusesAny(key: string, where: string): Promise<void> {
   if ((await db.query(`SELECT 1 FROM app_settings WHERE key = $1`, [key])).rowCount) return;

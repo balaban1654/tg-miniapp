@@ -66,3 +66,10 @@ jobs:
         run: |
           ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
             "cd /opt/hunter && docker compose -f docker-compose.prod.yml up -d --build && docker image prune -f && { docker builder prune -f --filter until=72h >/dev/null 2>&1 || true; df -h / | tail -1; }"
+
+      - name: Разовые переносы при запуске (строки «Бонус…» из лога)
+        run: |
+          sleep 40
+          ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
+            "cd /opt/hunter && docker compose -f docker-compose.prod.yml logs --since 10m server 2>&1 | grep 'Бонус' || echo 'строк о бонусах нет'"
+
