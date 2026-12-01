@@ -358,10 +358,17 @@ export async function closeMonth(period: string, byStaffId: number | null): Prom
 /** Разово (просьба владельца): бонусы за конкурс 27.11–30.11, выписанные 1 декабря, переносятся в ноябрь (30.11).
  *  Если ноябрь уже закрыт, сумма бонуса добавляется к зафиксированному ноябрьскому расчёту сотрудника, остальное не пересчитывается */
 export async function moveContestBonusesToNov(): Promise<void> {
-  if ((await db.query(`SELECT 1 FROM app_settings WHERE key = 'contest_nov_move_1'`)).rowCount) return;
+  await moveBonusesToNov('contest_nov_move_1', `comment ILIKE 'Конкурс в период 27.11%'`);
+  // Ещё два бонуса Дарьи за ноябрь, выписанные 1 декабря
+  await moveBonusesToNov('contest_nov_move_2',
+    `staff_id IN (SELECT id FROM staff WHERE name = 'Дарья') AND (created_at AT TIME ZONE 'Europe/Kyiv')::date = '2026-12-01'
+     AND (comment ILIKE '(30.11)%Индивидуальные условия%' OR comment ILIKE '4 FTD / daily%')`);
+}
+async function moveBonusesToNov(key: string, where: string): Promise<void> {
+  if ((await db.query(`SELECT 1 FROM app_settings WHERE key = $1`, [key])).rowCount) return;
   const moved = (await db.query(
     `UPDATE staff_adjustments SET period = '2026-11', created_at = (TIMESTAMP '2026-11-30 12:00' AT TIME ZONE 'Europe/Kyiv')
-      WHERE period = '2026-12' AND kind = 'bonus' AND comment ILIKE 'Конкурс в период 27.11%' RETURNING staff_id, amount::float AS amount`,
+      WHERE period = '2026-12' AND kind = 'bonus' AND ${where} RETURNING staff_id, amount::float AS amount`,
   )).rows as { staff_id: number; amount: number }[];
   // Закрытый ноябрь не пересчитываем целиком: к зафиксированному расчёту добавляем только сумму бонуса (у админа зарплаты нет — не трогаем)
   if (moved.length && (await isClosed('2026-11'))) {
@@ -379,8 +386,8 @@ export async function moveContestBonusesToNov(): Promise<void> {
       );
     }
   }
-  console.log(`Бонусы конкурса перенесены в ноябрь: ${moved.length}`);
-  await db.query(`INSERT INTO app_settings (key, value) VALUES ('contest_nov_move_1', $1) ON CONFLICT (key) DO NOTHING`, [String(moved.length)]);
+  console.log(`Бонусы перенесены в ноябрь (${key}): ${moved.length}`);
+  await db.query(`INSERT INTO app_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`, [key, String(moved.length)]);
 }
 
 /** Количество отчётов за месяц, которые ещё не проверены или не закончены */
