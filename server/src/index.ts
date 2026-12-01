@@ -1,3 +1,4 @@
+import { logChatOpen } from './office.js';
 import { moveContestBonusesToNov } from './accounting.js';
 import { setPlanReportApp, startPlanReport } from './planReport.js';
 import { startBlockCheck } from './leadblock.js';
@@ -35,6 +36,7 @@ await app.register(cookie);
 
 await migrate();
 await moveContestBonusesToNov().catch((e) => console.error('Перенос бонусов конкурса:', e));
+await logChatOpen().catch((e) => console.error('Разбор чатов:', e));
 await ensureAdmin();
 await seedDefaultRules();
 await seedTemplates();

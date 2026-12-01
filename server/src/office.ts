@@ -112,6 +112,23 @@ function takeOpen(d: string, col: string): string {
         coalesce((SELECT max(r.ended_at) FROM shift_reports r WHERE r.staff_id = ${col}), '-infinity'::timestamptz) + interval '15 minutes')`;
 }
 
+/** Разбор при запуске (временно): почему чаты новых клиентов не открылись всем — в лог деплоя */
+export async function logChatOpen(): Promise<void> {
+  const r = (await db.query(
+    `SELECT d.tg_id, d.status, d.lead_role, o.name AS owner, o.role AS orole,
+            EXISTS (SELECT 1 FROM shift_reports r WHERE r.staff_id = d.owner_id AND r.status = 'live') AS live,
+            to_char((SELECT max(r.ended_at) FROM shift_reports r WHERE r.staff_id = d.owner_id) AT TIME ZONE 'Europe/Kyiv', 'DD.MM HH24:MI') AS ended,
+            to_char((SELECT min(m.created_at) FROM messages m WHERE m.tg_id = d.tg_id AND m.direction = 'in'
+              AND m.id > coalesce((SELECT max(x.id) FROM messages x WHERE x.tg_id = d.tg_id AND x.direction = 'out' AND x.staff_id = d.owner_id), 0)) AT TIME ZONE 'Europe/Kyiv', 'DD.MM HH24:MI') AS first_in,
+            (SELECT count(*) FROM messages x WHERE x.tg_id = d.tg_id AND x.direction = 'out')::int AS outs,
+            ${takeOpen('d', 'd.owner_id')} AS open
+       FROM leads d JOIN staff o ON o.id = d.owner_id
+      WHERE EXISTS (SELECT 1 FROM messages m WHERE m.tg_id = d.tg_id AND m.direction = 'in' AND m.created_at > now() - interval '8 hours')
+      ORDER BY d.tg_id`)).rows;
+  console.log(`Чаты за 8 ч: ${r.length}`);
+  for (const x of r) console.log(`Чат ${String(x.tg_id).slice(-4)} · владелец ${x.owner} (${x.orole}) · статус ${x.status}/${x.lead_role ?? 'lead'} · эфир ${x.live ? 'идёт' : 'нет'} · конец эфира ${x.ended ?? '—'} · ждёт с ${x.first_in ?? '—'} · ответов ${x.outs} · открыт ${x.open ? 'да' : 'нет'}`);
+}
+
 /** Чаты видят: админ все. Стример видит своих, неразобранных (без владельца) и чужих новых, открытых по правилам takeOpen */
 function chatScope(me: Staff, col: string): string {
   if (me.role === 'admin') return 'TRUE';
