@@ -16,6 +16,8 @@ export interface KpiPlan {
   baseLow: number; // ставка, если смены не выполнены
   baseMinFtd: number; // полная ставка за часы только при стольких FTD за месяц и больше; иначе минимальная (0 — без условия)
   baseLowMinFtd?: number; // минимальная ставка за часы только при стольких FTD за месяц и больше; меньше - часы не оплачиваются (0 — без условия)
+  ftdMin?: number; // FTD идёт в зарплату стримеру, только когда депозиты лида (FTD и додепы, от этого FTD) в сумме дошли до стольких $; в план команды — сразу (0 — без условия)
+  ftdMinFrom?: string; // с какой даты (по Киеву) действует ftdMin; FTD раньше — как прежде, по дате FTD
   price: number; // цена за лида
   priceLow: number; // цена за лида, если план по лидам не выполнен
   tiers: { from: number; price: number }[]; // повышенные цены за всех лидов месяца
@@ -53,6 +55,8 @@ export const DEFAULT_PLAN: KpiPlan = {
   base: 500,
   baseLow: 300,
   baseMinFtd: 15,
+  ftdMin: 45,
+  ftdMinFrom: '2026-12-01',
   price: 8,
   priceLow: 3,
   tiers: [
@@ -121,8 +125,11 @@ export interface KpiResult {
   hoursMin: number; // зачтённые минуты за месяц
   planMin: number;
   shifts: number; // смен = часы ÷ длина смены
-  ftdCount: number;
-  payCount: number; // из них оплачиваются как лиды (без рефералов)
+  ftdCount: number; // FTD, засчитанные стримеру в зарплату в этом месяце
+  payCount: number;
+  ftdAll?: number; // все FTD его лидов за месяц (для плана команды)
+  smallN?: number; // FTD этого месяца, у которых депозиты лида ещё меньше plan.ftdMin (ждут додепа)
+  ftdMin?: number; // из них оплачиваются как лиды (без рефералов)
   shiftsDone: boolean;
   hoursDone?: boolean; // часы по плану набраны (полная ставка ещё требует FTD не меньше plan.baseMinFtd)
   lowOk?: boolean; // FTD хватает на минимальную ставку (plan.baseLowMinFtd)
@@ -199,15 +206,30 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
   const hoursMin = Number(
     (await db.query(`SELECT coalesce(sum(approved_min), 0)::int AS m FROM shift_reports WHERE staff_id = $1 AND status = 'approved' AND NOT team AND to_char(day, 'YYYY-MM') = $2`, [staffId, period])).rows[0].m,
   );
-  const ftd = (
+  // FTD в зарплату стримеру засчитывается, когда депозиты лида (этот FTD и додепы после него) в сумме дошли до plan.ftdMin:
+  // месяц и день — по депозиту, на котором сумма дошла. FTD до plan.ftdMinFrom — как прежде, по дате FTD
+  const ftdMin = Number(plan.ftdMin ?? 0) || 0;
+  const ftdRows = (
     await db.query(
-      `SELECT coalesce(e.amount, 0)::float AS amount, (d.referrer_id IS NOT NULL) AS ref,
-              to_char((e.created_at AT TIME ZONE '${TZ}') - ($3 || ' hours')::interval, 'YYYY-MM-DD') AS dkey
-         FROM events e JOIN leads d ON d.tg_id = e.tg_id
-        WHERE d.owner_id = $1 AND d.lead_role = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1' AND to_char(e.created_at AT TIME ZONE '${TZ}', 'YYYY-MM') = $2`,
-      [staffId, period, String(plan.day.cutoffH)],
+      `WITH f AS (
+         SELECT e.id, e.created_at, coalesce(e.amount, 0)::float AS amount, (d.referrer_id IS NOT NULL) AS ref,
+                to_char(e.created_at AT TIME ZONE '${TZ}', 'YYYY-MM') AS fm,
+                CASE WHEN $4::numeric <= 0 OR e.created_at < (($5::date)::timestamp AT TIME ZONE '${TZ}') THEN e.created_at
+                     ELSE (SELECT x.created_at FROM (SELECT y.created_at, sum(coalesce(y.amount, 0)) OVER (ORDER BY y.created_at, y.id) AS run
+                                                       FROM events y WHERE y.tg_id = e.tg_id AND y.type IN ('ftd','dep') AND (y.created_at, y.id) >= (e.created_at, e.id)) x
+                            WHERE x.run >= $4::numeric ORDER BY x.created_at LIMIT 1) END AS qat
+           FROM events e JOIN leads d ON d.tg_id = e.tg_id
+          WHERE d.owner_id = $1 AND d.lead_role = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
+            AND e.created_at < ((to_date($2, 'YYYY-MM') + interval '1 month')::timestamp AT TIME ZONE '${TZ}'))
+       SELECT amount, ref, fm, to_char(qat AT TIME ZONE '${TZ}', 'YYYY-MM') AS qm,
+              to_char((qat AT TIME ZONE '${TZ}') - ($3 || ' hours')::interval, 'YYYY-MM-DD') AS dkey
+         FROM f WHERE fm = $2 OR to_char(qat AT TIME ZONE '${TZ}', 'YYYY-MM') = $2`,
+      [staffId, period, String(plan.day.cutoffH), ftdMin, plan.ftdMinFrom || '2000-01-01'],
     )
-  ).rows as { amount: number; ref: boolean; dkey: string }[];
+  ).rows as { amount: number; ref: boolean; fm: string; qm: string | null; dkey: string | null }[];
+  const ftd = ftdRows.filter((f) => f.qm === period) as { amount: number; ref: boolean; dkey: string }[];
+  const ftdAll = ftdRows.filter((f) => f.fm === period).length;
+  const smallN = ftdRows.filter((f) => f.fm === period && f.qm !== period && (f.qm === null || f.qm > period)).length;
   await birthdayBonus(staffId, period, plan);
   const adj = (await db.query(`SELECT kind, coalesce(sum(amount), 0)::float AS s FROM staff_adjustments WHERE staff_id = $1 AND period = $2 GROUP BY kind`, [staffId, period])).rows;
   const adjBonus = Number(adj.find((x) => x.kind === 'bonus')?.s ?? 0);
@@ -278,6 +300,9 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
     shifts: Math.floor(hoursMin / (plan.shiftH * 60)),
     ftdCount: n,
     payCount: nPay,
+    ftdAll,
+    smallN,
+    ftdMin,
     shiftsDone,
     hoursDone,
     lowOk,
@@ -541,6 +566,8 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
       baseLow: n(b.baseLow, cur.baseLow),
       baseMinFtd: n(b.baseMinFtd, cur.baseMinFtd, 0, 10000),
       baseLowMinFtd: n(b.baseLowMinFtd, cur.baseLowMinFtd ?? 0, 0, 10000),
+      ftdMin: n(b.ftdMin, cur.ftdMin ?? 0, 0, 1e6),
+      ftdMinFrom: cur.ftdMinFrom,
       price: n(b.price, cur.price),
       priceLow: n(b.priceLow, cur.priceLow),
       tiers: Array.isArray(b.tiers) ? b.tiers.map((t: any) => ({ from: n(t.from, 0), price: n(t.price, 0) })).filter((t: any) => t.from > 0) : cur.tiers,
@@ -1758,6 +1785,8 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
           baseMin: k.min.base,
           baseFull: k.full.base,
           leadsPaid: k.payCount,
+          smallN: k.smallN ?? 0,
+          ftdMin: k.ftdMin ?? 0,
           leadsMin: k.min.leadsPay,
           leadsFull: k.full.leadsPay,
           ftdBonus: k.ftdBonus,
@@ -2111,12 +2140,14 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
       blockedBy,
       colleagues,
       // Общий план команды (как кольца у админа): депозиты и FTD всей команды за месяц против целей компании
-      team: { ftd: k.ftdCount + colRows.reduce((a, c) => a + (ftdBy.get(c.id) ?? 0), 0), ftdGoal: plan.goals.ftd, deposits: teamDeposits, depositsGoal: plan.goals.deposits },
+      team: { ftd: (k.ftdAll ?? k.ftdCount) + colRows.reduce((a, c) => a + (ftdBy.get(c.id) ?? 0), 0), ftdGoal: plan.goals.ftd, deposits: teamDeposits, depositsGoal: plan.goals.deposits },
       salary: {
         period: refMonth,
         base: [k.min.base, k.full.base],
         leads: [k.min.leadsPay, k.full.leadsPay],
         leadsN: k.payCount,
+        smallN: k.smallN ?? 0,
+        ftdMin: k.ftdMin ?? 0,
         shifts: k.shifts,
         ftdBonus: k.ftdBonus,
         dayBonus: k.dayBonus,
