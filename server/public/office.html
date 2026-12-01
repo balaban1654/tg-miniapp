@@ -5762,7 +5762,7 @@ async function viewPostbacks(){
 })();
 </script>
 <script>
-/* Новогоднее оформление: падающий снег и аватарка-игрушка (фиолетовая верхушка со звёздочкой, ниточка, лёгкое покачивание).
+/* Новогоднее оформление: падающий снег и гирлянда (Mini App — под шапкой, Office — над разделом), иней на главной кнопке Mini App.
    Включено с 15 декабря по 15 января (по Киеву); админам — уже сейчас, для проверки. hunterNy(admin) можно вызывать сколько угодно раз */
 (function(){
   var started=false;
@@ -5773,30 +5773,49 @@ async function viewPostbacks(){
       '.ny-snow{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}'+
       '.ny-snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;will-change:transform;animation:nyFall linear infinite}'+
       '@keyframes nyFall{0%{transform:translate3d(0,-10px,0)}25%{transform:translate3d(var(--sx),25vh,0)}50%{transform:translate3d(0,50vh,0)}75%{transform:translate3d(calc(var(--sx)*-1),75vh,0)}100%{transform:translate3d(0,105vh,0)}}'+
-      '.ny-orn{position:relative;display:inline-block;flex:none;transform-origin:50% -70%;animation:nySwing 3.6s ease-in-out infinite}'+
-      '@keyframes nySwing{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}'+
-      '.ny-cap{position:absolute;left:50%;bottom:100%;width:54%;margin-left:-27%;margin-bottom:-26%;pointer-events:none;z-index:3;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}'+
-      '.ny-cap svg{display:block;width:100%;height:auto}'+
-      '.ny-thread{position:absolute;left:50%;bottom:100%;width:1.5px;height:30px;margin-left:-.75px;margin-bottom:16%;background:linear-gradient(rgba(233,220,255,0),rgba(233,220,255,.8));pointer-events:none;z-index:1}'+
+      '.ny-gar{position:absolute;left:0;right:0;height:30px;pointer-events:none;z-index:6;overflow:visible}'+
+      '.ny-gar svg{display:block;width:100%;height:30px;overflow:visible}'+
+      '.ny-gar .b{animation:nyTw 2.4s ease-in-out infinite}'+
+      '@keyframes nyTw{0%,100%{opacity:1}45%{opacity:.35}55%{opacity:.4}}'+
+      '.hd>.ny-gar{top:100%}.ny-on .hd{margin-bottom:18px}'+
+      '#main>.ny-gar{top:0}.ny-on #main{position:relative;padding-top:40px}'+
       'html[data-theme=light] .ny-snow i{background:#a9b8d4}'+
 '.ny-on .card.hero>.btn:not(.o),.ny-on .card.hero .btn.ny-main{position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),inset 0 0 18px rgba(220,235,255,.35),0 6px 20px rgba(155,92,255,.35)}'+
       '.ny-on .card.hero>.btn:not(.o)::before{content:"";position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2060%2060%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M0.0%200.0L43.3%207.9%20M15.2%202.8L33.2%20-8.8%20M15.2%202.8L28.0%2020.0%20M26.0%204.7L37.1%20-2.4%20M26.0%204.7L33.9%2015.3%20M35.5%206.5L40.5%203.3%20M35.5%206.5L39.0%2011.2%20M0.0%200.0L28.4%2028.1%20M10.0%209.8L29.4%2010.4%20M10.0%209.8L10.7%2029.3%20M17.1%2016.9L29.1%2017.2%20M17.1%2016.9L17.6%2028.9%20M23.3%2023.1L28.7%2023.2%20M23.3%2023.1L23.5%2028.5%20M0.0%200.0L8.0%2028.9%20M2.8%2010.1L15.3%2017.8%20M2.8%2010.1L-3.9%2023.1%20M4.8%2017.3L12.5%2022.0%20M4.8%2017.3L0.7%2025.3%20M6.6%2023.7L10.0%2025.8%20M6.6%2023.7L4.7%2027.3%22%20stroke-width%3D%221%22%20stroke-opacity%3D%22.7%22/%3E%3C/g%3E%3C/svg%3E") left top/44px 44px no-repeat,url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2060%2060%22%3E%3Cg%20transform%3D%22rotate%28180%2030%2030%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M0.0%200.0L43.3%207.9%20M15.2%202.8L33.2%20-8.8%20M15.2%202.8L28.0%2020.0%20M26.0%204.7L37.1%20-2.4%20M26.0%204.7L33.9%2015.3%20M35.5%206.5L40.5%203.3%20M35.5%206.5L39.0%2011.2%20M0.0%200.0L28.4%2028.1%20M10.0%209.8L29.4%2010.4%20M10.0%209.8L10.7%2029.3%20M17.1%2016.9L29.1%2017.2%20M17.1%2016.9L17.6%2028.9%20M23.3%2023.1L28.7%2023.2%20M23.3%2023.1L23.5%2028.5%20M0.0%200.0L8.0%2028.9%20M2.8%2010.1L15.3%2017.8%20M2.8%2010.1L-3.9%2023.1%20M4.8%2017.3L12.5%2022.0%20M4.8%2017.3L0.7%2025.3%20M6.6%2023.7L10.0%2025.8%20M6.6%2023.7L4.7%2027.3%22%20stroke-width%3D%221%22%20stroke-opacity%3D%22.7%22/%3E%3C/g%3E%3C/svg%3E") right bottom/44px 44px no-repeat;opacity:.75}'+
       '.ny-on .card.hero>.btn:not(.o)::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,#fff 0 1.3px,transparent 2px) 18% 28%/7px 7px no-repeat,radial-gradient(circle,#fff 0 1px,transparent 1.7px) 34% 74%/6px 6px no-repeat,radial-gradient(circle,#fff 0 1.4px,transparent 2.2px) 71% 24%/8px 8px no-repeat,radial-gradient(circle,#fff 0 1px,transparent 1.7px) 84% 70%/6px 6px no-repeat,linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%) -60% 0/45% 100% no-repeat;animation:nyGlint 4.5s ease-in-out infinite}'+
       '@keyframes nyGlint{0%,50%{background-position:18% 28%,34% 74%,71% 24%,84% 70%,-60% 0;opacity:.45}60%{opacity:1}85%{background-position:18% 28%,34% 74%,71% 24%,84% 70%,160% 0;opacity:1}100%{background-position:18% 28%,34% 74%,71% 24%,84% 70%,160% 0;opacity:.45}}'+
       '@media (prefers-reduced-motion:reduce){.ny-on .card.hero>.btn:not(.o)::after{animation:none}}'+
-      '@media (prefers-reduced-motion:reduce){.ny-snow{display:none}.ny-orn{animation:none}}';
+      '@media (prefers-reduced-motion:reduce){.ny-snow{display:none}.ny-gar .b{animation:none}}';
     document.head.appendChild(s);
   }
-  var CAP='<svg viewBox="0 0 60 60"><defs><linearGradient id="nyC2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2ccff"/><stop offset=".45" stop-color="#9b5cff"/><stop offset="1" stop-color="#4b1fa8"/></linearGradient><radialGradient id="nyC2g"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>'+
-    '<circle cx="30" cy="10" r="9" fill="url(#nyC2g)" opacity=".35"/><path d="M30 4 l2.2 4.6 5 .6 -3.7 3.4 1 4.9 -4.5 -2.5 -4.5 2.5 1 -4.9 -3.7 -3.4 5 -.6z" fill="#ffe08a"/>'+
-    '<path d="M18 24 Q30 18 42 24 L40 38 Q30 41 20 38 Z" fill="url(#nyC2)"/><path d="M22 26 Q30 22 38 26" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
-  function dress(){
-    var list=document.querySelectorAll('.brand .logo');
-    for(var i=0;i<list.length;i++){var lg=list[i];if(lg.parentNode.classList.contains('ny-orn')||lg.closest('#login'))continue;
-      var w=document.createElement('span');w.className='ny-orn';lg.parentNode.insertBefore(w,lg);w.appendChild(lg);
-      var c=document.createElement('span');c.className='ny-cap';c.innerHTML=CAP;var t=document.createElement('span');t.className='ny-thread';
-      w.appendChild(t);w.appendChild(c)}
+  // Гирлянда: провод провисает неровно, с завитками разного размера; лампочки разных цветов мерцают вразнобой
+  var COLS=['#ff4d6d','#ffd166','#3ddc97','#4cc9f0','#c77dff','#ff9f43'];
+  function garSvg(W){
+    var r=function(a,b){return a+Math.random()*(b-a)},x=0,y=3,d='M0 3';
+    while(x<W){var w=r(46,96),sag=r(9,20),nx=Math.min(W+20,x+w);
+      d+=' C'+(x+w*.3).toFixed(1)+' '+(y+sag*1.3).toFixed(1)+' '+(nx-w*.3).toFixed(1)+' '+(3+sag*1.3).toFixed(1)+' '+nx.toFixed(1)+' 3';
+      x=nx;y=3;
+      if(x<W&&Math.random()<.6){var cr=r(2.5,7),dir=Math.random()<.5?1:-1;   // завиток: петля своего размера и направления
+        d+=' c'+(cr*dir).toFixed(1)+' '+(-cr*1.2).toFixed(1)+' '+(cr*2.4*dir).toFixed(1)+' '+(cr*.4).toFixed(1)+' '+(cr*.6*dir).toFixed(1)+' '+(cr*1.3).toFixed(1)+
+             ' c'+(-cr*.9*dir).toFixed(1)+' '+(-cr*.4).toFixed(1)+' '+(-cr*.5*dir).toFixed(1)+' '+(-cr*1.6).toFixed(1)+' '+(cr*.2*dir).toFixed(1)+' '+(-cr*1.2).toFixed(1);}
+    }
+    return '<svg viewBox="0 0 '+W+' 30" preserveAspectRatio="none"><path class="w" d="'+d+'" fill="none" stroke="#2c2738" stroke-width="1.6" stroke-linecap="round"/><g class="bl"></g></svg>';
   }
+  function garBulbs(svg){
+    var p=svg.querySelector('.w'),g=svg.querySelector('.bl'),L=p.getTotalLength(),s=14,html='',i=0,NS='http://www.w3.org/2000/svg';
+    while(s<L-6){var a=p.getPointAtLength(s),c=COLS[(i*7+Math.floor(Math.random()*3))%COLS.length],rot=(Math.random()*24-12).toFixed(1);
+      html+='<g transform="translate('+a.x.toFixed(1)+' '+a.y.toFixed(1)+') rotate('+rot+')"><rect x="-2" y="0" width="4" height="4" rx="1" fill="#5d5a6b"/>'+
+        '<g class="b" style="animation-delay:-'+(Math.random()*2.4).toFixed(2)+'s;animation-duration:'+(1.8+Math.random()*1.6).toFixed(2)+'s">'+
+        '<ellipse cx="0" cy="9.5" rx="7" ry="8" fill="'+c+'" opacity=".28"/><ellipse cx="0" cy="9" rx="3.6" ry="5.4" fill="'+c+'"/><ellipse cx="-1.1" cy="7.4" rx="1" ry="1.7" fill="#fff" opacity=".7"/></g></g>';
+      s+=26+Math.random()*12;i++}
+    g.innerHTML=html;
+  }
+  function garFor(host){
+    var old=host.querySelector(':scope>.ny-gar'),W=Math.round(host.getBoundingClientRect().width);
+    if(!W||(old&&old.dataset.w==W))return;if(old)old.remove();
+    var el=document.createElement('div');el.className='ny-gar';el.dataset.w=W;el.setAttribute('aria-hidden','true');el.innerHTML=garSvg(W);host.appendChild(el);garBulbs(el.firstChild);
+  }
+  function dress(){var h=document.querySelector('.hd')||document.getElementById('main');if(h)garFor(h)}
   function snow(){
     var L=document.createElement('div');L.className='ny-snow';L.setAttribute('aria-hidden','true');
     var n=Math.round(Math.min(60,Math.max(28,innerWidth/14)));
@@ -5808,7 +5827,7 @@ async function viewPostbacks(){
   window.hunterNy=function(admin){
     if(started||!(inSeason()||admin))return;started=true;
     document.body.classList.add('ny-on');css();snow();dress();
-    new MutationObserver(function(){dress()}).observe(document.body,{childList:true,subtree:true});
+    new MutationObserver(function(){dress()}).observe(document.body,{childList:true,subtree:true});addEventListener('resize',dress);
   };
 })();
 </script>
