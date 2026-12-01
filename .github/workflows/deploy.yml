@@ -71,5 +71,5 @@ jobs:
         run: |
           sleep 40
           ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
-            "cd /opt/hunter && docker compose -f docker-compose.prod.yml logs --since 10m server 2>&1 | grep -E 'Бонус|Чат' || echo 'строк нет'"
+            "cd /opt/hunter && docker compose -f docker-compose.prod.yml logs --since 10m server 2>&1 | grep 'Бонус' || echo 'строк о бонусах нет'"
 
