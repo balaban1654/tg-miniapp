@@ -4173,10 +4173,6 @@ async function accBonus(refresh){
   const byTd=a=>td(a.by_name?a.by_name+(a.by_role==='teamlead'?' (тимлидер)':a.by_role==='admin'?' (админ)':''):'—');
   const rows=list.map(a=>[td(a.d),td(a.staff_name),byTd(a),el('td',{},el('span',{class:'pill '+(a.kind==='bonus'?'p-ok':'p-bad')},a.kind==='bonus'?'бонус':'штраф')),td(usd2(a.kind==='bonus'?a.amount:-a.amount),'n'),el('td',{style:'white-space:normal;text-align:center'},a.comment||'—'),el('td',{},ms.closed||(lead&&a.created_by!==me.id)?'':el('button',{class:'btn o s',type:'button',onclick:async()=>{try{await api('/adjustments/'+a.id,{method:'DELETE'});accRefresh()}catch(x){toast(x.message)}}},'Удалить'))]);
   const lockNote=el('div',{class:'card warn-card'},el('b',{},'🔒 Месяц закрыт'),el('div',{class:'mut sm'},'Бонусы и штрафы за закрытый месяц менять нельзя. Откройте месяц заново (кнопка вверху), внесите изменения и закройте снова.'));
-  // Итого за месяц внизу: сколько начислено бонусов, удержано штрафов и разница
-  if(list.length){const bs=list.filter(a=>a.kind==='bonus').reduce((x,a)=>x+Number(a.amount),0),ps=list.filter(a=>a.kind!=='bonus').reduce((x,a)=>x+Number(a.amount),0);
-    const b=v=>el('b',{},v);
-    rows.push([td(''),el('td',{},b('Итого')),td(''),td(''),el('td',{class:'n'},b(usd2(bs-ps))),el('td',{style:'white-space:normal;text-align:center'},b('Бонусов '+usd2(bs)+(ps?' · штрафов −'+usd2(ps):''))),td('')])}
   // По сотрудникам за месяц: премии (без рефералов), рефералы отдельно (автоматические бонусы за друга клиента), штрафы, итого — у кого больше, тот выше
   const byStaff=new Map();for(const a of list){const x=byStaff.get(a.staff_id)||{name:a.staff_name,bonus:0,ref:0,refN:0,pen:0};
     if(a.kind!=='bonus')x.pen+=Number(a.amount);else if(a.ref){x.ref+=Number(a.amount);x.refN++}else x.bonus+=Number(a.amount);byStaff.set(a.staff_id,x)}
