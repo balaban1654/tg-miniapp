@@ -4796,7 +4796,7 @@ async function viewChats(){
   head.replaceChildren(el('span',{class:'mut'},'Выберите чат слева'));
   if(pendingChat){const id=pendingChat;pendingChat=null;await openChat(id)}
   poll=setInterval(()=>{loadList().catch(()=>{});loadThread().catch(()=>{})},6000);
-  return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Чаты поддержки'),me.role==='admin'||me.role==='teamlead'?el('button',{type:'button',class:'btn o s tpl-btn',onclick:()=>tplManager(tplLoad)},'Шаблоны'):null,el('span',{class:'mut sm'},me.role==='admin'?'Вы видите все чаты':'Отвечает стример, за которым закреплён клиент, его тимлидер или админ. Клиент ждёт ответа больше 1 часа — штраф стримеру $10. Ответили — закройте чат: не закрыт 30 минут после ответа — штраф $5')),wrap];
+  return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Чаты поддержки'),me.role==='admin'||me.role==='teamlead'?el('button',{type:'button',class:'btn o s tpl-btn',onclick:()=>tplManager(tplLoad)},'Шаблоны'):null,el('span',{class:'mut sm'},me.role==='admin'?'Вы видите все чаты':'Отвечает стример, за которым закреплён клиент, его тимлидер или админ. Клиент ждёт ответа больше 1 часа — штраф стримеру $10. Ответили — закройте чат: не закрыт 30 минут после ответа — штраф $5. С 02:00 до 11:00 время не считается')),wrap];
 }
 
 const TRIG={start:'Нажал /start',no_reg:'Нет регистрации',no_deposit:'Регистрация без депозита',ftd:'Депозит получен',inactive:'Давно не заходил',withdrawal:'Успешный вывод средств'};

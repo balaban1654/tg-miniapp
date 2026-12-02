@@ -5,11 +5,24 @@ import { db } from './db.js';
  *  - Клиент написал, и за 1 час никто из команды не ответил — штраф $10 владельцу лида (стримеру).
  *  - Стример ответил и 30 минут не закрыл чат (клиент больше не писал) — штраф $5 этому стримеру.
  * Один штраф на один случай: случай — первое неотвеченное сообщение клиента / последний ответ стримера (chat_fines, уникально по сообщению).
- * Считаются только сообщения после включения правила (метка chat_fines_from). Причина коротко в комментарии, стример её видит.
+ * Время с 02:00 до 11:00 по Киеву не считается (тихие часы). Считаются только сообщения после включения правила (метка chat_fines_from). Причина коротко в комментарии, стример её видит.
  */
 export const CHAT_FINE_NOREPLY = 10;
 export const CHAT_FINE_NOCLOSE = 5;
 const TZ = 'Europe/Kyiv';
+// Тихие часы по Киеву: с 02:00 до 11:00 время не считается (ночью не штрафуем, отсчёт продолжается с 11:00)
+const QUIET_FROM = 2, QUIET_TO = 11;
+const kyivHour = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' });
+/** Сколько минут между a и b приходится не на тихие часы */
+export function activeMinutes(a: Date, b: Date): number {
+  let n = 0;
+  const end = Math.min(b.getTime(), a.getTime() + 7 * 86400_000);
+  for (let t = a.getTime(); t < end; t += 60_000) {
+    const h = Number(kyivHour.format(new Date(t)));
+    if (h < QUIET_FROM || h >= QUIET_TO) n++;
+  }
+  return n;
+}
 
 let running = false;
 export async function chatFinesTick(): Promise<number> {
@@ -56,8 +69,9 @@ export async function chatFinesTick(): Promise<number> {
       await db.query('UPDATE chat_fines SET adjustment_id = $2 WHERE id = $1', [ins.rows[0].id, adj.rows[0].id]);
       n++;
     };
-    for (const r of noReply) await fine('noreply', r, CHAT_FINE_NOREPLY, 'нет ответа клиенту больше 1 часа');
-    for (const r of noClose) await fine('noclose', r, CHAT_FINE_NOCLOSE, 'чат не закрыт 30 минут после ответа');
+    const now = new Date();
+    for (const r of noReply) if (activeMinutes(new Date(r.at), now) >= 60) await fine('noreply', r, CHAT_FINE_NOREPLY, 'нет ответа клиенту больше 1 часа');
+    for (const r of noClose) if (activeMinutes(new Date(r.at), now) >= 30) await fine('noclose', r, CHAT_FINE_NOCLOSE, 'чат не закрыт 30 минут после ответа');
     return n;
   } finally {
     running = false;
