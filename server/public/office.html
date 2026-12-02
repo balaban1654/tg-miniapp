@@ -2956,7 +2956,8 @@ async function teamStatsBlock(redraw,withFields,dash){
         txt?el('span',{style:'position:absolute;inset:0;display:grid;place-items:center;font:700 11px var(--fb);color:#fff;text-shadow:0 1px 2px #000a;white-space:nowrap'},txt):null),
       null)};
   const pill=(done,ok,label)=>el('span',{class:'pill '+(done?'p-ok':ok?'p-pur':'p-warn'),style:'margin:1px'},label+(done?' ✓':ok?' по графику':' отстают'));
-  const nameCell=o=>{const b=el('button',{type:'button',class:'dx-nm',title:'Карточка стримера'},o.name);dxAttachCard(b,o.x,d,skew);return el('td',{style:'text-align:left'},b,ago(o.x))};
+  // Нажатие на имя — карточка стримера по центру, как в окне «Стримеры» (без всплывания по наведению)
+  const nameCell=o=>{const b=el('button',{type:'button',class:'dx-nm',title:'Карточка стримера'},o.name);b.addEventListener('click',e=>{e.stopPropagation();dxCloseModal();dxModal(b,o.x,d,skew,'tap')});return el('td',{style:'text-align:left'},b,ago(o.x))};
   const rows=R.map(o=>[nameCell(o),el('td',{},hh(o.hours)+' / '+Math.round(planMin/60)+' ч',bar(o.hours,planMin,paceMin,o.hours>=planMin?'✓ план закрыт':'до закрытия: '+hh(planMin-o.hours)),
     o.hours>planMin?el('div',{class:'sm',style:'margin-top:3px;color:var(--ok)'},'сверх '+hh(o.hours-planMin)):null),td(o.shifts,'n'),td(o.clicks,'n'),td(o.regs,'n'),
     el('td',{},el('b',{},String(o.ftd)),el('span',{class:'sm mut'},' из '+planF),o.small?el('div',{class:'sm',style:'color:var(--warn)'},'< $'+o.ftdMin+': '+o.small):null),
