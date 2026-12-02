@@ -2957,7 +2957,11 @@ async function teamStatsBlock(redraw,withFields,dash){
       null)};
   const pill=(done,ok,label)=>el('span',{class:'pill '+(done?'p-ok':ok?'p-pur':'p-warn'),style:'margin:1px'},label+(done?' ✓':ok?' по графику':' отстают'));
   // Нажатие на имя — карточка стримера по центру, как в окне «Стримеры» (без всплывания по наведению)
-  const nameCell=o=>{const b=el('button',{type:'button',class:'dx-nm',title:'Карточка стримера'},o.name);b.addEventListener('click',e=>{e.stopPropagation();dxCloseModal();dxModal(b,o.x,d,skew,'tap')});return el('td',{style:'text-align:left'},b,ago(o.x))};
+  const nameCell=o=>{const b=el('button',{type:'button',class:'dx-nm',title:'Карточка стримера'},o.name);b.addEventListener('click',e=>{e.stopPropagation();dxCloseModal();dxModal(b,o.x,d,skew,'tap')});// В эфире — после имени кнопка «Открыть эфир» или «LIVE 1 | LIVE 2», если ссылок две
+    const lv=o.x.live,links=lv&&lv.stream_url?(lv.stream_url2?[['LIVE 1',lv.stream_url],['LIVE 2',lv.stream_url2]]:[['Открыть эфир',lv.stream_url]]):[];
+    const lk=links.length?el('span',{style:'display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle'},...links.map(([t,u])=>el('a',{href:u,target:'_blank',rel:'noopener',title:'Открыть эфир',onclick:e=>e.stopPropagation(),
+      style:'font:700 10px var(--fb);letter-spacing:.02em;color:#fff;background:var(--live);border-radius:6px;padding:2px 7px;text-decoration:none;white-space:nowrap'},t))):null;
+    return el('td',{style:'text-align:left'},el('div',{style:'white-space:nowrap'},b,lk),ago(o.x))};
   const rows=R.map(o=>[nameCell(o),el('td',{},hh(o.hours)+' / '+Math.round(planMin/60)+' ч',bar(o.hours,planMin,paceMin,o.hours>=planMin?'✓ план закрыт':'до закрытия: '+hh(planMin-o.hours)),
     o.hours>planMin?el('div',{class:'sm',style:'margin-top:3px;color:var(--ok)'},'сверх '+hh(o.hours-planMin)):null),td(o.shifts,'n'),td(o.clicks,'n'),td(o.regs,'n'),
     el('td',{},el('b',{},String(o.ftd)),el('span',{class:'sm mut'},' из '+planF),o.small?el('div',{class:'sm',style:'color:var(--warn)'},'< $'+o.ftdMin+': '+o.small):null),
