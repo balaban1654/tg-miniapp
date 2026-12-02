@@ -1272,6 +1272,11 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     ).rows as any[];
   };
   // Цифра у «Дашборда» стримера: сколько строк новых событий его клиентов ждёт в «Требует внимания»
+  // «Очистить» в «Требует внимания»: все новые события клиентов стримера отмечены просмотренными
+  app.post('/lead-notices/seen-all', { preHandler: stream }, async (req) => {
+    await db.query(`UPDATE lead_notices SET seen_at = now() WHERE staff_id = $1 AND seen_at IS NULL`, [req.staff!.id]);
+    return { ok: true };
+  });
   app.get('/lead-notices/count', { preHandler: stream }, async (req) => ({ n: (await leadNoticesMine(req.staff!)).length }));
   app.get('/dep-bonus/mine', { preHandler: stream }, async (req) => depBonusMine(req.staff!));
   // Бонусы за додепы: админ видит все, тимлидер — своей команды. Кто принял или отклонил — decided_by_name

@@ -1300,12 +1300,21 @@ function dxBell(t){
   // или изменилось число в пункте (например, отстают уже 7, а не 6) - снова непросмотрен
   const key=x=>[(x.querySelector('.tt')||x).textContent.trim(),x.querySelector('.dx-bd')?.textContent||(x.querySelector('.ts')?.textContent||'')].join('#');
   const KEY='bell_seen2_'+(me&&me.id);let seen=[];try{seen=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{}
+  // «Очистить»: убирает все пункты, кроме задач (data-keep). Скрытые помним по ключу; пункт-состояние вернётся, если изменится (другое число, новый отчёт)
+  const HKEY='bell_hidden_'+(me&&me.id);let hidden=[];try{hidden=JSON.parse(localStorage.getItem(HKEY)||'[]')}catch{}
+  t={...t,items:t.items.filter(x=>x.dataset.keep||!hidden.includes(key(x)))};
   const live=t.items.filter(x=>!x.dataset.done);
   const fresh=live.filter(x=>!seen.includes(key(x)));
   t.items.forEach(x=>{if(!x.dataset.done&&seen.includes(key(x)))x.classList.add('seen')});
   const list=el('div',{class:'dx-bl'},...(t.items.length?t.items:[el('div',{class:'dx-ok'},'Всё в порядке. Отличная работа')]));
   list.addEventListener('click',e=>{if(e.target.closest('.dx-tk'))setTimeout(dxCloseAll,0)});
-  const w=dxPopBtn('Требует внимания',IC_BELL,el('div',{style:'display:grid;gap:2px'},el('div',{class:'dx-lbl'},'Требует внимания'),list),'wide bell left','dx-bell');
+  const clr=t.items.some(x=>!x.dataset.keep)?el('button',{type:'button',class:'btn o s',title:'Убрать все уведомления, кроме задач',onclick:async e=>{e.stopPropagation();
+    const gone=t.items.filter(x=>!x.dataset.keep);
+    try{localStorage.setItem(HKEY,JSON.stringify(hidden.concat(gone.map(key)).slice(-400)))}catch{}
+    if(gone.some(x=>x.dataset.notice))await api('/lead-notices/seen-all',{method:'POST'}).catch(()=>{});
+    gone.forEach(x=>x.remove());clr.remove();if(!list.children.length)list.append(el('div',{class:'dx-ok'},'Всё в порядке. Отличная работа'));
+    b.classList.remove('ring','has');bdg&&bdg.remove();if(me.role==='streamer'&&gone.some(x=>x.dataset.notice)){noticeN=0;drawNav()}toast('Уведомления очищены')}},'Очистить'):null;
+  const w=dxPopBtn('Требует внимания',IC_BELL,el('div',{style:'display:grid;gap:2px'},el('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:10px'},el('div',{class:'dx-lbl'},'Требует внимания'),clr),list),'wide bell left','dx-bell');
   const b=w.querySelector('button');b.classList.remove('sm2');
   const bdg=fresh.length?el('span',{class:'dx-bdg'},fresh.length>99?'99+':String(fresh.length)):null;
   if(bdg){b.classList.add('has','ring');b.append(bdg);b.title=b.ariaLabel='Требует внимания: '+fresh.length+' новых'}
@@ -2249,6 +2258,11 @@ async function teamGoalsCard(){
 
 /* ---------- Дашборд стримера ---------- */
 const DXS={new:['Новые','#9b5cff'],registered:['Регистрации','#ffd54d'],ftd:['FTD','#3ddc97'],active:['Активные','#4da3ff'],churned:['Отвал','#f2467a']};
+// События клиентов в «Требует внимания»: регистрация — человек с плюсом, FTD — монета $, додеп — стрелка внутрь, вывод — стрелка наружу
+const IC_N_REG='<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/>',
+  IC_N_FTD='<circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2 0 2.9 5.8 1.5 5.8 4.4 0 1.3-1.3 2.2-3 2.2-1.3 0-2.5-.6-3-1.6M12 5.8v2M12 16.4v1.8"/>',
+  IC_N_DEP='<path d="M12 3.5v10M8 9.5l4 4 4-4"/><path d="M4 14.5v3.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.5"/>',
+  IC_N_WD='<path d="M12 13.5v-10M8 7.5l4-4 4 4"/><path d="M4 14.5v3.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.5"/>';
 const IC_CHECK='<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',IC_ALERT='<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.2v.1"/>';
 function dxLiveCard(c,d,skew){
   const head=el('b',{},el('span',{style:'font-weight:600'},c.name),c.role==='streamer'?el('span',{class:'dx-hp '+dxLvl(c.hoursMin,d.plan.paceMin),title:'По графику сегодня '+hw(d.plan.paceMin)+' ч'},hw(c.hoursMin)+'/'+d.plan.hours+' ч'):null,el('span',{class:'dx-fc',title:'FTD за месяц'},'FTD '+(c.ftd||0)));
@@ -2336,15 +2350,15 @@ function smTasks(d){
   db0.eligible.forEach(x=>items.push(el('button',{type:'button',class:'dx-tk',title:'Открыть карточку лида',onclick:()=>openLeadCard(x.tg_id)},el('span',{class:'dx-ic w'},svgIcon(IC_ALERT,18)),el('span',{class:'dx-tx'},el('span',{class:'tt'},'Бонус за додепы: '+x.name),el('span',{class:'ts'},'Лид достиг градации «'+x.tier_name+'». Откройте карточку и запросите бонус')),svgIcon(IC_CHEV,16))));
   db0.recent.forEach(x=>items.push(el('button',{type:'button',class:'dx-tk',onclick:()=>openLeadCard(x.tg_id)},el('span',{class:'dx-ic r'},svgIcon(IC_ALERT,18)),el('span',{class:'dx-tx'},el('span',{class:'tt'},'Бонус «'+x.tier_name+'» ('+x.name+') отклонён'),el('span',{class:'ts'},x.reject_reason||'')),svgIcon(IC_CHEV,16))));
   // Новые события клиентов (без сумм): открыли карточку клиента, уведомление исчезло
-  const NK={reg:['Регистрация клиента','a'],ftd:['Первый депозит клиента','ok'],dep:['Додеп клиента','ok'],wd:['Вывод клиента','w']};
-  (d.alerts.notices||[]).forEach(x=>{const k=NK[x.kind]||[x.kind,'a'];items.push(el('button',{type:'button',class:'dx-tk',title:'Открыть карточку клиента',onclick:()=>openLeadCard(x.tg_id)},el('span',{class:'dx-ic '+k[1]},svgIcon(IC_ALERT,18)),el('span',{class:'dx-tx'},el('span',{class:'tt'},k[0]+' '+x.name+(x.kind==='ftd'&&x.amount?' · '+usd2(x.amount):'')),el('span',{class:'ts'},(x.n>1?x.n+' новых · ':'')+'Откройте карточку клиента')),svgIcon(IC_CHEV,16)))});
+  const NK={reg:['Регистрация клиента','a',IC_N_REG],ftd:['Первый депозит клиента','ok',IC_N_FTD],dep:['Додеп клиента','ok',IC_N_DEP],wd:['Вывод клиента','w',IC_N_WD]};
+  (d.alerts.notices||[]).forEach(x=>{const k=NK[x.kind]||[x.kind,'a',IC_ALERT];items.push(el('button',{type:'button',class:'dx-tk','data-notice':'1',title:'Открыть карточку клиента',onclick:()=>openLeadCard(x.tg_id)},el('span',{class:'dx-ic '+k[1]},svgIcon(k[2],18)),el('span',{class:'dx-tx'},el('span',{class:'tt'},k[0]+' '+x.name+(x.kind==='ftd'&&x.amount?' · '+usd2(x.amount):'')),el('span',{class:'ts'},(x.n>1?x.n+' новых · ':'')+'Откройте карточку клиента')),svgIcon(IC_CHEV,16)))});
   chatBellItems(d.alerts.chats).forEach(x=>items.push(x));
   d.alerts.rejected.forEach(x=>items.push(alertRow('r','Отчёт за '+dxDay(x.day)+' отклонён',x.reject_reason||'Исправьте и отправьте снова')));
   d.alerts.shortfalls.forEach(x=>items.push(alertRow('w','Недобор часов '+dxDay(x.day),'Напишите причину, её прочтёт руководитель')));
   d.tasks.forEach(t=>{
     const done=t.status==='done',over=!done&&t.due&&t.due<d.today;
     const sub=done?'Отправлено на проверку. Нажмите, чтобы вернуть в работу':[t.details,t.due?'до '+dxDay(t.due):''].filter(Boolean).join(' · ')||'Без срока';
-    items.push(el('button',{type:'button',class:'dx-tk','data-done':done?'1':null,title:done?'Вернуть в работу':'Отметить выполненной',onclick:async()=>{try{await api('/tasks/'+t.id+(done?'/undo':'/done'),{method:'POST'});toast(done?'Задача снова в работе':'Задача отправлена на проверку');render({soft:true});setTasksBadge()}catch(x){toast(x.message)}}},
+    items.push(el('button',{type:'button',class:'dx-tk','data-keep':'1','data-done':done?'1':null,title:done?'Вернуть в работу':'Отметить выполненной',onclick:async()=>{try{await api('/tasks/'+t.id+(done?'/undo':'/done'),{method:'POST'});toast(done?'Задача снова в работе':'Задача отправлена на проверку');render({soft:true});setTasksBadge()}catch(x){toast(x.message)}}},
       el('span',{class:'dx-ic '+(done?'ok':'a')},svgIcon(IC_CHECK,18)),el('span',{class:'dx-tx'},el('span',{class:'tt',style:done?'text-decoration:line-through;color:var(--mut)':''},t.title),el('span',{class:'ts',style:over?'color:var(--bad)':''},sub))));
   });
   // Выполненные задачи (ждут проверки) в списке остаются, но в число на колокольчике не входят
@@ -2387,7 +2401,7 @@ async function streamerDash(){
 function myTaskItemsFrom(list){
   const today=kyivToday();
   return list.map(t=>{const done=t.status==='done',over=!done&&t.due&&t.due<today;
-    return el('button',{type:'button',class:'dx-tk','data-done':done?'1':null,title:done?'Вернуть в работу':'Отметить выполненной',onclick:async()=>{try{await api('/tasks/'+t.id+(done?'/undo':'/done'),{method:'POST'});toast(done?'Задача снова в работе':'Задача отправлена на проверку');render({soft:true})}catch(x){toast(x.message)}}},
+    return el('button',{type:'button',class:'dx-tk','data-keep':'1','data-done':done?'1':null,title:done?'Вернуть в работу':'Отметить выполненной',onclick:async()=>{try{await api('/tasks/'+t.id+(done?'/undo':'/done'),{method:'POST'});toast(done?'Задача снова в работе':'Задача отправлена на проверку');render({soft:true})}catch(x){toast(x.message)}}},
       el('span',{class:'dx-ic '+(done?'ok':'a')},svgIcon(IC_CHECK,18)),el('span',{class:'dx-tx'},el('span',{class:'tt',style:done?'text-decoration:line-through;color:var(--mut)':''},t.title),el('span',{class:'ts',style:over?'color:var(--bad)':''},done?'Отправлено на проверку':[t.details,t.due?'до '+dxDay(t.due):''].filter(Boolean).join(' · ')||'Без срока')))});
 }
 
