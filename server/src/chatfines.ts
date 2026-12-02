@@ -5,7 +5,7 @@ import { db } from './db.js';
  *  - Клиент написал, и за 1 час никто из команды не ответил — штраф $10 владельцу лида (стримеру).
  *  - Стример ответил и 30 минут не закрыл чат (клиент больше не писал) — штраф $5 этому стримеру.
  * Один штраф на один случай: случай — первое неотвеченное сообщение клиента / последний ответ стримера (chat_fines, уникально по сообщению).
- * Время с 02:00 до 11:00 по Киеву не считается (тихие часы). Считаются только сообщения после включения правила (метка chat_fines_from). Причина коротко в комментарии, стример её видит.
+ * Время с 02:00 до 11:00 по Киеву не считается (тихие часы); для «нет ответа» не считается и время, пока владелец в эфире (отсчёт с конца эфира). Считаются только сообщения после включения правила (метка chat_fines_from). Причина коротко в комментарии, стример её видит.
  */
 export const CHAT_FINE_NOREPLY = 10;
 export const CHAT_FINE_NOCLOSE = 5;
@@ -13,15 +13,24 @@ const TZ = 'Europe/Kyiv';
 // Тихие часы по Киеву: с 02:00 до 11:00 время не считается (ночью не штрафуем, отсчёт продолжается с 11:00)
 const QUIET_FROM = 2, QUIET_TO = 11;
 const kyivHour = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' });
-/** Сколько минут между a и b приходится не на тихие часы */
-export function activeMinutes(a: Date, b: Date): number {
+/** Сколько минут между a и b приходится не на тихие часы и не на промежутки skip (эфиры стримера) */
+export function activeMinutes(a: Date, b: Date, skip: { from: number; to: number }[] = []): number {
   let n = 0;
   const end = Math.min(b.getTime(), a.getTime() + 7 * 86400_000);
   for (let t = a.getTime(); t < end; t += 60_000) {
+    if (skip.some((x) => t >= x.from && t < x.to)) continue;
     const h = Number(kyivHour.format(new Date(t)));
     if (h < QUIET_FROM || h >= QUIET_TO) n++;
   }
   return n;
+}
+/** Эфиры владельца с момента сообщения: пока стример в эфире, час на ответ не идёт (отсчёт — с конца эфира) */
+async function liveSpans(staffId: number, from: Date): Promise<{ from: number; to: number }[]> {
+  return ((await db.query(
+    `SELECT started_at, coalesce(ended_at, now()) AS ended_at FROM shift_reports
+      WHERE staff_id = $1 AND NOT team AND started_at < now() AND coalesce(ended_at, now()) > $2`,
+    [staffId, from],
+  )).rows as { started_at: Date; ended_at: Date }[]).map((r) => ({ from: new Date(r.started_at).getTime(), to: new Date(r.ended_at).getTime() }));
 }
 
 let running = false;
@@ -70,7 +79,7 @@ export async function chatFinesTick(): Promise<number> {
       n++;
     };
     const now = new Date();
-    for (const r of noReply) if (activeMinutes(new Date(r.at), now) >= 60) await fine('noreply', r, CHAT_FINE_NOREPLY, 'нет ответа клиенту больше 1 часа');
+    for (const r of noReply) if (activeMinutes(new Date(r.at), now, await liveSpans(r.owner_id, new Date(r.at))) >= 60) await fine('noreply', r, CHAT_FINE_NOREPLY, 'нет ответа клиенту больше 1 часа');
     for (const r of noClose) if (activeMinutes(new Date(r.at), now) >= 30) await fine('noclose', r, CHAT_FINE_NOCLOSE, 'чат не закрыт 30 минут после ответа');
     return n;
   } finally {
