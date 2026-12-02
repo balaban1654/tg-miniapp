@@ -2906,8 +2906,49 @@ async function staffLeadTeam(rows){
     const [,m,dd]=r.birth_date.split('-');const now=m+'-'+dd===today;
     return el('td',{},el('span',{class:now?'pill p-pur bd-now':'',title:now?'Сегодня день рождения!':''},(now?'🎂 ':'')+(+dd)+' '+MON_GEN[+m-1]));
   };
+  const statsBox=el('div',{style:'display:grid;gap:10px;margin-top:22px'});
+  const drawStats=async()=>{try{statsBox.replaceChildren(...await teamStatsBlock(()=>drawStats()))}catch(x){statsBox.replaceChildren(el('div',{class:'err'},x.message))}};
+  drawStats();
   return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Моя команда')),
-    ctrT(table(['Имя','Логин','Роль','Telegram','Канал','День рождения','Город','Кампания PO','Промокод','Статус'],rows.map(r=>[nameCell(r),td(r.login),el('td',{},el('span',{class:'pill p-pur'},ROLE[r.role])),tgCell(r),chCell(r),bdCell(r),td(r.city||'—'),td(r.po_campaign||'—'),td(r.po_promo||'—'),el('td',{},el('span',{class:'pill '+(r.active?'p-ok':'p-bad')},r.active?'активен':'отключён'))]),'В вашей команде пока никого нет.'))];
+    ctrT(table(['Имя','Логин','Роль','Telegram','Канал','День рождения','Город','Кампания PO','Промокод','Статус'],rows.map(r=>[nameCell(r),td(r.login),el('td',{},el('span',{class:'pill p-pur'},ROLE[r.role])),tgCell(r),chCell(r),bdCell(r),td(r.city||'—'),td(r.po_campaign||'—'),td(r.po_promo||'—'),el('td',{},el('span',{class:'pill '+(r.active?'p-ok':'p-bad')},r.active?'активен':'отключён'))]),'В вашей команде пока никого нет.')),statsBox];
+}
+
+// «Моя команда» у тимлидера: статистика стримеров за месяц (вариант A) — часы, смены, клики, рег, FTD (из них < $45), FTD $, ср. чек, RTD %, зарплата, планы.
+// Данные — тот же /dashboard за месяц, что и окно «Стримеры»; сортировка по нажатию на заголовок; имя — карточка стримера
+let teamStatsPer=null,teamStatsSort={k:'ftd',dir:-1};
+async function teamStatsBlock(redraw){
+  const tdy=kyivToday();if(!teamStatsPer)teamStatsPer=tdy.slice(0,7);
+  const P=teamStatsPer,last=P+'-'+String(new Date(Date.UTC(+P.slice(0,4),+P.slice(5,7),0)).getUTCDate()).padStart(2,'0');
+  const d=await api('/dashboard?from='+P+'-01&to='+last);const skew=Date.parse(d.now)-Date.now();
+  const go=n=>()=>{teamStatsPer=perShift(teamStatsPer,n);redraw()};
+  const nav=el('div',{class:'mon2'},el('button',{type:'button','aria-label':'Предыдущий месяц',onclick:go(-1)},'‹'),el('b',{},perLabel(P)),el('button',{type:'button','aria-label':'Следующий месяц',onclick:go(1)},'›'));
+  const head=el('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'},el('h3',{style:'font-size:16px'},'Статистика стримеров'),nav);
+  const ss=(d.streamers||[]).filter(x=>!x.noCard&&(x.role==='streamer'||x.month&&x.month.hoursMin||x.range.ftd));
+  if(!ss.length)return[head,el('div',{class:'card empty'},'За этот месяц данных нет.')];
+  const cur=P===tdy.slice(0,7),planMin=d.plan.planMin,paceMin=cur?d.plan.paceMin:planMin,planF=d.plan.leads,paceF=planF*(planMin?paceMin/planMin:1);
+  const R=ss.map(x=>{const m=x.month||{},r=x.range,ftd=r.ftd,regs=r.regs;return{x,name:x.name,hours:m.hoursMin||0,shifts:m.shifts||0,clicks:r.clicks||0,regs,ftd,small:m.smallN||0,ftdMin:m.ftdMin||45,ftdSum:r.ftdSum||0,avg:ftd?r.ftdSum/ftd:0,rtd:regs?ftd/regs*100:0,pay:m.total??m.totalMin??0,hDone:!!m.hoursDone,fDone:!!m.leadsDone}});
+  const S=teamStatsSort;R.sort((a,b)=>S.k==='name'?S.dir*a.name.localeCompare(b.name,'ru'):S.dir*((a[S.k]||0)-(b[S.k]||0))||a.name.localeCompare(b.name,'ru'));
+  const pct=v=>v.toFixed(1).replace('.',',')+'%',hh=m=>(Math.round(m/6)/10).toString().replace('.',',')+' ч';
+  const ago=x=>{if(x.live)return el('div',{class:'sm',style:'color:var(--live);font-weight:700'},'● в эфире '+hmin(Math.max(0,Math.floor((Date.now()+skew-Date.parse(x.live.started_at))/60000))));
+    if(!x.lastEnd)return el('div',{class:'sm mut'},'эфиров не было');const h=Math.floor((Date.now()+skew-Date.parse(x.lastEnd))/3600000);
+    return el('div',{class:'sm mut'},'был '+(h<1?'только что':h<24?h+' ч назад':Math.floor(h/24)===1?'вчера':Math.floor(h/24)+' дн. назад'))};
+  const bar=(v,plan,pace)=>{const p=plan?Math.min(100,v/plan*100):0,c=v>=plan?'var(--ok)':v>=pace?'var(--acc)':v>=pace*.6?'var(--warn)':'var(--bad)';return el('div',{style:'height:6px;border-radius:4px;background:var(--bg2);overflow:hidden;margin-top:5px;min-width:90px'},el('i',{style:'display:block;height:100%;border-radius:4px;width:'+p+'%;background:'+c}))};
+  const pill=(done,ok,label)=>el('span',{class:'pill '+(done?'p-ok':ok?'p-pur':'p-warn'),style:'margin:1px'},label+(done?' ✓':ok?' по графику':' отстают'));
+  const nameCell=o=>{const b=el('button',{type:'button',class:'dx-nm',title:'Карточка стримера'},o.name);dxAttachCard(b,o.x,d,skew);return el('td',{style:'text-align:left'},b,ago(o.x))};
+  const rows=R.map(o=>[nameCell(o),el('td',{},hh(o.hours)+' / '+Math.round(planMin/60)+' ч',bar(o.hours,planMin,paceMin)),td(o.shifts,'n'),td(o.clicks,'n'),td(o.regs,'n'),
+    el('td',{},el('b',{},String(o.ftd)),el('span',{class:'sm mut'},' из '+planF),o.small?el('div',{class:'sm',style:'color:var(--warn)'},'< $'+o.ftdMin+': '+o.small):null),
+    td(usd0(o.ftdSum),'n'),td(o.ftd?usd0(o.avg):'—','n'),td(o.regs?pct(o.rtd):'—','n'),el('td',{class:'n'},el('b',{},usd0(o.pay))),
+    el('td',{},pill(o.hDone,o.hours>=paceMin,'часы'),pill(o.fDone,o.ftd>=paceF,'FTD'))]);
+  const sum=k=>R.reduce((a,o)=>a+o[k],0),T={h:sum('hours'),sh:sum('shifts'),c:sum('clicks'),r:sum('regs'),f:sum('ftd'),sm:sum('small'),fs:sum('ftdSum'),p:sum('pay')};
+  const B=v=>el('b',{},v);
+  rows.push([el('td',{style:'text-align:left'},B('Команда')),el('td',{},B(hh(T.h))),el('td',{class:'n'},B(T.sh)),el('td',{class:'n'},B(T.c)),el('td',{class:'n'},B(T.r)),
+    el('td',{},B(String(T.f)),T.sm?el('div',{class:'sm',style:'color:var(--warn)'},'< $'+(R[0].ftdMin)+': '+T.sm):null),el('td',{class:'n'},B(usd0(T.fs))),el('td',{class:'n'},B(T.f?usd0(T.fs/T.f):'—')),el('td',{class:'n'},B(T.r?pct(T.f/T.r*100):'—')),el('td',{class:'n'},B(usd0(T.p))),td('')]);
+  const COLS=[['Стример','name'],['Часы в эфире','hours'],['Смены','shifts'],['Клики','clicks'],['Рег','regs'],['FTD','ftd'],['FTD $','ftdSum'],['Ср. чек','avg'],['RTD %','rtd'],['Зарплата','pay'],['Планы',null]];
+  const t=table(COLS.map(c=>c[0]),rows,'');
+  t.querySelectorAll('thead th').forEach((th,i)=>{const k=COLS[i][1];if(!k)return;th.style.cursor='pointer';th.title='Сортировать';if(S.k===k)th.textContent+=S.dir<0?' ↓':' ↑';
+    th.addEventListener('click',()=>{teamStatsSort=S.k===k?{k,dir:-S.dir}:{k,dir:k==='name'?1:-1};redraw()})});
+  const tr=t.querySelector('tbody tr:last-child');if(tr)tr.style.background='var(--card2)';
+  return[head,ctrT(t),el('div',{class:'mut sm'},'RTD % — сколько регистраций дошли до первого депозита (FTD ÷ рег). FTD — все за месяц, «< $45» — ещё не оплачены (ждут додепа). Зарплата — начислено по текущему состоянию планов. Нажмите на имя — карточка стримера, на заголовок — сортировка.')];
 }
 
 // Сотрудники: смена имени по клику на имя и удаление (в истории сотрудник остаётся, из списков пропадает, войти больше не сможет)

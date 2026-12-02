@@ -1812,6 +1812,10 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
           paid: k.paid,
           totalMin: k.minTotal,
           totalFull: k.fullTotal,
+          total: k.total,
+          hoursDone: k.hoursDone ?? k.shiftsDone,
+          leadsDone: k.leadsDone,
+          ftdAll: k.ftdCount,
         },
       });
     }
