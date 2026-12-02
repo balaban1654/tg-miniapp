@@ -191,7 +191,7 @@ setInterval(purgeTick, 30 * 60_000);
 const chatFineTick = () => void chatFinesTick().then((n) => n && app.log.info(`Штрафы по чатам: ${n}`)).catch((e) => app.log.error(e, 'Ошибка штрафов по чатам'));
 setInterval(chatFineTick, 2 * 60_000);
 setTimeout(chatFineTick, 45_000);
-setTimeout(() => void sendChatRulesOnce().catch((e) => app.log.error(e, 'Правила чатов в ветку: не отправлено')), 20_000);
+setTimeout(() => void sendChatRulesOnce().then(() => console.log('Правила чатов: проверено/отправлено в ветку')).catch((e) => console.log('Правила чатов в ветку: не отправлено —', (e as { description?: string }).description ?? String(e))), 20_000);
 setTimeout(purgeTick, 60_000);
 setTimeout(closeTick, 30_000);
 // monobank: фоновая загрузка счетов и операций (если админ сохранил токен)
