@@ -4541,13 +4541,19 @@ async function accForm(){
 }
 
 let pendingChat=null;
-/** Правила чатов поддержки: коротко, над чатами (у всех ролей) */
+/** Правила чатов поддержки: значок «i» в шапке слева от «Шаблонов», по нажатию — окошко с правилами (у всех ролей) */
+const IC_RULES='<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/>';
+function chatRulesBtn(){
+  const w=dxPopBtn('Правила чатов',IC_RULES,chatRulesCard(),'wide');
+  w.style.marginLeft='auto';w.style.marginRight='8px';
+  return w;
+}
 function chatRulesCard(){
   const li=(ic,t)=>el('div',{style:'display:flex;gap:8px;align-items:flex-start'},el('span',{style:'flex:none;width:20px;text-align:center'},ic),el('span',{},...t));
   const b=t=>el('b',{},t);
-  return el('div',{class:'card',style:'display:grid;gap:6px;padding:12px 16px;font-size:13px;margin-bottom:12px'},
+  return el('div',{style:'display:grid;gap:8px;font-size:13px'},
     el('div',{class:'dx-lbl'},'Правила чатов'),
-    el('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 22px'},
+    el('div',{style:'display:grid;gap:8px'},
       li('👤',['Отвечает ',b('стример'),', за которым закреплён клиент, его ',b('тимлидер'),' или ',b('админ')]),
       li('⏰',['Нет ответа клиенту ',b('1 час'),' — штраф стримеру ',el('b',{style:'color:var(--bad)'},'$10'),', чат становится ',b('общим'),': кто ответит первым, тот забирает клиента']),
       li('✅',['Ответили — ',b('закройте чат'),'. Не закрыт ',b('30 минут'),' после ответа — штраф ',el('b',{style:'color:var(--bad)'},'$5')]),
@@ -4808,7 +4814,7 @@ async function viewChats(){
   head.replaceChildren(el('span',{class:'mut'},'Выберите чат слева'));
   if(pendingChat){const id=pendingChat;pendingChat=null;await openChat(id)}
   poll=setInterval(()=>{loadList().catch(()=>{});loadThread().catch(()=>{})},6000);
-  return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Чаты поддержки'),me.role==='admin'||me.role==='teamlead'?el('button',{type:'button',class:'btn o s tpl-btn',onclick:()=>tplManager(tplLoad)},'Шаблоны'):null,me.role==='admin'?el('span',{class:'mut sm'},'Вы видите все чаты'):null),chatRulesCard(),wrap];
+  return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Чаты поддержки'),chatRulesBtn(me.role==='admin'||me.role==='teamlead'),me.role==='admin'||me.role==='teamlead'?el('button',{type:'button',class:'btn o s',style:'margin-right:12px',onclick:()=>tplManager(tplLoad)},'Шаблоны'):null,me.role==='admin'?el('span',{class:'mut sm'},'Вы видите все чаты'):null),wrap];
 }
 
 const TRIG={start:'Нажал /start',no_reg:'Нет регистрации',no_deposit:'Регистрация без депозита',ftd:'Депозит получен',inactive:'Давно не заходил',withdrawal:'Успешный вывод средств'};
