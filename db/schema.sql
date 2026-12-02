@@ -1319,3 +1319,8 @@ END $$;
 -- Шаблон «Новый сигнал»: вторая картинка для сигнала «вниз» (photo — «вверх»; если второй нет, photo для обоих)
 ALTER TABLE push_templates ADD COLUMN IF NOT EXISTS photo_down BYTEA;
 ALTER TABLE push_templates ADD COLUMN IF NOT EXISTS photo_down_type TEXT;
+
+-- Штрафы по чатам поддержки (chatfines.ts): один штраф на случай; noreply после ответа команды ещё нет — чат открыт всем стримерам
+CREATE TABLE IF NOT EXISTS chat_fines (
+  id SERIAL PRIMARY KEY, kind TEXT NOT NULL, msg_id BIGINT NOT NULL, tg_id BIGINT NOT NULL, staff_id INT NOT NULL,
+  adjustment_id INT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (kind, msg_id));

@@ -95,8 +95,14 @@ function ownerScope(me: Staff, col: string): string {
   return `${col} = ${me.id}`;
 }
 
-/** Чаты видят и отвечают (правило владельца): админ — все, тимлидер — своей команды и без владельца, стример — только своих клиентов.
+/** Чаты видят и отвечают (правило владельца): админ — все, тимлидер — своей команды и без владельца, стример — своих клиентов
+ *  и чужих, которым владелец не ответил час (openToAll: чат общий, ответивший забирает клиента).
  *  Нет ответа клиенту час — штраф стримеру, ответил и не закрыл чат 30 минут — штраф (chatfines.ts) */
+/** Чат открыт всем стримерам: владелец-стример не ответил час (уже начислен штраф «нет ответа», chatfines.ts) и с тех пор команда не отвечала */
+function openToAll(d: string, col: string): string {
+  return `(${col} IS NOT NULL AND coalesce(${d}.lead_role, 'lead') = 'lead' AND EXISTS (SELECT 1 FROM chat_fines f WHERE f.kind = 'noreply' AND f.tg_id = ${d}.tg_id AND f.staff_id = ${col}
+            AND f.msg_id > coalesce((SELECT max(o.id) FROM messages o WHERE o.tg_id = ${d}.tg_id AND o.direction = 'out' AND o.staff_id IS NOT NULL), 0)))`;
+}
 function chatScope(me: Staff, col: string): string {
   if (me.role === 'admin') return 'TRUE';
   const d = col.replace(/\.owner_id$/, '');
@@ -104,7 +110,7 @@ function chatScope(me: Staff, col: string): string {
     return `(${col} IS NULL OR ${col} = ${me.id} OR ${col} IN (SELECT id FROM staff WHERE parent_id = ${me.id}))`;
   }
   if (me.role === 'streamer') {
-    return `${col} = ${me.id}`;
+    return `(${col} = ${me.id} OR ${openToAll(d, col)})`;
   }
   return 'FALSE';
 }
@@ -1151,6 +1157,13 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
       if (!claim.rowCount) {
         const o = await db.query('SELECT o.id, o.name FROM leads d JOIN staff o ON o.id = d.owner_id WHERE d.tg_id = $1', [tgId]);
         if (o.rows[0]?.id !== me.id) return `Этого клиента уже взял ${o.rows[0]?.name ?? 'другой стример'}`;
+      }
+    } else if (ownerId !== null && ownerId !== me.id && me.role === 'streamer') {
+      // Владелец не ответил час — чат общий: кто ответил, тот и забирает клиента (штраф владельцу уже начислен)
+      const tk = await db.query(`UPDATE leads d SET owner_id = $2, taken_from = d.owner_id WHERE d.tg_id = $1 AND d.owner_id = $3 AND ${openToAll('d', 'd.owner_id')}`, [tgId, me.id, ownerId]);
+      if (tk.rowCount) {
+        await syncRefReward(tgId).catch(() => {});
+        await leadLog(tgId, 'owner', `${me.name} забрал лида у ${await staffName(ownerId)}: владелец не ответил клиенту больше часа, чат был общий`, me.id);
       }
     }
     return null;
