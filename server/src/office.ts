@@ -98,9 +98,9 @@ function ownerScope(me: Staff, col: string): string {
 /** Чаты видят и отвечают (правило владельца): админ — все, тимлидер — своей команды и без владельца, стример — своих клиентов
  *  и чужих, которым владелец не ответил час (openToAll: чат общий, ответивший забирает клиента).
  *  Нет ответа клиенту час — штраф стримеру, ответил и не закрыл чат 30 минут — штраф (chatfines.ts) */
-/** Чат открыт всем стримерам: владелец-стример не ответил час (уже начислен штраф «нет ответа», chatfines.ts) и с тех пор команда не отвечала */
+/** Чат открыт всем стримерам (только клиент в статусе «Новый», без регистрации): владелец-стример не ответил час (уже начислен штраф «нет ответа», chatfines.ts) и с тех пор команда не отвечала */
 function openToAll(d: string, col: string): string {
-  return `(${col} IS NOT NULL AND coalesce(${d}.lead_role, 'lead') = 'lead' AND EXISTS (SELECT 1 FROM chat_fines f WHERE f.kind = 'noreply' AND f.tg_id = ${d}.tg_id AND f.staff_id = ${col}
+  return `(${col} IS NOT NULL AND coalesce(${d}.lead_role, 'lead') = 'lead' AND ${d}.status = 'new' AND EXISTS (SELECT 1 FROM chat_fines f WHERE f.kind = 'noreply' AND f.tg_id = ${d}.tg_id AND f.staff_id = ${col}
             AND f.msg_id > coalesce((SELECT max(o.id) FROM messages o WHERE o.tg_id = ${d}.tg_id AND o.direction = 'out' AND o.staff_id IS NOT NULL), 0)))`;
 }
 function chatScope(me: Staff, col: string): string {
