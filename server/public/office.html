@@ -1957,8 +1957,12 @@ async function leadDash(){
   },20000);
   const ml=await api('/tasks/mine').catch(()=>[]);
   liveSrc={d,skew};bellSrc=()=>teamBell(d,ml);bellAt=Date.now();const bell=dxBell(bellSrc());
+  // «Статистика стримеров» как в «Моей команде» (свой месяц ‹ ›)
+  const statsBox=el('div',{style:'display:grid;gap:10px'});
+  const drawStats=async()=>{try{statsBox.replaceChildren(...await teamStatsBlock(()=>drawStats()))}catch(x){statsBox.replaceChildren(el('div',{class:'err'},x.message))}};
+  await drawStats();
   return[el('div',{class:'dx'},dxHead(dxHeadLabel({from:d.range.from,to:d.range.to},d.today),()=>render({soft:true}),bell),
-    el('div',{class:'dx-cols'},el('div',{class:'dx-col'},dxPlanFact(d)),el('div',{class:'dx-col'},dxStatusCard(d),dxLeadPayMini(d))),fs)];
+    el('div',{class:'dx-cols'},el('div',{class:'dx-col'},dxPlanFact(d)),el('div',{class:'dx-col'},dxStatusCard(d),dxLeadPayMini(d))),statsBox,fs)];
 }
 /** Зарплата тимлида компактно: сумма, ставка + бонусы (наведение - за что), максимум и полоса; список - по «По стримерам» */
 function dxLeadPayMini(d){
@@ -2901,7 +2905,7 @@ async function staffLeadTeam(rows){
     return el('td',{},el('span',{class:now?'pill p-pur bd-now':'',title:now?'Сегодня день рождения!':''},(now?'🎂 ':'')+(+dd)+' '+MON_GEN[+m-1]));
   };
   const statsBox=el('div',{style:'display:grid;gap:10px;margin-top:22px'});
-  const drawStats=async()=>{try{statsBox.replaceChildren(...await teamStatsBlock(()=>drawStats()))}catch(x){statsBox.replaceChildren(el('div',{class:'err'},x.message))}};
+  const drawStats=async()=>{try{statsBox.replaceChildren(...await teamStatsBlock(()=>drawStats(),true))}catch(x){statsBox.replaceChildren(el('div',{class:'err'},x.message))}};
   drawStats();
   return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Моя команда')),
     ctrT(table(['Имя','Логин','Роль','Telegram','Канал','День рождения','Город','Кампания PO','Промокод','Статус'],rows.map(r=>[nameCell(r),td(r.login),el('td',{},el('span',{class:'pill p-pur'},ROLE[r.role])),tgCell(r),chCell(r),bdCell(r),td(r.city||'—'),td(r.po_campaign||'—'),td(r.po_promo||'—'),el('td',{},el('span',{class:'pill '+(r.active?'p-ok':'p-bad')},r.active?'активен':'отключён'))]),'В вашей команде пока никого нет.')),statsBox];
@@ -2910,7 +2914,7 @@ async function staffLeadTeam(rows){
 // «Моя команда» у тимлидера: статистика стримеров за месяц (вариант A) — часы, смены, клики, рег, FTD (из них < $45), FTD $, ср. чек, RTD %, зарплата, планы.
 // Данные — тот же /dashboard за месяц, что и окно «Стримеры»; сортировка по нажатию на заголовок; имя — карточка стримера
 let teamStatsPer=null,teamStatsSort={k:'ftd',dir:-1};
-async function teamStatsBlock(redraw){
+async function teamStatsBlock(redraw,withFields){
   const tdy=kyivToday();if(!teamStatsPer)teamStatsPer=tdy.slice(0,7);
   const P=teamStatsPer,last=P+'-'+String(new Date(Date.UTC(+P.slice(0,4),+P.slice(5,7),0)).getUTCDate()).padStart(2,'0');
   const d=await api('/dashboard?from='+P+'-01&to='+last);const skew=Date.parse(d.now)-Date.now();
@@ -2942,7 +2946,9 @@ async function teamStatsBlock(redraw){
   t.querySelectorAll('thead th').forEach((th,i)=>{const k=COLS[i][1];if(!k)return;th.style.cursor='pointer';th.title='Сортировать';if(S.k===k)th.textContent+=S.dir<0?' ↓':' ↑';
     th.addEventListener('click',()=>{teamStatsSort=S.k===k?{k,dir:-S.dir}:{k,dir:k==='name'?1:-1};redraw()})});
   const tr=t.querySelector('tbody tr:last-child');if(tr)tr.style.background='var(--card2)';
-  return[head,ctrT(t),el('div',{class:'mut sm'},'RTD % — сколько регистраций дошли до первого депозита (FTD ÷ рег). FTD — все за месяц, «< $45» — ещё не оплачены (ждут додепа). Зарплата — начислено по текущему состоянию планов. Нажмите на имя — карточка стримера, на заголовок — сортировка.')];
+  // В «Моей команде» под статистикой — «Эфиры» за тот же месяц (как на дашборде)
+  const fs=withFields?await fieldStatsBlock('?from='+P+'-01&to='+last).catch(()=>null):null;
+  return[head,ctrT(t),el('div',{class:'mut sm'},'RTD % — сколько регистраций дошли до первого депозита (FTD ÷ рег). FTD — все за месяц, «< $45» — ещё не оплачены (ждут додепа). Зарплата — начислено по текущему состоянию планов. Нажмите на имя — карточка стримера, на заголовок — сортировка.'),fs?el('div',{style:'margin-top:12px'},fs):null].filter(Boolean);
 }
 
 // Сотрудники: смена имени по клику на имя и удаление (в истории сотрудник остаётся, из списков пропадает, войти больше не сможет)
