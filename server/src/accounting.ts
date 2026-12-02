@@ -1172,10 +1172,18 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     if (!kind || !Number.isFinite(amount) || amount <= 0 || amount > 100000) return reply.code(400).send({ error: 'Укажите тип и сумму' });
     const sid = Number(b.staff_id);
     if (!(await db.query(`SELECT 1 FROM staff WHERE id = $1 AND active AND ($2::int IS NULL OR parent_id = $2)`, [sid, teamScope(req)])).rowCount) return reply.code(404).send({ error: 'Сотрудник не найден' });
-    const period = PERIOD.test(String(b.period)) ? String(b.period) : await currentPeriod();
+    // Дата по желанию (ГГГГ-ММ-ДД, по Киеву): месяц бонуса — месяц этой даты; без даты — выбранный месяц и сейчас
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date ?? '')) && !Number.isNaN(Date.parse(String(b.date))) ? String(b.date) : null;
+    const today = (await db.query(`SELECT to_char(now() AT TIME ZONE '${TZ}', 'YYYY-MM-DD') AS d`)).rows[0].d as string;
+    if (date && date > today) return reply.code(400).send({ error: 'Дата не может быть позже сегодняшней' });
+    const period = date ? date.slice(0, 7) : PERIOD.test(String(b.period)) ? String(b.period) : await currentPeriod();
     if (await isClosed(period)) return reply.code(409).send({ error: 'Месяц закрыт, бонусы и штрафы менять нельзя. Откройте месяц заново в Бухгалтерии.' });
-    await db.query('INSERT INTO staff_adjustments (staff_id, period, kind, amount, comment, created_by) VALUES ($1,$2,$3,$4,$5,$6)', [sid, period, kind, amount, str(b.comment, 500) || null, req.staff!.id]);
-    return { ok: true };
+    await db.query(
+      `INSERT INTO staff_adjustments (staff_id, period, kind, amount, comment, created_by, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $7::date IS NULL OR $7::date = (now() AT TIME ZONE '${TZ}')::date THEN now() ELSE ($7::date + time '12:00') AT TIME ZONE '${TZ}' END)`,
+      [sid, period, kind, amount, str(b.comment, 500) || null, req.staff!.id, date],
+    );
+    return { ok: true, period };
   });
   app.delete<{ Params: { id: string } }>('/adjustments/:id', { preHandler: reviewer }, async (req, reply) => {
     const row = (await db.query('SELECT period, created_by FROM staff_adjustments WHERE id = $1', [Number(req.params.id)])).rows[0];
