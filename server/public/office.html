@@ -2949,12 +2949,15 @@ async function teamStatsBlock(redraw,withFields){
     if(!x.lastEnd)return el('div',{class:'sm mut'},'эфиров не было');const h=Math.floor((Date.now()+skew-Date.parse(x.lastEnd))/3600000);
     return el('div',{class:'sm mut'},'был '+(h<1?'только что':h<24?h+' ч назад':Math.floor(h/24)===1?'вчера':Math.floor(h/24)+' дн. назад'))};
   // Полоса часов: зелёная — по графику или план набран, жёлтая — немного отстаёт (от 60% графика), красная — сильно; белая риска — план на сегодня
-  const bar=(v,plan,pace)=>{const p=plan?Math.min(100,v/plan*100):0,pp=plan?Math.min(100,pace/plan*100):0,c=v>=pace?'var(--ok)':v>=pace*.6?'var(--warn)':'var(--bad)';
-    return el('div',{style:'position:relative;margin-top:5px;min-width:90px'},el('div',{style:'height:6px;border-radius:4px;background:var(--bg2);overflow:hidden'},el('i',{style:'display:block;height:100%;border-radius:4px;width:'+p+'%;background:'+c})),
-      pp>0&&pp<100?el('u',{title:'План на сегодня: '+hh(pace),style:'position:absolute;top:-3px;bottom:-3px;left:calc('+pp+'% - 1px);width:2px;border-radius:1px;background:#fff;opacity:.85'}):null)};
+  // Полоса широкая (20px), внутри надпись: в эфире — «до конца смены», иначе — сколько до закрытия плана / «план закрыт»
+  const bar=(v,plan,pace,txt)=>{const p=plan?Math.min(100,v/plan*100):0,pp=plan?Math.min(100,pace/plan*100):0,c=v>=pace?'var(--ok)':v>=pace*.6?'var(--warn)':'var(--bad)';
+    return el('div',{style:'position:relative;margin-top:6px;min-width:200px'},el('div',{style:'height:20px;border-radius:7px;background:var(--bg2);overflow:hidden;position:relative'},el('i',{style:'display:block;height:100%;border-radius:7px;width:'+p+'%;background:'+c+';opacity:.85'}),
+        txt?el('span',{style:'position:absolute;inset:0;display:grid;place-items:center;font:700 11px var(--fb);color:#fff;text-shadow:0 1px 2px #000a;white-space:nowrap'},txt):null),
+      pp>0&&pp<100?el('u',{title:'План на сегодня: '+hh(pace),style:'position:absolute;top:-3px;bottom:-3px;left:calc('+pp+'% - 1px);width:2px;border-radius:1px;background:#fff;opacity:.9'}):null)};
   const pill=(done,ok,label)=>el('span',{class:'pill '+(done?'p-ok':ok?'p-pur':'p-warn'),style:'margin:1px'},label+(done?' ✓':ok?' по графику':' отстают'));
   const nameCell=o=>{const b=el('button',{type:'button',class:'dx-nm',title:'Карточка стримера'},o.name);dxAttachCard(b,o.x,d,skew);return el('td',{style:'text-align:left'},b,ago(o.x))};
-  const rows=R.map(o=>[nameCell(o),el('td',{},hh(o.hours)+' / '+Math.round(planMin/60)+' ч',bar(o.hours,planMin,paceMin),el('div',{class:'sm',style:'margin-top:3px;color:'+(o.hours>=planMin?'var(--ok)':'var(--mut)')},o.hours>=planMin?'✓ план закрыт'+(o.hours>planMin?' · сверх '+hh(o.hours-planMin):''):'до закрытия: '+hh(planMin-o.hours)),o.x.live&&o.x.minLeft>0?el('div',{class:'sm',style:'color:var(--live)'},'до конца смены: '+hh(o.x.minLeft)):null),td(o.shifts,'n'),td(o.clicks,'n'),td(o.regs,'n'),
+  const rows=R.map(o=>[nameCell(o),el('td',{},hh(o.hours)+' / '+Math.round(planMin/60)+' ч',bar(o.hours,planMin,paceMin,o.x.live&&o.x.minLeft>0?'до конца смены: '+hh(o.x.minLeft):o.hours>=planMin?'✓ план закрыт':'до закрытия: '+hh(planMin-o.hours)),
+    o.x.live&&o.x.minLeft>0&&o.hours<planMin?el('div',{class:'sm mut',style:'margin-top:3px'},'до закрытия: '+hh(planMin-o.hours)):o.hours>planMin?el('div',{class:'sm',style:'margin-top:3px;color:var(--ok)'},'сверх '+hh(o.hours-planMin)):null),td(o.shifts,'n'),td(o.clicks,'n'),td(o.regs,'n'),
     el('td',{},el('b',{},String(o.ftd)),el('span',{class:'sm mut'},' из '+planF),o.small?el('div',{class:'sm',style:'color:var(--warn)'},'< $'+o.ftdMin+': '+o.small):null),
     td(usd0(o.ftdSum),'n'),td(o.ftd?usd0(o.avg):'—','n'),td(o.regs?pct(o.rtd):'—','n'),el('td',{class:'n'},el('b',{},usd0(o.pay))),
     el('td',{},pill(o.hDone,o.hours>=paceMin,'часы'),pill(o.fDone,o.ftd>=paceF,'FTD'))]);
