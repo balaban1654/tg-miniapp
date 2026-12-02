@@ -1158,7 +1158,8 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     return (
       await db.query(
         `SELECT a.id, a.staff_id, s.name AS staff_name, a.kind, a.amount::float AS amount, a.comment, a.created_at, to_char(a.created_at AT TIME ZONE '${TZ}', 'DD.MM') AS d,
-                a.created_by, c.name AS by_name, c.role AS by_role
+                a.created_by, c.name AS by_name, c.role AS by_role,
+                EXISTS (SELECT 1 FROM referral_rewards w WHERE w.adjustment_id = a.id) AS ref
            FROM staff_adjustments a JOIN staff s ON s.id = a.staff_id LEFT JOIN staff c ON c.id = a.created_by
           WHERE a.period = $1 AND ($2::int IS NULL OR s.parent_id = $2) ORDER BY a.id DESC`,
         [period, teamScope(req)],
