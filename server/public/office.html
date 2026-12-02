@@ -4174,13 +4174,16 @@ async function accBonus(refresh){
   const rows=list.map(a=>[td(a.d),td(a.staff_name),byTd(a),el('td',{},el('span',{class:'pill '+(a.kind==='bonus'?'p-ok':'p-bad')},a.kind==='bonus'?'бонус':'штраф')),td(usd2(a.kind==='bonus'?a.amount:-a.amount),'n'),el('td',{style:'white-space:normal;text-align:center'},a.comment||'—'),el('td',{},ms.closed||(lead&&a.created_by!==me.id)?'':el('button',{class:'btn o s',type:'button',onclick:async()=>{try{await api('/adjustments/'+a.id,{method:'DELETE'});accRefresh()}catch(x){toast(x.message)}}},'Удалить'))]);
   const lockNote=el('div',{class:'card warn-card'},el('b',{},'🔒 Месяц закрыт'),el('div',{class:'mut sm'},'Бонусы и штрафы за закрытый месяц менять нельзя. Откройте месяц заново (кнопка вверху), внесите изменения и закройте снова.'));
   // По сотрудникам за месяц: премии (без рефералов), рефералы отдельно (автоматические бонусы за друга клиента), штрафы, итого — у кого больше, тот выше
-  const byStaff=new Map();for(const a of list){const x=byStaff.get(a.staff_id)||{name:a.staff_name,bonus:0,ref:0,refN:0,pen:0};
+  const byStaff=new Map();for(const a of list){const x=byStaff.get(a.staff_id)||{name:a.staff_name,role:a.staff_role,bonus:0,ref:0,refN:0,pen:0};
     if(a.kind!=='bonus')x.pen+=Number(a.amount);else if(a.ref){x.ref+=Number(a.amount);x.refN++}else x.bonus+=Number(a.amount);byStaff.set(a.staff_id,x)}
   const pl=[...byStaff.values()].map(x=>({...x,tot:x.bonus+x.ref-x.pen})).sort((a,b)=>b.tot-a.tot||a.name.localeCompare(b.name,'ru'));
   const bb=v=>el('b',{},v),sumOf=k=>pl.reduce((s,x)=>s+x[k],0);
-  const perRows=pl.map(x=>[td(x.name),td(x.bonus?usd2(x.bonus):'—','n'),td(x.ref?usd2(x.ref)+' ('+x.refN+')':'—','n'),td(x.pen?'−'+usd2(x.pen):'—','n'),el('td',{class:'n'},bb(usd2(x.tot)))]);
+  // По должностям (Админы, Тимлидеры, Стримеры, Аналитики, Медиабайеры): строка-заголовок с числом, внутри — по итогу; одна должность — без заголовка
+  const pRow=x=>[td(x.name),td(x.bonus?usd2(x.bonus):'—','n'),td(x.ref?usd2(x.ref)+' ('+x.refN+')':'—','n'),td(x.pen?'−'+usd2(x.pen):'—','n'),el('td',{class:'n'},bb(usd2(x.tot)))];
+  const roleGroups=STAFF_GROUPS.map(([k,t])=>[t,pl.filter(x=>x.role===k)]).concat([['Другие',pl.filter(x=>!STAFF_GROUPS.some(([k])=>k===x.role))]]).filter(([,xs])=>xs.length);
+  const perRows=roleGroups.length>1?roleGroups.flatMap(([t,xs])=>[[el('td',{colspan:'5',class:'grpc'},t+' · '+xs.length)],...xs.map(pRow)]):pl.map(pRow);
   if(pl.length>1)perRows.push([el('td',{},bb('Итого')),el('td',{class:'n'},bb(usd2(sumOf('bonus')))),el('td',{class:'n'},bb(usd2(sumOf('ref'))+' ('+sumOf('refN')+')')),el('td',{class:'n'},bb(sumOf('pen')?'−'+usd2(sumOf('pen')):'—')),el('td',{class:'n'},bb(usd2(sumOf('tot'))))]);
-  const perBox=pl.length?[el('h3',{style:'font-size:14px;margin-top:4px'},'По сотрудникам за '+perLabel(accState.period).toLowerCase()),ctrT(table(['Сотрудник',['Премии','n'],['Рефералы','n'],['Штрафы','n'],['Итого','n']],perRows,''))]:[];
+  const perBox=pl.length?[el('h3',{style:'font-size:14px;margin-top:4px'},'По сотрудникам за '+perLabel(accState.period).toLowerCase()),(t=>{t.querySelectorAll('td.grpc').forEach(c=>c.parentNode.classList.add('grp'));return ctrT(t)})(table(['Сотрудник',['Премии','n'],['Рефералы','n'],['Штрафы','n'],['Итого','n']],perRows,''))]:[];
   return[ms.closed?lockNote:form,...perBox,el('h3',{style:'font-size:14px;margin-top:4px'},'Все бонусы и штрафы'),ctrT(table(['Дата','Сотрудник','Выписал','Тип','Сумма','Комментарий (стример не видит)',''],rows,'За этот месяц бонусов и штрафов нет.')),
     el('div',{class:'mut sm'},'Стример видит бонусы и штрафы суммами, без вашего комментария. Переработку тоже можно оплатить здесь.')];
 }

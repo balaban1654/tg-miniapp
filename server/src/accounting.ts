@@ -1157,7 +1157,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const period = PERIOD.test(String(req.query.period)) ? String(req.query.period) : await currentPeriod();
     return (
       await db.query(
-        `SELECT a.id, a.staff_id, s.name AS staff_name, a.kind, a.amount::float AS amount, a.comment, a.created_at, to_char(a.created_at AT TIME ZONE '${TZ}', 'DD.MM') AS d,
+        `SELECT a.id, a.staff_id, s.name AS staff_name, s.role AS staff_role, a.kind, a.amount::float AS amount, a.comment, a.created_at, to_char(a.created_at AT TIME ZONE '${TZ}', 'DD.MM') AS d,
                 a.created_by, c.name AS by_name, c.role AS by_role,
                 EXISTS (SELECT 1 FROM referral_rewards w WHERE w.adjustment_id = a.id) AS ref
            FROM staff_adjustments a JOIN staff s ON s.id = a.staff_id LEFT JOIN staff c ON c.id = a.created_by
