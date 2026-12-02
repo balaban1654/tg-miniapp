@@ -4541,6 +4541,18 @@ async function accForm(){
 }
 
 let pendingChat=null;
+/** Правила чатов поддержки: коротко, над чатами (у всех ролей) */
+function chatRulesCard(){
+  const li=(ic,t)=>el('div',{style:'display:flex;gap:8px;align-items:flex-start'},el('span',{style:'flex:none;width:20px;text-align:center'},ic),el('span',{},...t));
+  const b=t=>el('b',{},t);
+  return el('div',{class:'card',style:'display:grid;gap:6px;padding:12px 16px;font-size:13px;margin-bottom:12px'},
+    el('div',{class:'dx-lbl'},'Правила чатов'),
+    el('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 22px'},
+      li('👤',['Отвечает ',b('стример'),', за которым закреплён клиент, его ',b('тимлидер'),' или ',b('админ')]),
+      li('⏰',['Нет ответа клиенту ',b('1 час'),' — штраф стримеру ',el('b',{style:'color:var(--bad)'},'$10'),', чат становится ',b('общим'),': кто ответит первым, тот забирает клиента']),
+      li('✅',['Ответили — ',b('закройте чат'),'. Не закрыт ',b('30 минут'),' после ответа — штраф ',el('b',{style:'color:var(--bad)'},'$5')]),
+      li('🌙',['С ',b('02:00 до 11:00'),' (Киев) время не считается. Причина штрафа пишется в самом штрафе'])));
+}
 async function viewChats(){
   let active=null,editing=false;
   const list=el('div',{class:'chat-list'});
@@ -4796,7 +4808,7 @@ async function viewChats(){
   head.replaceChildren(el('span',{class:'mut'},'Выберите чат слева'));
   if(pendingChat){const id=pendingChat;pendingChat=null;await openChat(id)}
   poll=setInterval(()=>{loadList().catch(()=>{});loadThread().catch(()=>{})},6000);
-  return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Чаты поддержки'),me.role==='admin'||me.role==='teamlead'?el('button',{type:'button',class:'btn o s tpl-btn',onclick:()=>tplManager(tplLoad)},'Шаблоны'):null,el('span',{class:'mut sm'},me.role==='admin'?'Вы видите все чаты':'Отвечает стример, за которым закреплён клиент, его тимлидер или админ. Клиент ждёт ответа больше 1 часа — штраф стримеру $10, а чат становится общим: кто из стримеров ответит, тот и забирает клиента. Ответили — закройте чат: не закрыт 30 минут после ответа — штраф $5. С 02:00 до 11:00 время не считается')),wrap];
+  return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Чаты поддержки'),me.role==='admin'||me.role==='teamlead'?el('button',{type:'button',class:'btn o s tpl-btn',onclick:()=>tplManager(tplLoad)},'Шаблоны'):null,me.role==='admin'?el('span',{class:'mut sm'},'Вы видите все чаты'):null),chatRulesCard(),wrap];
 }
 
 const TRIG={start:'Нажал /start',no_reg:'Нет регистрации',no_deposit:'Регистрация без депозита',ftd:'Депозит получен',inactive:'Давно не заходил',withdrawal:'Успешный вывод средств'};

@@ -27,6 +27,25 @@ const KIND: Record<string, string> = { photo: '📷 фото', video: '🎬 ви
 
 /** Новое сообщение в поддержку (от любого: клиента, теста или сотрудника): одно уведомление в ветку команды с @ трейдера. Следующее от того же клиента
  *  только после того, как чат закрыли кнопкой «Закрыть» в Office, чтобы не было уведомления на каждое сообщение */
+/** Разово (просьба владельца): правила чатов поддержки — в ветку уведомлений поддержки (та же группа и ветка, что /notify). Метка chat_rules_msg_1 — только если дошло */
+export async function sendChatRulesOnce(): Promise<void> {
+  if (config.disableBot) return;
+  if ((await db.query(`SELECT 1 FROM app_settings WHERE key = 'chat_rules_msg_1'`)).rowCount) return;
+  const st = Object.fromEntries((await db.query(`SELECT key, value FROM app_settings WHERE key IN ('support_notify_chat','support_notify_thread')`)).rows.map((r) => [r.key, r.value]));
+  const chat = st.support_notify_chat || config.supportNotifyChat;
+  const thread = st.support_notify_chat ? Number(st.support_notify_thread) || undefined : config.supportNotifyThread;
+  if (!chat) return;
+  const text =
+    '📌 <b>Правила чатов поддержки</b>\n\n' +
+    '👤 Отвечает только <b>стример</b>, за которым закреплён клиент, его <b>тимлидер</b> или <b>админ</b>.\n\n' +
+    '⏰ Клиент ждёт ответа <b>больше 1 часа</b> — штраф стримеру <b>$10</b>. Чат становится <b>общим</b>: кто из стримеров ответит первым, тот забирает клиента.\n\n' +
+    '✅ Ответили — <b>закройте чат</b>. Не закрыт <b>30 минут</b> после вашего ответа — штраф <b>$5</b>.\n\n' +
+    '🌙 С <b>02:00 до 11:00</b> (Киев) время не считается.\n\n' +
+    'Штрафы начисляются автоматически, причина пишется в самом штрафе.';
+  await bot.api.sendMessage(chat, text, { parse_mode: 'HTML', ...(thread ? { message_thread_id: thread } : {}) });
+  await db.query(`INSERT INTO app_settings (key, value) VALUES ('chat_rules_msg_1', now()::text) ON CONFLICT (key) DO NOTHING`);
+}
+
 export async function notifySupport(m: Incoming): Promise<void> {
   // Куда слать: группа и ветка, назначенные командой /notify; иначе из настроек сервера
   const st = Object.fromEntries((await db.query(`SELECT key, value FROM app_settings WHERE key IN ('support_notify_chat','support_notify_thread')`)).rows.map((r) => [r.key, r.value]));
