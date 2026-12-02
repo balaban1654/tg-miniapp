@@ -1946,7 +1946,7 @@ async function adminDash(){
   const skew=Date.parse(d.now)-Date.now();
   // «Статистика стримеров» (как у тимлида): все стримеры, свой месяц ‹ ›
   const statsBox=el('div',{style:'display:grid;gap:10px'});
-  const drawStats=async()=>{try{statsBox.replaceChildren(...await teamStatsBlock(()=>drawStats(),true))}catch(x){statsBox.replaceChildren(el('div',{class:'err'},x.message))}};
+  const drawStats=async()=>{try{statsBox.replaceChildren(...await teamStatsBlock(()=>drawStats(),true,d))}catch(x){statsBox.replaceChildren(el('div',{class:'err'},x.message))}};
   await drawStats();
   stopPoll();
   poll=setInterval(()=>{
@@ -1970,7 +1970,7 @@ async function leadDash(){
   liveSrc={d,skew};bellSrc=()=>teamBell(d,ml);bellAt=Date.now();const bell=dxBell(bellSrc());
   // «Статистика стримеров» как в «Моей команде» (свой месяц ‹ ›)
   const statsBox=el('div',{style:'display:grid;gap:10px'});
-  const drawStats=async()=>{try{statsBox.replaceChildren(...await teamStatsBlock(()=>drawStats(),true))}catch(x){statsBox.replaceChildren(el('div',{class:'err'},x.message))}};
+  const drawStats=async()=>{try{statsBox.replaceChildren(...await teamStatsBlock(()=>drawStats(),true,d))}catch(x){statsBox.replaceChildren(el('div',{class:'err'},x.message))}};
   await drawStats();
   return[el('div',{class:'dx'},dxHead(dxHeadLabel({from:d.range.from,to:d.range.to},d.today),()=>render({soft:true}),bell),
     el('div',{class:'dx-cols'},el('div',{class:'dx-col'},dxPlanFact(d)),el('div',{class:'dx-col'},dxStatusCard(d),dxLeadPayMini(d))),statsBox)];
@@ -2930,12 +2930,14 @@ async function staffLeadTeam(rows){
 // «Моя команда» у тимлидера: статистика стримеров за месяц (вариант A) — часы, смены, клики, рег, FTD (из них < $45), FTD $, ср. чек, RTD %, зарплата, планы.
 // Данные — тот же /dashboard за месяц, что и окно «Стримеры»; сортировка по нажатию на заголовок; имя — карточка стримера
 let teamStatsPer=null,teamStatsSort={k:'ftd',dir:-1};
-async function teamStatsBlock(redraw,withFields){
+// dash — данные дашборда: тогда период из календаря сверху (без своих стрелок), иначе («Моя команда») — свой месяц ‹ ›
+async function teamStatsBlock(redraw,withFields,dash){
   const tdy=kyivToday();if(!teamStatsPer)teamStatsPer=tdy.slice(0,7);
-  const P=teamStatsPer,last=P+'-'+String(new Date(Date.UTC(+P.slice(0,4),+P.slice(5,7),0)).getUTCDate()).padStart(2,'0');
-  const d=await api('/dashboard?from='+P+'-01&to='+last);const skew=Date.parse(d.now)-Date.now();
+  const P=dash?dash.range.refMonth:teamStatsPer,last=P+'-'+String(new Date(Date.UTC(+P.slice(0,4),+P.slice(5,7),0)).getUTCDate()).padStart(2,'0');
+  const d=dash||await api('/dashboard?from='+P+'-01&to='+last);const skew=Date.parse(d.now)-Date.now();
+  const from=dash?d.range.from:P+'-01',to=dash?d.range.to:last;
   const go=n=>()=>{teamStatsPer=perShift(teamStatsPer,n);redraw()};
-  const nav=el('div',{class:'mon2'},el('button',{type:'button','aria-label':'Предыдущий месяц',onclick:go(-1)},'‹'),el('b',{},perLabel(P)),el('button',{type:'button','aria-label':'Следующий месяц',onclick:go(1)},'›'));
+  const nav=dash?null:el('div',{class:'mon2'},el('button',{type:'button','aria-label':'Предыдущий месяц',onclick:go(-1)},'‹'),el('b',{},perLabel(P)),el('button',{type:'button','aria-label':'Следующий месяц',onclick:go(1)},'›'));
   const head=el('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap'},el('h3',{style:'font-size:16px'},'Статистика стримеров'),nav);
   const ss=(d.streamers||[]).filter(x=>!x.noCard&&(x.role==='streamer'||x.month&&x.month.hoursMin||x.range.ftd));
   if(!ss.length)return[head,el('div',{class:'card empty'},'За этот месяц данных нет.')];
@@ -2952,7 +2954,7 @@ async function teamStatsBlock(redraw,withFields){
   const bar=(v,plan,pace,txt)=>{const p=plan?Math.min(100,v/plan*100):0,pp=plan?Math.min(100,pace/plan*100):0,c=v>=pace?'var(--ok)':v>=pace*.6?'var(--warn)':'var(--bad)';
     return el('div',{style:'position:relative;margin-top:6px;min-width:200px'},el('div',{style:'height:20px;border-radius:7px;background:var(--bg2);overflow:hidden;position:relative'},el('i',{style:'display:block;height:100%;border-radius:7px;width:'+p+'%;background:'+c+';opacity:.85'}),
         txt?el('span',{style:'position:absolute;inset:0;display:grid;place-items:center;font:700 11px var(--fb);color:#fff;text-shadow:0 1px 2px #000a;white-space:nowrap'},txt):null),
-      pp>0&&pp<100?el('u',{title:'План на сегодня: '+hh(pace),style:'position:absolute;top:-3px;bottom:-3px;left:calc('+pp+'% - 1px);width:2px;border-radius:1px;background:#fff;opacity:.9'}):null)};
+      null)};
   const pill=(done,ok,label)=>el('span',{class:'pill '+(done?'p-ok':ok?'p-pur':'p-warn'),style:'margin:1px'},label+(done?' ✓':ok?' по графику':' отстают'));
   const nameCell=o=>{const b=el('button',{type:'button',class:'dx-nm',title:'Карточка стримера'},o.name);dxAttachCard(b,o.x,d,skew);return el('td',{style:'text-align:left'},b,ago(o.x))};
   const rows=R.map(o=>[nameCell(o),el('td',{},hh(o.hours)+' / '+Math.round(planMin/60)+' ч',bar(o.hours,planMin,paceMin,o.hours>=planMin?'✓ план закрыт':'до закрытия: '+hh(planMin-o.hours)),
@@ -2970,7 +2972,7 @@ async function teamStatsBlock(redraw,withFields){
     th.addEventListener('click',()=>{teamStatsSort=S.k===k?{k,dir:-S.dir}:{k,dir:k==='name'?1:-1};redraw()})});
   const tr=t.querySelector('tbody tr:last-child');if(tr)tr.style.background='var(--card2)';
   // В «Моей команде» под статистикой — «Эфиры» за тот же месяц (как на дашборде)
-  const fs=withFields?await fieldStatsBlock('?from='+P+'-01&to='+last).catch(()=>null):null;
+  const fs=withFields?await fieldStatsBlock('?from='+from+'&to='+to).catch(()=>null):null;
   return[head,ctrT(t),el('div',{class:'mut sm'},'RTD % — сколько регистраций дошли до первого депозита (FTD ÷ рег). FTD — все за месяц, «< $45» — ещё не оплачены (ждут додепа). Зарплата — начислено по текущему состоянию планов. Нажмите на имя — карточка стримера, на заголовок — сортировка.'),fs?el('div',{style:'margin-top:12px'},fs):null].filter(Boolean);
 }
 
