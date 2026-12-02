@@ -1,3 +1,4 @@
+import { chatFinesTick } from './chatfines.js';
 import { moveContestBonusesToNov } from './accounting.js';
 import { setPlanReportApp, startPlanReport } from './planReport.js';
 import { startBlockCheck } from './leadblock.js';
@@ -185,6 +186,10 @@ setInterval(closeTick, 10 * 60_000);
 // 5-го числа после 04:00 по Киеву: скриншоты отчётов о сменах за прошлый месяц удаляются (см. autoPurgeShots)
 const purgeTick = () => void autoPurgeShots().then((r) => r && r.n && app.log.info(`Удалены скриншоты отчётов за ${r.period}: ${r.n} шт., ${r.mb} МБ`)).catch((e) => app.log.error(e, 'Ошибка очистки скриншотов'));
 setInterval(purgeTick, 30 * 60_000);
+// Автоштрафы по чатам поддержки: нет ответа час — $10, не закрыл чат 30 минут после ответа — $5 (chatfines.ts)
+const chatFineTick = () => void chatFinesTick().then((n) => n && app.log.info(`Штрафы по чатам: ${n}`)).catch((e) => app.log.error(e, 'Ошибка штрафов по чатам'));
+setInterval(chatFineTick, 2 * 60_000);
+setTimeout(chatFineTick, 45_000);
 setTimeout(purgeTick, 60_000);
 setTimeout(closeTick, 30_000);
 // monobank: фоновая загрузка счетов и операций (если админ сохранил токен)

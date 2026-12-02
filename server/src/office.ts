@@ -95,24 +95,8 @@ function ownerScope(me: Staff, col: string): string {
   return `${col} = ${me.id}`;
 }
 
-/**
- * Новый лид другого стримера открывается всем («кто первый ответит, тот заберёт»), только если клиент ждёт ответа и владелец не отреагировал:
- *  - владелец в эфире: закрыто;
- *  - клиент написал во время эфира (или незадолго до конца): открыто через 15 минут после конца эфира;
- *  - владелец не стримил (выходной): открыто через 10 минут после первого неотвеченного сообщения (уведомление в группу уже ушло).
- * Отсчёт идёт от первого сообщения клиента после последнего ответа владельца. Ответ админа или тимлида («Одну минуту…») не считается:
- * клиент ждёт своего менеджера. Нет сообщения клиента после ответа владельца — чат не открывается.
- */
-function takeOpen(d: string, col: string): string {
-  return `${d}.status = 'new' AND coalesce(${d}.lead_role, 'lead') = 'lead'
-      AND NOT EXISTS (SELECT 1 FROM shift_reports r WHERE r.staff_id = ${col} AND r.status = 'live')
-      AND now() > GREATEST(
-        coalesce((SELECT min(m.created_at) FROM messages m WHERE m.tg_id = ${d}.tg_id AND m.direction = 'in'
-            AND m.id > coalesce((SELECT max(o.id) FROM messages o WHERE o.tg_id = ${d}.tg_id AND o.direction = 'out' AND o.staff_id = ${col}), 0)), 'infinity'::timestamptz) + interval '10 minutes',
-        coalesce((SELECT max(r.ended_at) FROM shift_reports r WHERE r.staff_id = ${col}), '-infinity'::timestamptz) + interval '15 minutes')`;
-}
-
-/** Чаты видят: админ все. Стример видит своих, неразобранных (без владельца) и чужих новых, открытых по правилам takeOpen */
+/** Чаты видят и отвечают (правило владельца): админ — все, тимлидер — своей команды и без владельца, стример — только своих клиентов.
+ *  Нет ответа клиенту час — штраф стримеру, ответил и не закрыл чат 30 минут — штраф (chatfines.ts) */
 function chatScope(me: Staff, col: string): string {
   if (me.role === 'admin') return 'TRUE';
   const d = col.replace(/\.owner_id$/, '');
@@ -120,7 +104,7 @@ function chatScope(me: Staff, col: string): string {
     return `(${col} IS NULL OR ${col} = ${me.id} OR ${col} IN (SELECT id FROM staff WHERE parent_id = ${me.id}))`;
   }
   if (me.role === 'streamer') {
-    return `(${col} IS NULL OR ${col} = ${me.id} OR (${takeOpen(d, col)}))`;
+    return `${col} = ${me.id}`;
   }
   return 'FALSE';
 }
@@ -1168,11 +1152,6 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
         const o = await db.query('SELECT o.id, o.name FROM leads d JOIN staff o ON o.id = d.owner_id WHERE d.tg_id = $1', [tgId]);
         if (o.rows[0]?.id !== me.id) return `Этого клиента уже взял ${o.rows[0]?.name ?? 'другой стример'}`;
       }
-    } else if (ownerId !== null && ownerId !== me.id && me.role === 'streamer') {
-      // Чужой новый клиент, открытый всем (владелец не ответил вовремя, см. takeOpen): кто ответил, тот его и забирает (ссылка, по которой он пришёл, остаётся)
-      const tk = await db.query(`UPDATE leads d SET owner_id = $2, taken_from = d.owner_id WHERE d.tg_id = $1 AND d.owner_id = $3 AND ${takeOpen('d', 'd.owner_id')}`, [tgId, me.id, ownerId]);
-      await syncRefReward(tgId).catch(() => {});
-      if (tk.rowCount) await leadLog(tgId, 'owner', `${me.name} забрал лида у ${await staffName(ownerId)}: владелец не ответил вовремя, чат был открыт всем`, me.id);
     }
     return null;
   }
