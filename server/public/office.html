@@ -2945,7 +2945,8 @@ async function teamStatsBlock(redraw,withFields){
   const R=ss.map(x=>{const m=x.month||{},r=x.range,ftd=r.ftd,regs=r.regs;return{x,name:x.name,hours:m.hoursMin||0,shifts:m.shifts||0,clicks:r.clicks||0,regs,ftd,small:m.smallN||0,ftdMin:m.ftdMin||45,ftdSum:r.ftdSum||0,avg:ftd?r.ftdSum/ftd:0,rtd:regs?ftd/regs*100:0,pay:m.total??m.totalMin??0,hDone:!!m.hoursDone,fDone:!!m.leadsDone}});
   const S=teamStatsSort;R.sort((a,b)=>S.k==='name'?S.dir*a.name.localeCompare(b.name,'ru'):S.dir*((a[S.k]||0)-(b[S.k]||0))||a.name.localeCompare(b.name,'ru'));
   const pct=v=>v.toFixed(1).replace('.',',')+'%',hh=m=>{m=Math.round(m);const h=Math.floor(m/60),mm=m%60;return h?h+' ч'+(mm?' '+mm+' мин':''):mm+' мин'};
-  const ago=x=>{if(x.live)return el('div',{class:'sm',style:'color:var(--live);font-weight:700'},'● в эфире '+hmin(Math.max(0,Math.floor((Date.now()+skew-Date.parse(x.live.started_at))/60000))));
+  // В эфире: сколько идёт и под этим — сколько осталось до конца смены
+  const ago=x=>{if(x.live)return el('div',{class:'sm',style:'color:var(--live)'},el('div',{style:'font-weight:700'},'● в эфире '+hmin(Math.max(0,Math.floor((Date.now()+skew-Date.parse(x.live.started_at))/60000)))),x.minLeft>0?el('div',{},'до конца смены: '+hh(x.minLeft)):null);
     if(!x.lastEnd)return el('div',{class:'sm mut'},'эфиров не было');const h=Math.floor((Date.now()+skew-Date.parse(x.lastEnd))/3600000);
     return el('div',{class:'sm mut'},'был '+(h<1?'только что':h<24?h+' ч назад':Math.floor(h/24)===1?'вчера':Math.floor(h/24)+' дн. назад'))};
   // Полоса часов: зелёная — по графику или план набран, жёлтая — немного отстаёт (от 60% графика), красная — сильно; белая риска — план на сегодня
@@ -2956,8 +2957,8 @@ async function teamStatsBlock(redraw,withFields){
       pp>0&&pp<100?el('u',{title:'План на сегодня: '+hh(pace),style:'position:absolute;top:-3px;bottom:-3px;left:calc('+pp+'% - 1px);width:2px;border-radius:1px;background:#fff;opacity:.9'}):null)};
   const pill=(done,ok,label)=>el('span',{class:'pill '+(done?'p-ok':ok?'p-pur':'p-warn'),style:'margin:1px'},label+(done?' ✓':ok?' по графику':' отстают'));
   const nameCell=o=>{const b=el('button',{type:'button',class:'dx-nm',title:'Карточка стримера'},o.name);dxAttachCard(b,o.x,d,skew);return el('td',{style:'text-align:left'},b,ago(o.x))};
-  const rows=R.map(o=>[nameCell(o),el('td',{},hh(o.hours)+' / '+Math.round(planMin/60)+' ч',bar(o.hours,planMin,paceMin,o.x.live&&o.x.minLeft>0?'до конца смены: '+hh(o.x.minLeft):o.hours>=planMin?'✓ план закрыт':'до закрытия: '+hh(planMin-o.hours)),
-    o.x.live&&o.x.minLeft>0&&o.hours<planMin?el('div',{class:'sm mut',style:'margin-top:3px'},'до закрытия: '+hh(planMin-o.hours)):o.hours>planMin?el('div',{class:'sm',style:'margin-top:3px;color:var(--ok)'},'сверх '+hh(o.hours-planMin)):null),td(o.shifts,'n'),td(o.clicks,'n'),td(o.regs,'n'),
+  const rows=R.map(o=>[nameCell(o),el('td',{},hh(o.hours)+' / '+Math.round(planMin/60)+' ч',bar(o.hours,planMin,paceMin,o.hours>=planMin?'✓ план закрыт':'до закрытия: '+hh(planMin-o.hours)),
+    o.hours>planMin?el('div',{class:'sm',style:'margin-top:3px;color:var(--ok)'},'сверх '+hh(o.hours-planMin)):null),td(o.shifts,'n'),td(o.clicks,'n'),td(o.regs,'n'),
     el('td',{},el('b',{},String(o.ftd)),el('span',{class:'sm mut'},' из '+planF),o.small?el('div',{class:'sm',style:'color:var(--warn)'},'< $'+o.ftdMin+': '+o.small):null),
     td(usd0(o.ftdSum),'n'),td(o.ftd?usd0(o.avg):'—','n'),td(o.regs?pct(o.rtd):'—','n'),el('td',{class:'n'},el('b',{},usd0(o.pay))),
     el('td',{},pill(o.hDone,o.hours>=paceMin,'часы'),pill(o.fDone,o.ftd>=paceF,'FTD'))]);
