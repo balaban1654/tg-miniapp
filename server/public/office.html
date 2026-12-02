@@ -4164,7 +4164,7 @@ async function accBonus(refresh){
   const comment=el('input',{placeholder:'За что (стример не видит)',maxlength:'500'});
   // Дата бонуса: по умолчанию сегодня (в текущем месяце) или последний день выбранного месяца; месяц бонуса — месяц даты
   const tdy=kyivToday(),per=accState.period,lastDay=per+'-'+String(new Date(Date.UTC(+per.slice(0,4),+per.slice(5,7),0)).getUTCDate()).padStart(2,'0');
-  const date=el('input',{type:'date',max:tdy,value:tdy.slice(0,7)===per?tdy:lastDay<tdy?lastDay:tdy});
+  const date=dateWheel({value:tdy.slice(0,7)===per?tdy:lastDay<tdy?lastDay:tdy,min:(+tdy.slice(0,4)-1)+'-01-01',max:tdy});
   const err=el('div',{class:'err',role:'alert'});
   const form=el('div',{class:'card',style:'display:grid;gap:10px'},el('h3',{style:'font-size:14px'},'Добавить'),
     el('div',{class:'lc-two'},el('label',{},'Сотрудник',who),el('label',{},'Тип',kind),el('label',{},'Сумма',amount),el('label',{},'Дата',date),el('label',{},'Комментарий',comment)),err,
