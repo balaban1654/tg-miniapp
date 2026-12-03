@@ -4311,6 +4311,26 @@ async function accExp(){
     el('div',{class:'mut sm'},'Расходы вычитаются из чистой прибыли на дашборде. Зарплаты сюда вносить не нужно, они считаются сами.')];
 }
 
+/** Принять невыполненный день, когда стример ещё не написал причину: руководитель может вписать её сам */
+function acceptDialog(r,done){
+  document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
+  const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});
+  const close=()=>{ov.remove();document.removeEventListener('keydown',onKey)};
+  const onKey=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',onKey);
+  ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});
+  const reason=el('textarea',{class:'big',rows:'3',maxlength:'1000',placeholder:'Например: болел, предупредил заранее',style:'min-height:80px'});
+  const err=el('div',{class:'err',role:'alert'});
+  const send=el('button',{class:'btn',type:'button',onclick:async()=>{
+    err.textContent='';send.disabled=true;
+    try{await api('/shortfalls/'+r.id+'/accept',{method:'POST',body:{reason:reason.value}});close();toast('Принято');done()}
+    catch(x){err.textContent=x.message;send.disabled=false}}},'Принять');
+  ov.append(el('div',{class:'lc',style:'width:min(440px,100%)'},
+    el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Принять: '+r.staff_name+', '+new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'})),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
+    el('div',{class:'mut sm'},'Стример ещё не написал причину. Можете указать её сами — необязательно.'),
+    el('div',{class:'lc-field'},el('label',{},'Причина'),reason),err,
+    el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),send)));
+  document.body.append(ov);setTimeout(()=>reason.focus(),50);
+}
 function penaltyDialog(r,done){
   document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
   const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});
@@ -4336,8 +4356,11 @@ async function accWhy(pre){
   const by=n=>n?el('div',{class:'mut sm'},n):null;
   const act=r=>{
     if(r.penalty_id)return el('td',{},el('span',{class:'pill p-bad',title:r.penalty_comment||''},'штраф −'+usd2(r.penalty_amount)),by(r.penalty_by_name));
-    if(r.accepted_at)return el('td',{},el('span',{class:'pill p-ok'},'принято'),by(r.accepted_by_name));
-    const ok=el('button',{class:'btn s',type:'button',title:'Принять причину','aria-label':'Принять причину',onclick:async()=>{try{await api('/shortfalls/'+r.id+'/accept',{method:'POST'});accRefresh()}catch(x){toast(x.message)}}},svgIcon('<path d="M5 12.5l4.5 4.5L19 7.5"/>',16));
+    // Принятый день можно вернуть стримеру: причина стирается, он пишет её заново
+    if(r.accepted_at)return el('td',{},el('span',{style:'display:inline-flex;gap:6px;align-items:center'},el('span',{class:'pill p-ok'},'принято'),
+      el('button',{class:'btn o s',type:'button',title:'Вернуть стримеру: причина сотрётся, он напишет её заново',onclick:async()=>{if(!await askC('Вернуть день '+r.staff_name+' стримеру? Принятие и причина снимутся, он напишет причину заново.'))return;try{await api('/shortfalls/'+r.id+'/reopen',{method:'POST'});toast('Возвращено стримеру');accRefresh()}catch(x){toast(x.message)}}},'Вернуть')),by(r.accepted_by_name));
+    // Принять: причины нет — окно, где можно вписать причину самому (необязательно)
+    const ok=el('button',{class:'btn s',type:'button',title:'Принять причину','aria-label':'Принять причину',onclick:async()=>{if(!r.reason)return acceptDialog(r,accRefresh);try{await api('/shortfalls/'+r.id+'/accept',{method:'POST'});accRefresh()}catch(x){toast(x.message)}}},svgIcon('<path d="M5 12.5l4.5 4.5L19 7.5"/>',16));
     const fine=el('button',{class:'btn o s',type:'button',onclick:()=>penaltyDialog(r,accRefresh)},'Штраф');
     return el('td',{},el('span',{style:'display:inline-flex;gap:6px;align-items:center'},ok,fine));
   };

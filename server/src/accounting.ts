@@ -1467,11 +1467,25 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
   // Принять причину (галочка): день больше не требует внимания
   app.post<{ Params: { id: string } }>('/shortfalls/:id/accept', { preHandler: reviewer }, async (req, reply) => {
     if (!(await shortOk(req, Number(req.params.id)))) return reply.code(404).send({ error: 'Запись не найдена' });
+    // Принять: если стример причину не написал, руководитель может вписать её сам (необязательно)
+    const reason = str((req.body as Record<string, any> | undefined)?.reason, 1000);
     const r = await db.query(
-      `UPDATE shift_shortfalls SET accepted_at = CASE WHEN accepted_at IS NULL THEN now() END, accepted_by = CASE WHEN accepted_at IS NULL THEN $2::int END WHERE id = $1 RETURNING id`,
-      [Number(req.params.id), req.staff!.id],
+      `UPDATE shift_shortfalls SET accepted_at = CASE WHEN accepted_at IS NULL THEN now() END, accepted_by = CASE WHEN accepted_at IS NULL THEN $2::int END,
+              reason = CASE WHEN reason IS NULL AND $3 <> '' THEN $3 ELSE reason END, reason_at = CASE WHEN reason IS NULL AND $3 <> '' THEN now() ELSE reason_at END
+        WHERE id = $1 RETURNING id`,
+      [Number(req.params.id), req.staff!.id, reason],
     );
     if (!r.rowCount) return reply.code(404).send({ error: 'Запись не найдена' });
+    return { ok: true };
+  });
+  // Вернуть принятый день стримеру: принятие и причина снимаются, стример заново пишет причину
+  app.post<{ Params: { id: string } }>('/shortfalls/:id/reopen', { preHandler: reviewer }, async (req, reply) => {
+    if (!(await shortOk(req, Number(req.params.id)))) return reply.code(404).send({ error: 'Запись не найдена' });
+    const r = await db.query(
+      `UPDATE shift_shortfalls SET accepted_at = NULL, accepted_by = NULL, reason = NULL, reason_at = NULL WHERE id = $1 AND penalty_id IS NULL RETURNING id`,
+      [Number(req.params.id)],
+    );
+    if (!r.rowCount) return reply.code(404).send({ error: 'По этому дню выписан штраф — сначала удалите штраф' });
     return { ok: true };
   });
   // Штраф за невыполненный день: сумма и причина. Причина видна стримеру во вкладке «Штрафы». Удаляется в «Бонусах и штрафах»
