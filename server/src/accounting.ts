@@ -384,6 +384,23 @@ export async function closeMonth(period: string, byStaffId: number | null): Prom
   return { streamers: calc.length, total: r2(calc.reduce((a, [, k]) => a + k.total, 0)) };
 }
 
+/** Разово (просьба владельца, 03.12.2026): невыполненный день — меньше 1 ч 30 мин за день (допуск по смене 90 мин при смене 3 ч).
+ *  Дни без причины, где уже набрано от 1 ч 30 мин, убираются у всех (штрафов по ним не было). Метка short_tol_90 */
+export async function shortTol90(): Promise<void> {
+  if ((await db.query(`SELECT 1 FROM app_settings WHERE key = 'short_tol_90'`)).rowCount) return;
+  await db.query(`INSERT INTO kpi_settings (id, data) VALUES (1, '{}'::jsonb) ON CONFLICT (id) DO NOTHING`);
+  await db.query(`UPDATE kpi_settings SET data = data || jsonb_build_object('shiftTolMin', 90) WHERE id = 1`);
+  const plan = await getPlan();
+  const need = Math.max(0, Math.round(plan.shiftH * 60 - shiftTolMin(plan)));
+  const r = await db.query(
+    `DELETE FROM shift_shortfalls f WHERE f.reason IS NULL AND f.dismissed_at IS NULL AND f.accepted_at IS NULL AND f.penalty_id IS NULL
+       AND coalesce((SELECT sum(coalesce(approved_min, declared_min)) FROM shift_reports r WHERE NOT r.team AND r.staff_id = f.staff_id AND r.day = f.day AND r.status IN ('approved','pending')), 0) >= $1`,
+    [need],
+  );
+  console.log(`Норма дня ${need} мин: убрано невыполненных дней без причины — ${r.rowCount}`);
+  await db.query(`INSERT INTO app_settings (key, value) VALUES ('short_tol_90', $1) ON CONFLICT (key) DO NOTHING`, [String(r.rowCount)]);
+}
+
 /** Разово (просьба владельца): бонусы за конкурс 27.11–30.11, выписанные 1 декабря, переносятся в ноябрь (30.11).
  *  Если ноябрь уже закрыт, сумма бонуса добавляется к зафиксированному ноябрьскому расчёту сотрудника, остальное не пересчитывается */
 export async function moveContestBonusesToNov(): Promise<void> {
