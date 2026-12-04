@@ -127,6 +127,7 @@ export async function syncRefRewardsAll(): Promise<void> {
 export async function refLeadPay(from: string, to: string): Promise<{
   earned: number; paid: number; n: number;
   rows: { tg_id: string; name: string; invited: number; connected: number; earned: number; paid: number; balance: number }[];
+  debt: { owed: number; requested: number; requests: number; ready: number; minPayout: number };
 }> {
   const K = `AT TIME ZONE 'Europe/Kyiv'`;
   const notTest = (x: string) => `coalesce(${x}.lead_role, 'lead') <> 'test'`;
@@ -151,7 +152,24 @@ export async function refLeadPay(from: string, to: string): Promise<{
     [from, to],
   )).rows;
   const earned = r2(rows.reduce((a, x) => a + x.earned, 0)), paid = r2(rows.reduce((a, x) => a + x.paid, 0));
-  return { earned, paid, n: rows.reduce((a, x) => a + x.connected, 0), rows };
+  // Долг клиентам за рефералов на сегодня — за всё время, переходит из месяца в месяц, пока не выплачен:
+  // начислено минус выплачено; из него уже запрошено (заявки ждут); у скольких клиентов набралось на вывод (от минимальной суммы)
+  const { minPayout } = await refRates();
+  const d = (await db.query(
+    `WITH b AS (
+       SELECT w.referrer_id AS rid, sum(w.lead_amount)::float AS earned FROM referral_rewards w
+         JOIN leads d ON d.tg_id = w.tg_id JOIN leads r ON r.tg_id = w.referrer_id
+        WHERE ${notTest('d')} AND ${notTest('r')} GROUP BY 1),
+     p AS (SELECT tg_id AS rid, sum(amount) FILTER (WHERE status = 'paid')::float AS paid, sum(amount) FILTER (WHERE status = 'pending')::float AS pend,
+                  count(*) FILTER (WHERE status = 'pending')::int AS reqs FROM referral_payouts GROUP BY 1)
+     SELECT coalesce(sum(greatest(0, b.earned - coalesce(p.paid, 0))), 0)::float AS owed, coalesce(sum(p.pend), 0)::float AS requested,
+            coalesce(sum(p.reqs), 0)::int AS requests,
+            count(*) FILTER (WHERE b.earned - coalesce(p.paid, 0) - coalesce(p.pend, 0) >= $1 AND $1 > 0)::int AS ready
+       FROM b LEFT JOIN p ON p.rid = b.rid`,
+    [minPayout],
+  )).rows[0];
+  return { earned, paid, n: rows.reduce((a, x) => a + x.connected, 0), rows,
+    debt: { owed: r2(d.owed), requested: r2(d.requested), requests: d.requests, ready: d.ready, minPayout } };
 }
 
 /** Баланс пригласившего: начислено минус выплаченное и ждущее выплаты */

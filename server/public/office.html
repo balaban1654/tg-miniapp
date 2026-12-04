@@ -4027,8 +4027,11 @@ async function accSum(){
   const owed=R.map(r=>[r.staff.name,Math.max(0,r.kpi.total-r.kpi.paid)]).filter(x=>x[1]>0.004).sort((a,b)=>b[1]-a[1]);
   const due=owed.reduce((a,x)=>a+x[1],0),over=R.reduce((a,r)=>a+Math.max(0,r.kpi.paid-r.kpi.total),0),refDue=Math.max(0,RF.earned-RF.paid);
   const dueNote=[owed.length?owed.slice(0,4).map(x=>x[0]+' '+usd0(x[1])).join(' · ')+(owed.length>4?' · ещё '+(owed.length-4):''):'всем выплачено',
-    refDue>0.004?'клиентам за рефералов '+usd2(refDue)+' (отдельно)':'',over>0.004?'переплата '+usd2(over):''].filter(Boolean).join('\n');
-  const tiles=el('div',{class:'kpis'},...[['Начислено за месяц',usd2(tot)],['Выплачено',usd2(paid)],['К выплате сотрудникам',usd2(due),dueNote],['Оба плана выполнили',(()=>{const S=R.filter(r=>r.staff.role==='streamer'||r.staff.streams);return S.filter(r=>(r.kpi.hoursDone??r.kpi.shiftsDone)&&r.kpi.leadsDone).length+' из '+S.length})()]].map(([a,b,c])=>el('div',{class:'kpi'},el('small',{},a),el('b',{style:'font-size:20px'},b),c?el('div',{class:'mut sm',style:'margin-top:2px;white-space:pre-line'},c):null)));
+    over>0.004?'переплата '+usd2(over):''].filter(Boolean).join('\n');
+  // Долг клиентам за рефералов — накопленный за всё время, висит из месяца в месяц, пока не выплачен
+  const RD=RF.debt||{owed:refDue,requested:0,requests:0,ready:0,minPayout:25};
+  const refDebtNote=[RD.requests?'запросили выплату: '+RD.requests+' на '+usd2(RD.requested):'',RD.ready?'набрали на вывод (от '+usd0(RD.minPayout)+'): '+RD.ready:''].filter(Boolean).join('\n')||'пока никто не запросил';
+  const tiles=el('div',{class:'kpis'},...[['Начислено за месяц',usd2(tot)],['Выплачено',usd2(paid)],['К выплате сотрудникам',usd2(due),dueNote],['Должен клиентам за рефералов',usd2(RD.owed),refDebtNote],['Оба плана выполнили',(()=>{const S=R.filter(r=>r.staff.role==='streamer'||r.staff.streams);return S.filter(r=>(r.kpi.hoursDone??r.kpi.shiftsDone)&&r.kpi.leadsDone).length+' из '+S.length})()]].map(([a,b,c])=>el('div',{class:'kpi'},el('small',{},a),el('b',{style:'font-size:20px'},b),c?el('div',{class:'mut sm',style:'margin-top:2px;white-space:pre-line'},c):null)));
   const detail=el('div',{style:'display:grid;gap:12px'});
   const rows=R.map(r=>{const k=r.kpi;
     const tr=el('tr',{class:'rowc',tabindex:'0'},
