@@ -2916,8 +2916,22 @@ async function viewStaff(){
   const countWhy=refreshLeadPending,countTasks=refreshLeadPending;
   await refreshLeadPending();
   const tabsList=()=>[['team',isAdmin?'Сотрудники':'Моя команда'],...(canLinks?[['links','Ссылки'],['erp','ERP']]:[]),...(lead?[['tasks','Задачи'],['review','Отчёты'],['why','Причины по сменам'],['depb','Бонусы за додепы'],['bonus','Бонусы и штрафы'],['exp','Расходы']]:[])];
-  let TABS=tabsList();
-  const drawBar=()=>(TABS=tabsList(),bar).replaceChildren(...TABS.map(([k,t])=>el('button',{type:'button',role:'tab','aria-selected':String(k===staffState.tab),class:'lc-tab'+(k===staffState.tab?' on':''),onclick:()=>{staffState.tab=k;drawBar();drawBody();pushHash()}},t,lead&&leadPend[k]>0?el('span',{class:'nbadge pulse tb',title:'Ждут вашего решения'},String(leadPend[k])):null)));
+  // Порядок вкладок по роли (задаёт админ карандашом справа; в режиме «как сотрудник» — для его роли)
+  const tabRole=lead?'teamlead':'admin';let tabOrder=((await api('/ui/tab-order').catch(()=>({})))||{})[tabRole]||[];
+  const ordered=list=>{const pos=k=>{const i=tabOrder.indexOf(k);return i<0?999:i};return list.map((x,i)=>[x,i]).sort((a,b)=>pos(a[0][0])-pos(b[0][0])||a[1]-b[1]).map(x=>x[0])};
+  const canOrder=me.role==='admin'||!!me.actor;let editTabs=false,dragK=null;
+  let TABS=ordered(tabsList());
+  const tabBtn=([k,t])=>{
+    const b=el('button',{type:'button',role:'tab','aria-selected':String(k===staffState.tab),class:'lc-tab'+(k===staffState.tab?' on':''),draggable:editTabs?'true':null,
+      style:editTabs?'cursor:grab;outline:1px dashed var(--acc);outline-offset:-4px;border-radius:8px':'',
+      onclick:()=>{if(editTabs)return;staffState.tab=k;drawBar();drawBody();pushHash()}},editTabs?'⋮⋮ ':'',t,lead&&leadPend[k]>0?el('span',{class:'nbadge pulse tb',title:'Ждут вашего решения'},String(leadPend[k])):null);
+    if(editTabs){b.addEventListener('dragstart',e=>{dragK=k;e.dataTransfer.effectAllowed='move'});
+      b.addEventListener('dragover',e=>{e.preventDefault()});
+      b.addEventListener('drop',e=>{e.preventDefault();if(!dragK||dragK===k)return;const keys=TABS.map(x=>x[0]),from=keys.indexOf(dragK),to=keys.indexOf(k);keys.splice(to,0,keys.splice(from,1)[0]);tabOrder=keys;dragK=null;drawBar()})}
+    return b};
+  const pencil=()=>canOrder?el('button',{type:'button',class:editTabs?'btn s':'btn o s',style:'margin-left:auto;align-self:center',title:editTabs?'Сохранить порядок вкладок':'Поменять порядок вкладок'+(me.actor?' (для роли «'+ROLE[me.role]+'»)':''),
+      onclick:async()=>{if(!editTabs){editTabs=true;drawBar();return}try{await api('/ui/tab-order',{method:'PUT',body:{role:tabRole,order:TABS.map(x=>x[0])}});toast('Порядок вкладок сохранён'+(tabRole==='teamlead'?' для тимлидеров':''))}catch(x){toast(x.message)}editTabs=false;drawBar()}},editTabs?'✓ Готово':svgIcon('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',15)):null;
+  const drawBar=()=>(TABS=ordered(tabsList()),bar).replaceChildren(...TABS.map(tabBtn),pencil());
   window.__staffTabsRedraw=()=>{if(bar.isConnected)drawBar()};
   const drawBody=async soft=>{if(!soft)body.replaceChildren(el('div',{class:'mut'},'Загрузка…'));try{const t=staffState.tab;body.replaceChildren(...(t==='erp'?await erpBody(async()=>{await drawBody(true)}):t==='links'?(await viewLinks()).slice(1):t==='tasks'?await leadTasksBody(async()=>{await countTasks();drawBar();await drawBody(true)}):t==='bonus'?await leadMonthBody(()=>accBonus(),async()=>{await drawBody(true)}):['roi','exp'].includes(t)?await leadMonthBody(t==='roi'?accRoi:accExp,async()=>{await drawBody(true)}):t==='depb'?await accDepBonus(async()=>{await refreshLeadPending();drawBar();await drawBody(true)}):['review','why'].includes(t)?await leadReviewBody(t,async()=>{await countWhy();drawBar();await drawBody(true)}):(await staffTeam()).slice(1)).filter(Boolean))}catch(x){if(x.message!=='auth')body.replaceChildren(el('div',{class:'err'},x.message))}};
   drawBar();root.append(...(canLinks?[bar]:[]),body);await drawBody();

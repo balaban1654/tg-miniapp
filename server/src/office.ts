@@ -3151,6 +3151,25 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
 
   await accountingRoutes(app, { need, str, num });
   await erpRoutes(app, need);
+  // Порядок вкладок «Сотрудники» / «Моя команда» по ролям: задаёт только админ (в т. ч. в режиме «как сотрудник»), видят все этой роли
+  app.get('/ui/tab-order', { preHandler: need() }, async () => {
+    const v = (await db.query(`SELECT value FROM app_settings WHERE key = 'staff_tab_order'`)).rows[0]?.value;
+    try { return v ? JSON.parse(v) : {}; } catch { return {}; }
+  });
+  app.put('/ui/tab-order', { preHandler: need() }, async (req, reply) => {
+    const me = req.staff!;
+    if (me.role !== 'admin' && !me.actor) return reply.code(403).send({ error: 'Порядок вкладок меняет только админ' });
+    const b = (req.body ?? {}) as { role?: string; order?: unknown };
+    const role = String(b.role ?? '');
+    if (!['admin', 'teamlead'].includes(role) || !Array.isArray(b.order)) return reply.code(400).send({ error: 'Неверные данные' });
+    const order = (b.order as unknown[]).map(String).filter((x) => /^[a-z]{2,10}$/.test(x)).slice(0, 30);
+    const cur = (await db.query(`SELECT value FROM app_settings WHERE key = 'staff_tab_order'`)).rows[0]?.value;
+    let all: Record<string, string[]> = {};
+    try { all = cur ? JSON.parse(cur) : {}; } catch { all = {}; }
+    all[role] = order;
+    await db.query(`INSERT INTO app_settings (key, value) VALUES ('staff_tab_order', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(all)]);
+    return all;
+  });
   await monoRoutes(app, { need, str });
   await connectRoutes(app, { need, str });
   await referralOfficeRoutes(app, { need, str });
