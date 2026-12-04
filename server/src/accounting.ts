@@ -1174,7 +1174,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const period = PERIOD.test(String(req.query.period)) ? String(req.query.period) : await currentPeriod();
     return (
       await db.query(
-        `SELECT a.id, a.staff_id, s.name AS staff_name, s.role AS staff_role, a.kind, a.amount::float AS amount, a.comment, a.created_at, to_char(a.created_at AT TIME ZONE '${TZ}', 'DD.MM') AS d,
+        `SELECT a.id, a.staff_id, s.name AS staff_name, s.role AS staff_role, a.kind, a.amount::float AS amount, a.comment, a.created_at, to_char(a.created_at AT TIME ZONE '${TZ}', 'DD.MM') AS d, to_char(a.created_at AT TIME ZONE '${TZ}', 'YYYY-MM-DD') AS iso,
                 a.created_by, c.name AS by_name, c.role AS by_role,
                 EXISTS (SELECT 1 FROM referral_rewards w WHERE w.adjustment_id = a.id) AS ref
            FROM staff_adjustments a JOIN staff s ON s.id = a.staff_id LEFT JOIN staff c ON c.id = a.created_by
@@ -1201,6 +1201,23 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
        VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $7::date IS NULL OR $7::date = (now() AT TIME ZONE '${TZ}')::date THEN now() ELSE ($7::date + time '12:00') AT TIME ZONE '${TZ}' END)`,
       [sid, period, kind, amount, str(b.comment, 500) || null, req.staff!.id, date],
     );
+    return { ok: true, period };
+  });
+  // Сменить дату бонуса/штрафа (например, перенести в следующий месяц): месяц записи — месяц новой даты.
+  // Тимлидер — только то, что выписал сам; оба месяца (старый и новый) должны быть открыты
+  app.patch<{ Params: { id: string } }>('/adjustments/:id', { preHandler: reviewer }, async (req, reply) => {
+    const id = Number(req.params.id);
+    const date = String((req.body as Record<string, any> | undefined)?.date ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return reply.code(400).send({ error: 'Укажите дату' });
+    const row = (await db.query(
+      `SELECT a.period, a.created_by FROM staff_adjustments a JOIN staff s ON s.id = a.staff_id WHERE a.id = $1 AND ($2::int IS NULL OR s.parent_id = $2)`,
+      [id, teamScope(req)],
+    )).rows[0];
+    if (!row) return reply.code(404).send({ error: 'Запись не найдена' });
+    if (req.staff!.role === 'teamlead' && row.created_by !== req.staff!.id) return reply.code(403).send({ error: 'Менять дату можно только у того, что выписали вы' });
+    const period = date.slice(0, 7);
+    if ((await isClosed(row.period)) || (await isClosed(period))) return reply.code(409).send({ error: 'Месяц закрыт, бонусы и штрафы менять нельзя. Откройте месяц заново в Бухгалтерии.' });
+    await db.query(`UPDATE staff_adjustments SET period = $2, created_at = ($3::date + time '12:00') AT TIME ZONE '${TZ}' WHERE id = $1`, [id, period, date]);
     return { ok: true, period };
   });
   app.delete<{ Params: { id: string } }>('/adjustments/:id', { preHandler: reviewer }, async (req, reply) => {
