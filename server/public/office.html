@@ -602,7 +602,7 @@ const ROLE={admin:'Админ',teamlead:'Тимлидер',streamer:'Стрим�
 const STATUS={new:['Новый','p-pur'],registered:['Регистрация','ev-reg'],ftd:['FTD','ev-ftd'],active:['Активный','ev-dep'],churned:['Отвал','p-bad']};
 let me=null,tab='home';
 /* Адрес страницы: у каждого раздела своя ссылка (#/leads, #/acc/review), при обновлении остаёмся на месте */
-const STAFF_TABS=['team','links','tasks','review','why','depb','bonus','exp'];
+const STAFF_TABS=['team','links','erp','tasks','review','why','depb','bonus','exp'];
 const ACC_TABS=['sum','roi','review','bonus','depb','pay','exp','why','plan','team','form'];
 function hashPath(){return '/'+tab+(tab==='acc'?'/'+accState.tab:tab==='plans'?'/'+plansState.tab:tab==='staff'?'/'+staffState.tab:'')}
 function pushHash(){const h='#'+hashPath();if(location.hash!==h)history.pushState(null,'',h)}
@@ -2323,7 +2323,70 @@ function smLeadsStrip(d){
     el('div',{class:'dx-seg2',role:'img','aria-label':Object.keys(DXS).filter(k=>b[k]).map(k=>DXS[k][0]+' '+b[k]).join(', ')},...(segs.length?segs:[el('span',{style:'flex:1;background:#ffffff1a;color:var(--mut)'},'Лидов за период нет')])),
     el('div',{class:'dx-row',style:'flex-wrap:wrap;gap:8px 18px;justify-content:space-between'},el('span',{},'Всего лидов ',el('b',{},String(total))),el('span',{},'RTD ',el('b',{},pc(f.regs?f.ftd/f.regs*100:null))),el('span',{title:'Заблокировали бота: до первого депозита (⛔ у этапов) и после него («Отвал»)'},'⛔ Ушли из бота ',el('b',{style:'color:var(--bad)'},total?blTot+' · '+Math.round(blTot/total*100)+'%':'0')),el('span',{title:'Доля ушедших из FTD: заблокировали бота после первого депозита'},'Отвал ',el('b',{},pc((b.ftd||0)+(b.active||0)+(b.churned||0)?(b.churned||0)/((b.ftd||0)+(b.active||0)+(b.churned||0))*100:null)))));
 }
+/* ---------- ERP: реферальная программа для сотрудников (админ — «Сотрудники», тимлидер — «Моя команда») ---------- */
+async function erpBody(redraw){
+  const d=await api('/erp'),S=d.settings,ed=d.canEdit;
+  const num=v=>el('input',{type:'number',min:'0',step:'1',value:String(v),disabled:ed?null:'',style:'width:110px;text-align:right;font-weight:700'});
+  const f={refHours:num(S.refHours),refFtd:num(S.refFtd),refPay:num(S.refPay),adHours:num(S.adHours),adHoursPay:num(S.adHoursPay),adFtd:num(S.adFtd),adFtdPay:num(S.adFtdPay)};
+  const fl=(t,i)=>el('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:10px'},el('span',{},t),i);
+  const box=(h,...rows)=>el('div',{style:'background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px'},el('div',{class:'dx-lbl',style:'color:var(--acc2)'},h),...rows);
+  const err=el('div',{class:'err',role:'alert'});
+  const settings=el('div',{class:'card',style:'display:grid;gap:14px'},
+    el('div',{style:'display:flex;gap:14px;align-items:center'},el('div',{style:'width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#9b5cff,#6a2fe0);display:grid;place-items:center;font-size:22px;flex:none'},'🤝'),
+      el('div',{},el('h3',{style:'font-size:16px'},'Employee Referral Program — реферальная программа для сотрудников'),
+        el('div',{class:'mut sm'},'Сотрудник приводит нового человека в команду. Новичок проходит адаптацию; когда он выполнит условия — пригласившему начисляется бонус. Всё начисляется автоматически в «Бонусы и штрафы» с подписью, за кого и за что.'))),
+    el('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px'},
+      box('Бонус пригласившему',fl('Новичок отработал часов в эфире, от',f.refHours),fl('Новичок сделал FTD, от',f.refFtd),fl('Выплата пригласившему, $',f.refPay),
+        el('div',{class:'mut sm'},'Начисляется одним бонусом: «ERP: за <имя> — '+S.refHours+' ч и '+S.refFtd+' FTD выполнены».')),
+      box('Адаптация новичка',fl('Длительность адаптации, часов в эфире',f.adHours),fl('За часы адаптации новичку, $',f.adHoursPay),fl('FTD за адаптацию, от',f.adFtd),fl('За FTD новичку, $',f.adFtdPay),
+        el('div',{class:'mut sm'},'FTD не набрал — получает только оплату за часы. Пока адаптация идёт, обычная ставка за часы и лидов не платится, а новичок видит в Office только свой план. После '+S.adHours+' ч открывается полный кабинет и зарплата.'))),
+    err,
+    ed?el('div',{style:'display:flex;justify-content:flex-end'},el('button',{class:'btn',type:'button',onclick:async()=>{err.textContent='';try{const b={};for(const k in f)b[k]=Number(f[k].value);await api('/erp/settings',{method:'PUT',body:b});toast('Условия сохранены');redraw()}catch(x){err.textContent=x.message}}},'Сохранить условия'))
+      :el('div',{class:'mut sm'},'Условия меняет админ.'));
+  // Добавить пару: пригласил — любой сотрудник; новичок — без пары (тимлидер — только из своей команды)
+  const all=d.staff,lead=me.role==='teamlead';
+  const refSel=el('select',{},el('option',{value:''},'Кто пригласил'),...staffGroups(all));
+  const nbList=all.filter(x=>!x.in_erp&&x.role!=='admin'&&(!lead||x.parent_id===me.id));
+  const nbSel=el('select',{},el('option',{value:''},nbList.length?'Новый сотрудник':'Нет свободных сотрудников'),...staffGroups(nbList));
+  const aerr=el('div',{class:'err',role:'alert'});
+  const add=el('div',{style:'display:flex;gap:10px;align-items:end;flex-wrap:wrap'},el('label',{},'Пригласил',refSel),el('label',{},'Новый сотрудник',nbSel),
+    el('button',{class:'btn',type:'button',onclick:async()=>{aerr.textContent='';try{await api('/erp/pairs',{method:'POST',body:{referrer_id:Number(refSel.value),newbie_id:Number(nbSel.value)}});toast('Добавлено');redraw()}catch(x){aerr.textContent=x.message}}},'+ Добавить'),aerr);
+  const bar=(v,need,txt,mark)=>{const p=need?Math.min(100,v/need*100):0,c=v>=need?'var(--ok)':p>=50?'var(--acc)':p>=25?'var(--warn)':'var(--bad)';
+    return el('div',{style:'position:relative;height:18px;border-radius:6px;background:var(--bg2);overflow:hidden;min-width:150px'},el('i',{style:'position:absolute;inset:0 auto 0 0;border-radius:6px;width:'+p+'%;background:'+c}),
+      mark&&need?el('u',{style:'position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.8;left:'+Math.min(100,mark/need*100)+'%'}):null,
+      el('b',{style:'position:relative;display:block;text-align:center;font:700 11px/18px var(--fb);color:#fff;text-shadow:0 1px 2px #000a'},(v>=need?'✓ ':'')+txt))};
+  const hh=m=>{m=Math.round(m);const h=Math.floor(m/60),mm=m%60;return h?h+' ч'+(mm?' '+mm+' мин':''):mm+' мин'};
+  const rows=d.pairs.map(p=>{
+    const hrs=p.minutes/60;
+    const ad=p.adaptDone?el('div',{},el('span',{class:'pill '+(p.adFtdAmt?'p-ok':'p-warn')},p.adFtdAmt?'адаптация пройдена':'пройдена без FTD'),el('div',{class:'mut sm'},'часы '+(p.adHoursAmt?usd0(p.adHoursAmt):'—')+' · FTD '+(p.adFtdAmt?usd0(p.adFtdAmt):'—')))
+      :el('div',{},el('span',{class:'pill p-pur'},'идёт адаптация'),el('div',{class:'mut sm'},'FTD за адаптацию: '+p.adaptFtd+' из '+S.adFtd));
+    const rf=p.refPaid?el('span',{class:'pill p-ok'},'начислено '+(p.refAmt?usd0(p.refAmt):'')+' · '+new Date(p.refPaidAt).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'}))
+      :el('span',{class:'mut sm'},'ждём '+[hrs<S.refHours?hh(S.refHours*60-p.minutes):'',p.ftd<S.refFtd?(S.refFtd-p.ftd)+' FTD':''].filter(Boolean).join(' и '));
+    return[el('td',{style:'text-align:left'},el('b',{},p.referrer.name),' → ',el('b',{},p.newbie.name)),td(p.since),
+      el('td',{},bar(p.minutes,S.refHours*60,hh(p.minutes)+' / '+S.refHours+' ч')),
+      el('td',{},bar(p.ftd,S.refFtd,p.ftd+' / '+S.refFtd,p.adaptDone?null:S.adFtd)),
+      el('td',{},ad),el('td',{},rf),
+      el('td',{},el('button',{class:'del-ib',type:'button',title:'Убрать из программы','aria-label':'Убрать из программы',onclick:async()=>{if(!await askC('Убрать '+p.newbie.name+' из программы? Уже начисленные бонусы останутся (их можно удалить в «Бонусах и штрафах»).'))return;try{await api('/erp/pairs/'+p.id,{method:'DELETE'});redraw()}catch(x){toast(x.message)}}},svgIcon(TRASH,16)))]});
+  return[settings,add,ctrT(table(['Пригласил → новичок','С даты','Часы в эфире','FTD','Адаптация новичка','Бонус пригласившему',''],rows,lead?'В вашей команде пока нет новичков в программе.':'Пока никого нет. Выберите, кто пригласил и кого, и нажмите «Добавить».')),
+    el('div',{class:'mut sm'},'Часы (зачтённые отчёты) и FTD новичка считаются с даты добавления. Белая риска на FTD — план адаптации ('+S.adFtd+' FTD). Бонусы начисляются сами в течение нескольких минут: новичку — «ERP · Адаптация: …», пригласившему — «ERP: за …».'+(lead?' Вы видите новичков своей команды.':''))];
+}
+/** Дашборд новичка на адаптации (ERP): вместо зарплаты — план адаптации */
+function smAdapt(a){
+  const ring=(v,need,col,top,sub)=>{const p=need?Math.min(100,v/need*100):0;return el('div',{style:'text-align:center'},
+    el('div',{style:'width:92px;height:92px;border-radius:50%;margin:0 auto;display:grid;place-items:center;background:conic-gradient('+(v>=need?'var(--ok)':col)+' '+p+'%,var(--bg2) 0)'},
+      el('div',{style:'width:74px;height:74px;border-radius:50%;background:var(--card);display:grid;place-items:center;font:800 16px var(--fd);line-height:1.1;text-align:center'},top)),
+    el('div',{class:'sm',style:'margin-top:6px'},sub))};
+  const h=Math.floor(a.minutes/60),left=Math.max(0,a.hours*60-a.minutes);
+  return el('div',{class:'card sm-pay',style:'display:grid;gap:14px'},el('div',{class:'dx-lbl'},'План адаптации'),
+    el('div',{class:'mut sm'},'Сейчас у вас адаптационный период (с '+a.since+').'),
+    el('div',{style:'display:flex;justify-content:space-around;gap:14px;flex-wrap:wrap'},
+      ring(a.minutes,a.hours*60,'var(--acc)',el('span',{},h+' ч',el('br'),el('small',{class:'mut',style:'font-size:11px'},'из '+a.hours)),el('span',{},'Часы в эфире ',el('b',{class:'ok'},'+'+usd0(a.hoursPay)))),
+      ring(a.ftd,a.ftdNeed,'var(--warn)',el('span',{},String(a.ftd),el('br'),el('small',{class:'mut',style:'font-size:11px'},'из '+a.ftdNeed+' FTD')),el('span',{},'Первые депозиты ',el('b',{class:'ok'},'+'+usd0(a.ftdPay))))),
+    el('div',{class:'mut sm'},'Отработайте '+a.hours+' часов в эфире — получите '+usd0(a.hoursPay)+'. Сделаете за это время '+a.ftdNeed+' FTD — ещё '+usd0(a.ftdPay)+'.'),
+    el('div',{style:'display:flex;gap:10px;align-items:center;background:var(--bg2);border:1px dashed var(--line);border-radius:12px;padding:12px;font-size:13px',class:'mut'},'🔒 Зарплата, ставки и бонусы откроются после '+a.hours+' часов в эфире. Осталось '+Math.floor(left/60)+' ч'+(left%60?' '+(left%60)+' мин':'')+'.'));
+}
 function smSalary(d){
+  if(d.adapt)return smAdapt(d.adapt);
   const s=d.salary,tot=i=>s.base[i]+s.leads[i]+s.ftdBonus+s.dayBonus+(s.depBonus||0)+s.bonus-s.penalty,pay=[Math.max(0,tot(0)-s.paid),Math.max(0,tot(1)-s.paid)]; // выплатили больше начисленного — это не долг стримера, «к выплате» не уходит в минус
   const pr=(a,b)=>el('span',{},el('span',{class:'dx-dm'},usd0(a)),el('span',{class:'dx-sl'},'/'),el('span',{},usd0(b)));
   const row=(a,v)=>el('div',{class:'dx-row'},el('span',{},a),v);
@@ -2850,11 +2913,11 @@ async function viewStaff(){
   // Цифры у вкладок тимлида: задачи (свои открытые + выполненные командой), отчёты на проверке, причины без решения
   const countWhy=refreshLeadPending,countTasks=refreshLeadPending;
   await refreshLeadPending();
-  const tabsList=()=>[['team',isAdmin?'Сотрудники':'Моя команда'],...(canLinks?[['links','Ссылки']]:[]),...(lead?[['tasks','Задачи'],['review','Отчёты'],['why','Причины по сменам'],['depb','Бонусы за додепы'],['bonus','Бонусы и штрафы'],['exp','Расходы']]:[])];
+  const tabsList=()=>[['team',isAdmin?'Сотрудники':'Моя команда'],...(canLinks?[['links','Ссылки'],['erp','ERP']]:[]),...(lead?[['tasks','Задачи'],['review','Отчёты'],['why','Причины по сменам'],['depb','Бонусы за додепы'],['bonus','Бонусы и штрафы'],['exp','Расходы']]:[])];
   let TABS=tabsList();
   const drawBar=()=>(TABS=tabsList(),bar).replaceChildren(...TABS.map(([k,t])=>el('button',{type:'button',role:'tab','aria-selected':String(k===staffState.tab),class:'lc-tab'+(k===staffState.tab?' on':''),onclick:()=>{staffState.tab=k;drawBar();drawBody();pushHash()}},t,lead&&leadPend[k]>0?el('span',{class:'nbadge pulse tb',title:'Ждут вашего решения'},String(leadPend[k])):null)));
   window.__staffTabsRedraw=()=>{if(bar.isConnected)drawBar()};
-  const drawBody=async soft=>{if(!soft)body.replaceChildren(el('div',{class:'mut'},'Загрузка…'));try{const t=staffState.tab;body.replaceChildren(...(t==='links'?(await viewLinks()).slice(1):t==='tasks'?await leadTasksBody(async()=>{await countTasks();drawBar();await drawBody(true)}):t==='bonus'?await leadMonthBody(()=>accBonus(),async()=>{await drawBody(true)}):['roi','exp'].includes(t)?await leadMonthBody(t==='roi'?accRoi:accExp,async()=>{await drawBody(true)}):t==='depb'?await accDepBonus(async()=>{await refreshLeadPending();drawBar();await drawBody(true)}):['review','why'].includes(t)?await leadReviewBody(t,async()=>{await countWhy();drawBar();await drawBody(true)}):(await staffTeam()).slice(1)).filter(Boolean))}catch(x){if(x.message!=='auth')body.replaceChildren(el('div',{class:'err'},x.message))}};
+  const drawBody=async soft=>{if(!soft)body.replaceChildren(el('div',{class:'mut'},'Загрузка…'));try{const t=staffState.tab;body.replaceChildren(...(t==='erp'?await erpBody(async()=>{await drawBody(true)}):t==='links'?(await viewLinks()).slice(1):t==='tasks'?await leadTasksBody(async()=>{await countTasks();drawBar();await drawBody(true)}):t==='bonus'?await leadMonthBody(()=>accBonus(),async()=>{await drawBody(true)}):['roi','exp'].includes(t)?await leadMonthBody(t==='roi'?accRoi:accExp,async()=>{await drawBody(true)}):t==='depb'?await accDepBonus(async()=>{await refreshLeadPending();drawBar();await drawBody(true)}):['review','why'].includes(t)?await leadReviewBody(t,async()=>{await countWhy();drawBar();await drawBody(true)}):(await staffTeam()).slice(1)).filter(Boolean))}catch(x){if(x.message!=='auth')body.replaceChildren(el('div',{class:'err'},x.message))}};
   drawBar();root.append(...(canLinks?[bar]:[]),body);await drawBody();
   return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},isAdmin?'Сотрудники':'Моя команда')),root];
 }

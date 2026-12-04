@@ -2,6 +2,7 @@ import { leadStatusDate, mainPocketEv, funnelStageEv, funnelStageDateEv, churned
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db } from './db.js';
 import { refLeadPay } from './referral.js';
+import { erpMine } from './erp.js';
 import { announceLive } from './templates.js';
 import { DEFAULT_DEP_TIERS, normTiers, loadDepConfig, leadTierState, type DepTier } from './depbonus.js';
 import type { Role } from './auth.js';
@@ -207,6 +208,16 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
   const hoursMin = Number(
     (await db.query(`SELECT coalesce(sum(approved_min), 0)::int AS m FROM shift_reports WHERE staff_id = $1 AND status = 'approved' AND NOT team AND to_char(day, 'YYYY-MM') = $2`, [staffId, period])).rows[0].m,
   );
+  // ERP: часы новичка на адаптации (с даты добавления до её конца) обычной ставкой не оплачиваются — за адаптацию свои бонусы (erp.ts)
+  const adaptMin = Number(
+    (await db.query(
+      `SELECT coalesce(sum(r.approved_min), 0)::int AS m FROM shift_reports r JOIN erp_pairs p ON p.newbie_id = r.staff_id
+        WHERE r.staff_id = $1 AND r.status = 'approved' AND NOT r.team AND to_char(r.day, 'YYYY-MM') = $2
+          AND r.day >= (p.start_at AT TIME ZONE '${TZ}')::date AND (p.adapt_done_at IS NULL OR coalesce(r.ended_at, r.started_at) < p.adapt_done_at)`,
+      [staffId, period],
+    )).rows[0].m,
+  );
+  const payMin = Math.max(0, hoursMin - adaptMin);
   // FTD в зарплату стримеру засчитывается, когда депозиты лида (этот FTD и додепы после него) в сумме дошли до plan.ftdMin:
   // месяц и день — по депозиту, на котором сумма дошла. FTD до plan.ftdMinFrom — как прежде, по дате FTD
   const ftdMin = Number(plan.ftdMin ?? 0) || 0;
@@ -223,13 +234,15 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
           WHERE d.owner_id = $1 AND d.lead_role = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
             AND e.created_at < ((to_date($2, 'YYYY-MM') + interval '1 month')::timestamp AT TIME ZONE '${TZ}'))
        SELECT amount, ref, fm, to_char(qat AT TIME ZONE '${TZ}', 'YYYY-MM') AS qm,
+              EXISTS (SELECT 1 FROM erp_pairs p WHERE p.newbie_id = $1 AND f.created_at >= p.start_at AND (p.adapt_done_at IS NULL OR f.created_at < p.adapt_done_at)) AS adapt,
               to_char((qat AT TIME ZONE '${TZ}') - ($3 || ' hours')::interval, 'YYYY-MM-DD') AS dkey
          FROM f WHERE fm = $2 OR to_char(qat AT TIME ZONE '${TZ}', 'YYYY-MM') = $2`,
       [staffId, period, String(plan.day.cutoffH), ftdMin, plan.ftdMinFrom || '2000-01-01'],
     )
-  ).rows as { amount: number; ref: boolean; fm: string; qm: string | null; dkey: string | null }[];
-  // Оплачиваются (лиды, бонусы за FTD и дневной) — FTD, у которых сумма дошла в этом месяце; в количество FTD (план, пороги) — все FTD месяца
-  const ftd = ftdRows.filter((f) => f.qm === period) as { amount: number; ref: boolean; dkey: string }[];
+  ).rows as { amount: number; ref: boolean; fm: string; qm: string | null; dkey: string | null; adapt: boolean }[];
+  // Оплачиваются (лиды, бонусы за FTD и дневной) — FTD, у которых сумма дошла в этом месяце; в количество FTD (план, пороги) — все FTD месяца.
+  // FTD на адаптации (ERP) не оплачиваются как лиды — за них бонус адаптации
+  const ftd = ftdRows.filter((f) => f.qm === period && !f.adapt) as { amount: number; ref: boolean; dkey: string }[];
   const ftdAll = ftdRows.filter((f) => f.fm === period).length;
   const refCount = ftd.filter((f) => f.ref).length;
   const smallN = ftdRows.filter((f) => f.fm === period && f.qm !== period && (f.qm === null || f.qm > period)).length;
@@ -257,7 +270,7 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
   const mode = (m: 'full' | 'min' | 'actual') => {
     const baseRate = m === 'full' ? plan.base : m === 'min' ? low : shiftsDone ? plan.base : low;
     const price = m === 'full' ? tierPrice() : m === 'min' ? plan.priceLow : leadsDone ? tierPrice() : plan.priceLow;
-    return { base: r2((baseRate * Math.min(hoursMin, planMin)) / planMin), baseRate, price, leadsPay: r2(nPay * price) };
+    return { base: r2((baseRate * Math.min(payMin, planMin)) / planMin), baseRate, price, leadsPay: r2(nPay * price) };
   };
   const act = mode('actual');
   const full = mode('full');
@@ -2233,6 +2246,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
         minForAdvance: plan.advance,
       },
       tasks,
+      adapt: await erpMine(me.id),
       alerts: { depBonus: await depBonusMine(me), notices: await leadNoticesMine(me), rejected, shortfalls: short, awaiting: (await db.query(`SELECT id, started_at, ended_at, to_char(day, 'YYYY-MM-DD') AS day FROM shift_reports WHERE staff_id = $1 AND status = 'await' ORDER BY id`, [me.id])).rows },
       fields: defs.map((d) => d.name),
       last: last.map((r: any) => ({ id: r.id, day: r.day, status: r.status, minutes: r.minutes, reject_reason: r.reject_reason, values: Object.fromEntries((r.fields as any[]).filter((f) => f.kind === 'number').map((f) => [f.name, f.value])) })),

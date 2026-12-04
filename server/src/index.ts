@@ -1,3 +1,4 @@
+import { erpTick } from './erp.js';
 import { sendChatRulesOnce } from './chat.js';
 import { chatFinesTick } from './chatfines.js';
 import { moveContestBonusesToNov, shortTol90 } from './accounting.js';
@@ -192,6 +193,10 @@ setInterval(purgeTick, 30 * 60_000);
 const chatFineTick = () => void chatFinesTick().then((n) => n && app.log.info(`Штрафы по чатам: ${n}`)).catch((e) => app.log.error(e, 'Ошибка штрафов по чатам'));
 setInterval(chatFineTick, 2 * 60_000);
 setTimeout(chatFineTick, 45_000);
+// ERP: конец адаптации новичка и бонус пригласившему (erp.ts)
+const erpT = () => void erpTick().then((n) => n && app.log.info(`ERP: начислений ${n}`)).catch((e) => app.log.error(e, 'Ошибка ERP'));
+setInterval(erpT, 5 * 60_000);
+setTimeout(erpT, 60_000);
 setTimeout(() => void sendChatRulesOnce().then(() => console.log('Правила чатов: проверено/отправлено в ветку')).catch((e) => console.log('Правила чатов в ветку: не отправлено —', (e as { description?: string }).description ?? String(e))), 20_000);
 setTimeout(purgeTick, 60_000);
 setTimeout(closeTick, 30_000);

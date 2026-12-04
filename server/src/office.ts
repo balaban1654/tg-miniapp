@@ -1,3 +1,4 @@
+import { erpRoutes } from './erp.js';
 import { recalcByMainPocket } from './postback.js';
 import { clearTgCaches, onlineNow, freshChannelInfo } from './app.js';
 import QRCode from 'qrcode';
@@ -3149,6 +3150,7 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
   });
 
   await accountingRoutes(app, { need, str, num });
+  await erpRoutes(app, need);
   await monoRoutes(app, { need, str });
   await connectRoutes(app, { need, str });
   await referralOfficeRoutes(app, { need, str });

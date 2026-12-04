@@ -1324,3 +1324,14 @@ ALTER TABLE push_templates ADD COLUMN IF NOT EXISTS photo_down_type TEXT;
 CREATE TABLE IF NOT EXISTS chat_fines (
   id SERIAL PRIMARY KEY, kind TEXT NOT NULL, msg_id BIGINT NOT NULL, tg_id BIGINT NOT NULL, staff_id INT NOT NULL,
   adjustment_id INT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (kind, msg_id));
+
+-- ERP: реферальная программа для сотрудников (erp.ts). Один новичок — одна пара; метки начислений и id бонусов
+CREATE TABLE IF NOT EXISTS erp_pairs (
+  id SERIAL PRIMARY KEY,
+  referrer_id INT NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
+  newbie_id INT NOT NULL UNIQUE REFERENCES staff(id) ON DELETE CASCADE,
+  start_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by INT REFERENCES staff(id) ON DELETE SET NULL,
+  adapt_done_at TIMESTAMPTZ, ad_hours_adj INT, ad_ftd_adj INT,
+  ref_paid_at TIMESTAMPTZ, ref_adj INT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now());
