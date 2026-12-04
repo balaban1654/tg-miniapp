@@ -66,14 +66,8 @@ bot.command('plan_here', async (ctx) => {
 });
 
 /** Узнать id чата: нужно один раз, чтобы указать группу для копий базы (BACKUP_TG_CHAT_ID). Работает и в группе. */
-/** /erp_post в нужной ветке группы (например, «Важное»): бот публикует туда пост про ERP и убирает саму команду. Только админ группы */
-bot.command('erp_post', async (ctx) => {
-  if (ctx.chat.type === 'private') return ctx.reply('Отправьте /erp_post в нужной ветке группы команды.');
-  const m = await ctx.getChatMember(ctx.from!.id).catch(() => null);
-  if (!m || !['creator', 'administrator'].includes(m.status)) return ctx.reply('Опубликовать пост может только админ группы.');
-  const thread = ctx.msg.is_topic_message ? ctx.msg.message_thread_id : undefined;
-  const text =
-    '🤝 <b>ERP — реферальная программа для сотрудников</b>\n\n' +
+export const ERP_POST =
+  '🤝 <b>ERP — реферальная программа для сотрудников</b>\n\n' +
     'Приводите в команду новых людей и получайте за это бонус 💜\n\n' +
     '<b>💰 Сколько получает тот, кто пригласил</b>\n' +
     '<b>$100</b>, когда новичок наберёт <b>30 часов в эфире</b> и сделает <b>10 FTD</b>.\n\n' +
@@ -92,6 +86,22 @@ bot.command('erp_post', async (ctx) => {
     '4. <b>«Считать с даты»</b> — его первый рабочий день (по умолчанию сегодня)\n' +
     '5. Нажмите <b>«+ Добавить»</b>\n\n' +
     'В списке видно, сколько часов и FTD уже набрал новичок, прошёл ли он адаптацию и начислен ли бонус пригласившему.';
+
+/** Разово (просьба владельца): пост про ERP в ветку «Важное» — первая ветка группы команды (t.me/c/3388644445/1 → без номера ветки). Метка erp_post_1 — только если дошло */
+export async function sendErpPostOnce(): Promise<void> {
+  if (config.disableBot) return;
+  if ((await db.query(`SELECT 1 FROM app_settings WHERE key = 'erp_post_1'`)).rowCount) return;
+  await bot.api.sendMessage('-1003388644445', ERP_POST, { parse_mode: 'HTML' });
+  await db.query(`INSERT INTO app_settings (key, value) VALUES ('erp_post_1', now()::text) ON CONFLICT (key) DO NOTHING`);
+}
+
+/** /erp_post в нужной ветке группы (например, «Важное»): бот публикует туда пост про ERP и убирает саму команду. Только админ группы */
+bot.command('erp_post', async (ctx) => {
+  if (ctx.chat.type === 'private') return ctx.reply('Отправьте /erp_post в нужной ветке группы команды.');
+  const m = await ctx.getChatMember(ctx.from!.id).catch(() => null);
+  if (!m || !['creator', 'administrator'].includes(m.status)) return ctx.reply('Опубликовать пост может только админ группы.');
+  const thread = ctx.msg.is_topic_message ? ctx.msg.message_thread_id : undefined;
+  const text = ERP_POST;
   await ctx.api.sendMessage(ctx.chat.id, text, { parse_mode: 'HTML', ...(thread ? { message_thread_id: thread } : {}) });
   await ctx.deleteMessage().catch(() => {});
 });
