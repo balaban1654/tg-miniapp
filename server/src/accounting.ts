@@ -1495,8 +1495,8 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     if (!r.rowCount) return reply.code(404).send({ error: 'Запись не найдена' });
     return { ok: true };
   });
-  // Вернуть принятый день стримеру: принятие и причина снимаются, стример заново пишет причину
-  app.post<{ Params: { id: string } }>('/shortfalls/:id/reopen', { preHandler: reviewer }, async (req, reply) => {
+  // Вернуть принятый день стримеру (только админ): принятие и причина снимаются, стример заново пишет причину
+  app.post<{ Params: { id: string } }>('/shortfalls/:id/reopen', { preHandler: admin }, async (req, reply) => {
     if (!(await shortOk(req, Number(req.params.id)))) return reply.code(404).send({ error: 'Запись не найдена' });
     const r = await db.query(
       `UPDATE shift_shortfalls SET accepted_at = NULL, accepted_by = NULL, reason = NULL, reason_at = NULL WHERE id = $1 AND penalty_id IS NULL RETURNING id`,
