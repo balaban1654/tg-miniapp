@@ -2349,8 +2349,10 @@ async function erpBody(redraw){
   const nbList=all.filter(x=>!x.in_erp&&x.role!=='admin'&&(!lead||x.parent_id===me.id));
   const nbSel=el('select',{},el('option',{value:''},nbList.length?'Новый сотрудник':'Нет свободных сотрудников'),...staffGroups(nbList));
   const aerr=el('div',{class:'err',role:'alert'});
-  const add=el('div',{style:'display:flex;gap:10px;align-items:end;flex-wrap:wrap'},el('label',{},'Пригласил',refSel),el('label',{},'Новый сотрудник',nbSel),
-    el('button',{class:'btn',type:'button',onclick:async()=>{aerr.textContent='';try{await api('/erp/pairs',{method:'POST',body:{referrer_id:Number(refSel.value),newbie_id:Number(nbSel.value)}});toast('Добавлено');redraw()}catch(x){aerr.textContent=x.message}}},'+ Добавить'),aerr);
+  // С какой даты считать часы и FTD новичка: по умолчанию сегодня; если он уже отработал пару дней — его первый день
+  const tdy=kyivToday(),since=dateWheel({value:tdy,min:(+tdy.slice(0,4)-1)+'-01-01',max:tdy});since.style.width='auto';
+  const add=el('div',{style:'display:flex;gap:10px;align-items:end;flex-wrap:wrap'},el('label',{},'Пригласил',refSel),el('label',{},'Новый сотрудник',nbSel),el('label',{title:'С этой даты считаются часы и FTD новичка'},'Считать с даты',since),
+    el('button',{class:'btn',type:'button',onclick:async()=>{aerr.textContent='';try{await api('/erp/pairs',{method:'POST',body:{referrer_id:Number(refSel.value),newbie_id:Number(nbSel.value),start_date:since.value}});toast('Добавлено');redraw()}catch(x){aerr.textContent=x.message}}},'+ Добавить'),aerr);
   const bar=(v,need,txt,mark)=>{const p=need?Math.min(100,v/need*100):0,c=v>=need?'var(--ok)':p>=50?'var(--acc)':p>=25?'var(--warn)':'var(--bad)';
     return el('div',{style:'position:relative;height:18px;border-radius:6px;background:var(--bg2);overflow:hidden;min-width:150px'},el('i',{style:'position:absolute;inset:0 auto 0 0;border-radius:6px;width:'+p+'%;background:'+c}),
       mark&&need?el('u',{style:'position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.8;left:'+Math.min(100,mark/need*100)+'%'}):null,

@@ -139,7 +139,16 @@ export async function erpRoutes(app: FastifyInstance, need: (...roles: Role[]) =
     const ok = (await db.query(`SELECT 1 FROM staff WHERE id = $1 AND active AND deleted_at IS NULL AND ($2::int IS NULL OR parent_id = $2)`, [nb, L])).rowCount;
     if (!ok) return reply.code(404).send({ error: L ? 'Новый сотрудник должен быть в вашей команде' : 'Сотрудник не найден' });
     if (!(await db.query(`SELECT 1 FROM staff WHERE id = $1 AND deleted_at IS NULL`, [ref])).rowCount) return reply.code(404).send({ error: 'Пригласивший не найден' });
-    const r = await db.query(`INSERT INTO erp_pairs (referrer_id, newbie_id, created_by) VALUES ($1,$2,$3) ON CONFLICT (newbie_id) DO NOTHING RETURNING id`, [ref, nb, req.staff!.id]);
+    // С какой даты считать часы и FTD новичка (по Киеву, с 00:00): по умолчанию — сейчас; можно его первый день (не позже сегодня)
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(b.start_date ?? '')) ? String(b.start_date) : null;
+    const today = (await db.query(`SELECT to_char(now() AT TIME ZONE '${TZ}', 'YYYY-MM-DD') AS d`)).rows[0].d as string;
+    if (date && date > today) return reply.code(400).send({ error: 'Дата начала не может быть позже сегодняшней' });
+    const r = await db.query(
+      `INSERT INTO erp_pairs (referrer_id, newbie_id, created_by, start_at)
+       VALUES ($1,$2,$3, CASE WHEN $4::date IS NULL OR $4::date = (now() AT TIME ZONE '${TZ}')::date THEN now() ELSE ($4::date)::timestamp AT TIME ZONE '${TZ}' END)
+       ON CONFLICT (newbie_id) DO NOTHING RETURNING id`,
+      [ref, nb, req.staff!.id, date],
+    );
     if (!r.rowCount) return reply.code(409).send({ error: 'Этот сотрудник уже в программе' });
     return { ok: true };
   });
