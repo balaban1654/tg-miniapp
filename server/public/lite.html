@@ -980,7 +980,7 @@ function openStreamer(s) {
   var z = function (v) { return v ? sgn(v) : '$0'; };
   var elapsed = s.live ? Math.max(0, Math.floor((Date.now() - Date.parse(s.live.started_at)) / 60000)) : 0;
   var left = s.live && s.minLeft != null ? s.minLeft : null;
-  var prem = (m.bonus || 0) - (m.refBonus || 0);
+  var ad = m.adapt, prem = (m.bonus || 0) - (m.refBonus || 0) - (ad ? ad.pay : 0);
   var h = '<div class="sm-h"><div class="sm-av"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>' +
     '<div><h2>' + esc(s.name) + '</h2><div class="tg">' + esc(s.tg ? '@' + String(s.tg).replace(/^@/, '') : (s.login || '')) + '</div></div><div class="sm-sp"></div>' +
     '<div style="white-space:nowrap"><span class="sm-st' + (s.live ? '' : ' off') + '">' + (s.live ? 'в эфире ' + hm(elapsed) : 'не в эфире · ' + esc(offText(s, d.today))) + '</span><button class="sm-x" id="cx" aria-label="Закрыть"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div></div>';
@@ -990,7 +990,7 @@ function openStreamer(s) {
   h += '<div class="sm-sg"><div class="c"><span>Смен</span><b>' + (m.shifts || 0) + '</b></div><div class="c"><span>FTD</span><b>' + (m.ftd || 0) + '</b></div><div class="c"><span>FTD $</span><b>' + usd(m.ftdSum) + '</b></div><div class="c"><span>Total $</span><b>' + usd(m.deposits) + '</b></div></div>';
   h += '<div class="g"><div class="sm-big">Зарплата за месяц</div><div class="sm-sal">' +
     '<div class="sm-col l"><div class="sm-sh f">База</div>' + row('Ставка (' + (m.shifts || 0) + ' смен)', pair(m.baseMin, m.baseFull)) + row('Лиды (' + (m.leadsPaid != null ? m.leadsPaid : (m.ftd || 0)) + ')', pair(m.leadsMin, m.leadsFull)) + (m.smallN ? row('FTD &lt; $' + m.ftdMin + ' (' + m.smallN + ')', '<span class="mut">ждут додепа</span>') : '') +
-      '<div class="sm-sh">Бонусы</div>' + row('FTD (суммы больше)', z(m.ftdBonus)) + row('Дневной (' + (plan.dayCount || 4) + ' FTD)', z(m.dayBonus)) + row('Додепы (градации)', z(m.depBonus)) + row('Премии', z(prem)) + '</div>' +
+      '<div class="sm-sh">Бонусы</div>' + row('FTD (суммы больше)', z(m.ftdBonus)) + row('Дневной (' + (plan.dayCount || 4) + ' FTD)', z(m.dayBonus)) + row('Додепы (градации)', z(m.depBonus)) + (ad ? row('Адаптация ' + ad.since + '–' + (ad.until || '…'), z(ad.pay)) : '') + row('Премии', z(prem)) + '</div>' +
     '<div class="sm-col r"><div class="sm-sh f">Удержания</div>' + row('Штрафы', m.penalty ? sgn(-m.penalty) : '$0', m.penalty ? 'sm-neg' : '') + row('Выплачено (аванс)', m.paid ? sgn(-m.paid) : '$0') +
       '<div class="sm-fill"></div>' + row('Рефералы' + (m.refN ? ' (' + m.refN + ')' : ''), z(m.refBonus)) +
       '<div class="sm-pay"><span>К выплате</span><b>' + pair(pay[0], pay[1], 'okc') + '</b></div></div></div></div>';

@@ -132,6 +132,8 @@ export interface KpiResult {
   ftdAll?: number; // все FTD его лидов за месяц (для плана команды)
   smallN?: number; // FTD этого месяца, у которых депозиты лида ещё меньше plan.ftdMin (ждут додепа)
   ftdMin?: number; // из них оплачиваются как лиды (без рефералов)
+  adapt?: { since: string; until: string | null; min: number; ftd: number; pay: number } | null; // ERP: адаптация в этом месяце
+  payMin?: number; // минуты, оплачиваемые ставкой: часы до плана без адаптации
   shiftsDone: boolean;
   hoursDone?: boolean; // часы по плану набраны (полная ставка ещё требует FTD не меньше plan.baseMinFtd)
   lowOk?: boolean; // FTD хватает на минимальную ставку (plan.baseLowMinFtd)
@@ -217,7 +219,8 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
       [staffId, period],
     )).rows[0].m,
   );
-  const payMin = Math.max(0, hoursMin - adaptMin);
+  // Адаптация входит в план месяца (часы и FTD), но ставкой оплачиваются только часы после неё; переработка сверх плана не оплачивается
+  const payMin = Math.max(0, Math.min(hoursMin, plan.hours * 60) - adaptMin);
   // FTD в зарплату стримеру засчитывается, когда депозиты лида (этот FTD и додепы после него) в сумме дошли до plan.ftdMin:
   // месяц и день — по депозиту, на котором сумма дошла. FTD до plan.ftdMinFrom — как прежде, по дате FTD
   const ftdMin = Number(plan.ftdMin ?? 0) || 0;
@@ -246,6 +249,18 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
   const ftdAll = ftdRows.filter((f) => f.fm === period).length;
   const refCount = ftd.filter((f) => f.ref).length;
   const smallN = ftdRows.filter((f) => f.fm === period && f.qm !== period && (f.qm === null || f.qm > period)).length;
+  // ERP: блок «Адаптация» в карточке зарплаты — даты, часы и FTD адаптации и бонусы за неё в этом месяце (они в «Премиях»)
+  const ad = (await db.query(
+    `SELECT to_char(p.start_at AT TIME ZONE '${TZ}', 'DD.MM') AS since, to_char(p.adapt_done_at AT TIME ZONE '${TZ}', 'DD.MM') AS until,
+            (SELECT count(*) FROM events e JOIN leads d ON d.tg_id = e.tg_id
+              WHERE d.owner_id = p.newbie_id AND coalesce(d.lead_role, 'lead') = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
+                AND e.created_at >= p.start_at AND (p.adapt_done_at IS NULL OR e.created_at < p.adapt_done_at))::int AS ftd,
+            coalesce((SELECT sum(a.amount) FROM staff_adjustments a WHERE a.id IN (p.ad_hours_adj, p.ad_ftd_adj) AND a.period = $2), 0)::float AS pay,
+            to_char(p.start_at AT TIME ZONE '${TZ}', 'YYYY-MM') AS sm, to_char(coalesce(p.adapt_done_at, now()) AT TIME ZONE '${TZ}', 'YYYY-MM') AS em
+       FROM erp_pairs p WHERE p.newbie_id = $1`,
+    [staffId, period],
+  )).rows[0] as { since: string; until: string | null; ftd: number; pay: number; sm: string; em: string } | undefined;
+  const adapt = ad && ad.sm <= period && ad.em >= period ? { since: ad.since, until: ad.until, min: adaptMin, ftd: ad.ftd, pay: ad.pay } : null;
   await birthdayBonus(staffId, period, plan);
   const adj = (await db.query(`SELECT kind, coalesce(sum(amount), 0)::float AS s FROM staff_adjustments WHERE staff_id = $1 AND period = $2 GROUP BY kind`, [staffId, period])).rows;
   const adjBonus = Number(adj.find((x) => x.kind === 'bonus')?.s ?? 0);
@@ -270,7 +285,7 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
   const mode = (m: 'full' | 'min' | 'actual') => {
     const baseRate = m === 'full' ? plan.base : m === 'min' ? low : shiftsDone ? plan.base : low;
     const price = m === 'full' ? tierPrice() : m === 'min' ? plan.priceLow : leadsDone ? tierPrice() : plan.priceLow;
-    return { base: r2((baseRate * Math.min(payMin, planMin)) / planMin), baseRate, price, leadsPay: r2(nPay * price) };
+    return { base: r2((baseRate * payMin) / planMin), baseRate, price, leadsPay: r2(nPay * price) };
   };
   const act = mode('actual');
   const full = mode('full');
@@ -320,6 +335,8 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
     refCount,
     smallN,
     ftdMin,
+    adapt,
+    payMin,
     shiftsDone,
     hoursDone,
     lowOk,
@@ -1866,6 +1883,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
           leadsPaid: k.payCount,
           smallN: k.smallN ?? 0,
           ftdMin: k.ftdMin ?? 0,
+          adapt: k.adapt ?? null,
           leadsMin: k.min.leadsPay,
           leadsFull: k.full.leadsPay,
           ftdBonus: k.ftdBonus,
@@ -2231,6 +2249,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
         leadsN: k.payCount,
         smallN: k.smallN ?? 0,
         ftdMin: k.ftdMin ?? 0,
+        adapt: k.adapt ?? null,
         shifts: k.shifts,
         ftdBonus: k.ftdBonus,
         dayBonus: k.dayBonus,

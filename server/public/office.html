@@ -1537,7 +1537,7 @@ function dxModal(btn,s,d,skew,mode){
       el('div',{class:'dx-sal'},
         el('div',{class:'dx-scol'},el('div',{class:'dx-sh'},'База'),row('Ставка ('+m.shifts+' смен)',hv(dxPair([m.baseMin,m.baseFull]))),row('Лиды ('+(m.leadsPaid??m.ftd)+')',hv(dxPair([m.leadsMin,m.leadsFull]))),m.smallN?row('FTD < $'+m.ftdMin+' ('+m.smallN+')',el('span',{class:'mut sm',title:'Депозиты лида ещё меньше $'+m.ftdMin+': в количество FTD уже вошёл, оплата за лида — когда додепнёт'},'ждут додепа')):null),
         el('div',{class:'dx-scol'},el('div',{class:'dx-sh'},'Удержания'),row('Штрафы',hv(m.penalty?sgn0(-m.penalty):'$0',m.penalty?'dx-neg':'')),row('Выплачено (аванс)',hv(m.paid?sgn0(-m.paid):'$0'))),
-        el('div',{class:'dx-scol'},el('div',{class:'dx-sh'},'Бонусы'),row('FTD (суммы больше)',hv(m.ftdBonus?sgn0(m.ftdBonus):'$0')),row('Дневной ('+(d.plan.dayCount||4)+' FTD)',hv(m.dayBonus?sgn0(m.dayBonus):'$0')),row('Додепы (градации)',hv(m.depBonus?sgn0(m.depBonus):'$0')),row('Премии',hv(m.bonus-(m.refBonus||0)?sgn0(m.bonus-(m.refBonus||0)):'$0'))),
+        el('div',{class:'dx-scol'},el('div',{class:'dx-sh'},'Бонусы'),row('FTD (суммы больше)',hv(m.ftdBonus?sgn0(m.ftdBonus):'$0')),row('Дневной ('+(d.plan.dayCount||4)+' FTD)',hv(m.dayBonus?sgn0(m.dayBonus):'$0')),row('Додепы (градации)',hv(m.depBonus?sgn0(m.depBonus):'$0')),m.adapt?el('div',{class:'dx-row',title:adaptTitle},el('span',{title:adaptLabel(m.adapt)},'Адаптация '+m.adapt.since+'–'+(m.adapt.until||'…')),hv(m.adapt.pay?sgn0(m.adapt.pay):'$0')):null,row('Премии',hv(m.bonus-(m.refBonus||0)-(m.adapt?m.adapt.pay:0)?sgn0(m.bonus-(m.refBonus||0)-(m.adapt?m.adapt.pay:0)):'$0'))),
         // Бонусы за рефералов (друг клиента сделал первый депозит): отдельной строкой над «К выплате», из «Премий» вычтены
         el('div',{class:'dx-scol'},el('div',{style:'flex:1'}),row('Рефералы'+(m.refN?' ('+m.refN+')':''),hv(m.refBonus?sgn0(m.refBonus):'$0')),
         el('div',{class:'dx-topay'},el('span',{},'К выплате'),el('b',{},el('span',{class:'dx-dm'},usd0(pay[0])),el('span',{class:'dx-sl'},'/'),el('span',{},usd0(pay[1]))))))),
@@ -2381,6 +2381,9 @@ async function erpBody(redraw){
   return[settings,add,ctrT(table(['Пригласил → новичок','С даты','Часы в эфире','FTD','Адаптация новичка','Бонус пригласившему',''],rows,lead?'В вашей команде пока нет новичков в программе.':'Пока никого нет. Выберите, кто пригласил и кого, и нажмите «Добавить».')),
     el('div',{class:'mut sm'},'Часы (зачтённые отчёты) и FTD новичка считаются с даты добавления. Белая риска на FTD — план адаптации ('+S.adFtd+' FTD). Бонусы начисляются сами в течение нескольких минут: новичку — «ERP · Адаптация: …», пригласившему — «ERP: за …».'+(lead?' Вы видите новичков своей команды.':''))];
 }
+/** ERP: строка «Адаптация» в зарплате — даты, часы, FTD; сумма — бонусы за адаптацию (вычтены из «Премий») */
+function adaptLabel(a){const h=Math.floor(a.min/60),mm=a.min%60;return 'Адаптация '+a.since+'–'+(a.until||'…')+' · '+h+' ч'+(mm?' '+mm+' мин':'')+' · '+a.ftd+' FTD'}
+const adaptTitle='Часы и FTD адаптации входят в план месяца, но ставкой не оплачиваются — за адаптацию отдельные бонусы ERP. Ставка — за часы после адаптации, переработка сверх плана не оплачивается.';
 /** Дашборд новичка на адаптации (ERP): вместо зарплаты — план адаптации */
 function smAdapt(a){
   const ring=(v,need,col,top,sub)=>{const p=need?Math.min(100,v/need*100):0;return el('div',{style:'text-align:center'},
@@ -2410,7 +2413,7 @@ function smSalary(d){
   return el('div',{class:'card sm-pay'},el('div',{class:'dx-lbl'},'Моя зарплата за месяц'),
     el('div',{style:'margin-top:8px'},el('div',{class:'big2'},pr(pay[0],pay[1])),el('div',{class:'cap'},'К выплате: план не выполнен / выполнен')),
     el('div',{class:'cols'},
-      el('div',{class:'col2'},el('div',{class:'h'},'База'),row('Ставка ('+s.shifts+' смен)',el('b',{},pr(s.base[0],s.base[1]))),row('Лиды ('+s.leadsN+')',el('b',{},pr(s.leads[0],s.leads[1]))),s.smallN?row('FTD < $'+s.ftdMin+' ('+s.smallN+')',el('span',{class:'mut sm',title:'Депозиты клиента ещё меньше $'+s.ftdMin+': в количество FTD уже вошёл, оплата за лида — когда он додепнёт'},'ждут додепа')):null,el('div',{class:'h'},'Бонусы'),row('FTD (суммы больше)',el('b',{},sg(s.ftdBonus))),row('Дневной ('+d.plan.dayCount+' FTD)',el('b',{},sg(s.dayBonus))),row('Додепы (градации)',el('b',{},sg(s.depBonus||0))),row('Премии',el('b',{},sg(s.bonus-(s.refBonus||0)))),row('Рефералы'+(s.refN?' ('+s.refN+')':''),el('b',{},sg(s.refBonus||0)))),
+      el('div',{class:'col2'},el('div',{class:'h'},'База'),row('Ставка ('+s.shifts+' смен)',el('b',{},pr(s.base[0],s.base[1]))),row('Лиды ('+s.leadsN+')',el('b',{},pr(s.leads[0],s.leads[1]))),s.smallN?row('FTD < $'+s.ftdMin+' ('+s.smallN+')',el('span',{class:'mut sm',title:'Депозиты клиента ещё меньше $'+s.ftdMin+': в количество FTD уже вошёл, оплата за лида — когда он додепнёт'},'ждут додепа')):null,el('div',{class:'h'},'Бонусы'),row('FTD (суммы больше)',el('b',{},sg(s.ftdBonus))),row('Дневной ('+d.plan.dayCount+' FTD)',el('b',{},sg(s.dayBonus))),row('Додепы (градации)',el('b',{},sg(s.depBonus||0))),s.adapt?el('div',{class:'dx-row',title:adaptTitle},el('span',{title:adaptLabel(s.adapt)},'Адаптация '+s.adapt.since+'–'+(s.adapt.until||'…')),el('b',{},sg(s.adapt.pay))):null,row('Премии',el('b',{},sg(s.bonus-(s.refBonus||0)-(s.adapt?s.adapt.pay:0)))),row('Рефералы'+(s.refN?' ('+s.refN+')':''),el('b',{},sg(s.refBonus||0)))),
       el('div',{class:'col2'},el('div',{class:'h'},'Итого начислено'),row('По минимальным',el('b',{},usd0(tot(0)))),row('По полным',el('b',{},usd0(tot(1)))),el('div',{class:'h push'},'Удержания'),row('Штрафы',el('b',{class:s.penalty?'dx-neg':''},s.penalty?sgn0(-s.penalty):'$0')),row('Выплачено (аванс)',el('b',{},s.paid?sgn0(-s.paid):'$0')))),
     adv);
 }
@@ -4167,7 +4170,8 @@ async function accSum(){
       row('Бонусы за FTD',usd2(k.ftdBonus)),
       row('Дневные бонусы',usd2(k.dayBonus)),
       row('Бонусы за додепы',usd2(k.depBonus||0)),
-      row('Премии',usd2(k.adjBonus)),
+      k.adapt?row(adaptLabel(k.adapt),usd2(k.adapt.pay)):null,
+      row('Премии',usd2(k.adjBonus-(k.adapt?k.adapt.pay:0))),
       row('Штрафы',k.adjPenalty?'−'+usd2(k.adjPenalty):usd2(0)),
       k.team?row('Ставка (ЗП команда)',usd2(k.team.accrued)):null,
       el('div',{class:'sc-sep'}),
@@ -4193,7 +4197,7 @@ async function accDetail(box,id){
   const step=(t,f,v,cls='')=>el('div',{class:'stepc'},el('b',{},t),el('span',{class:'r '+cls},v),el('span',{class:'f'},f));
   const tierNote=k.leadsDone?(k.act.price>plan.price?' ('+n+' лидов, все по повышенной цене)':''):' (план по лидам не выполнен)';
   const steps=[
-    step('Ставка за смены',(k.shiftsDone?'План по сменам выполнен':k.lowOk===false?'FTD '+k.ftdCount+' меньше '+plan.baseLowMinFtd+': часы не оплачиваются':k.hoursDone?'Часы набраны, но FTD '+k.ftdCount+' меньше '+plan.baseMinFtd+': ставка минимальная':'План по сменам не выполнен')+': $'+k.act.baseRate+' × '+Math.min(k.hoursMin,k.planMin)+' ÷ '+k.planMin+' мин'+(k.overtimeMin?'. Переработка '+hmin(k.overtimeMin)+' записана, но не оплачивается':''),usd2(k.act.base)),
+    step('Ставка за смены',(k.shiftsDone?'План по сменам выполнен':k.lowOk===false?'FTD '+k.ftdCount+' меньше '+plan.baseLowMinFtd+': часы не оплачиваются':k.hoursDone?'Часы набраны, но FTD '+k.ftdCount+' меньше '+plan.baseMinFtd+': ставка минимальная':'План по сменам не выполнен')+': $'+k.act.baseRate+' × '+(k.payMin??Math.min(k.hoursMin,k.planMin))+' ÷ '+k.planMin+' мин'+(k.adapt&&k.adapt.min?'. Из '+hmin(Math.min(k.hoursMin,k.planMin))+' часов плана '+hmin(k.adapt.min)+' — '+adaptLabel(k.adapt)+': ставкой не оплачиваются, за адаптацию отдельные бонусы ERP (ниже)':'')+(k.overtimeMin?'. Переработка '+hmin(k.overtimeMin)+' записана, но не оплачивается':''),usd2(k.act.base)),
     step('Лиды',(k.payCount??n)+' FTD × $'+k.act.price+tierNote+(k.smallN?'. Ещё '+k.smallN+' FTD с депозитами меньше $'+k.ftdMin+' — в количество FTD уже вошли, оплатятся, когда лид додепнёт':'')+((k.refCount??(n-(k.payCount??n)))?'. Рефералы ('+(k.refCount??(n-k.payCount))+') идут в план, но оплачиваются отдельной ставкой в «Доп.»':''),usd2(k.act.leadsPay)),
     step('Бонусы за FTD','Один уровень по сумме первого депозита, с запасом '+Math.round(plan.tol*100)+'% на курс',usd2(k.ftdBonus),'pos2'),
     step('Дневные бонусы',k.dayRows.filter(x=>x.hit).length+' дн. по $'+plan.day.bonus,usd2(k.dayBonus),'pos2'),
