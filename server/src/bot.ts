@@ -95,6 +95,23 @@ export async function sendErpPostOnce(): Promise<void> {
   await db.query(`INSERT INTO app_settings (key, value) VALUES ('erp_post_1', now()::text) ON CONFLICT (key) DO NOTHING`);
 }
 
+export const ADAPT_POST =
+  '🎓 <b>Адаптация новичка и оплата после неё</b>\n\n' +
+  '<b>Адаптация — первые 30 ч в эфире:</b> 30 ч → <b>$100</b>, 5 FTD за это время → ещё <b>$100</b>. Ставка и лиды за это время не платятся.\n\n' +
+  '<b>После адаптации — по общим правилам.</b> Часы и FTD адаптации засчитываются в план месяца:\n' +
+  '• ставка <b>$500</b> — 66 ч и от <b>15 FTD</b>, <b>$300</b> — от <b>5 FTD</b>, меньше 5 — часы не оплачиваются;\n' +
+  '• лид <b>$10</b> — от <b>20 FTD</b> (план), иначе <b>$5</b>;\n' +
+  '• ставка платится за часы после адаптации, переработка сверх 66 ч не оплачивается.\n\n' +
+  '<b>Пример:</b> адаптация 30 ч и 5 FTD → $200. Потом 40 ч и 12 FTD. За месяц 70 ч и 17 FTD → ставка $500 × 36/66 = $273, лиды 12 × $5 = $60. Итого <b>$533</b> + бонусы за FTD.';
+
+/** Разово (просьба владельца): пост «Адаптация новичка и оплата после неё» в «Важное». Метка adapt_post_1 — только если дошло */
+export async function sendAdaptPostOnce(): Promise<void> {
+  if (config.disableBot) return;
+  if ((await db.query(`SELECT 1 FROM app_settings WHERE key = 'adapt_post_1'`)).rowCount) return;
+  await bot.api.sendMessage('-1003388644445', ADAPT_POST, { parse_mode: 'HTML' });
+  await db.query(`INSERT INTO app_settings (key, value) VALUES ('adapt_post_1', now()::text) ON CONFLICT (key) DO NOTHING`);
+}
+
 /** /erp_post в нужной ветке группы (например, «Важное»): бот публикует туда пост про ERP и убирает саму команду. Только админ группы */
 bot.command('erp_post', async (ctx) => {
   if (ctx.chat.type === 'private') return ctx.reply('Отправьте /erp_post в нужной ветке группы команды.');

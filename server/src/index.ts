@@ -1,4 +1,4 @@
-import { sendErpPostOnce } from './bot.js';
+import { sendErpPostOnce, sendAdaptPostOnce } from './bot.js';
 import { erpTick } from './erp.js';
 import { sendChatRulesOnce } from './chat.js';
 import { chatFinesTick } from './chatfines.js';
@@ -198,6 +198,7 @@ setTimeout(chatFineTick, 45_000);
 const erpT = () => void erpTick().then((n) => n && app.log.info(`ERP: начислений ${n}`)).catch((e) => app.log.error(e, 'Ошибка ERP'));
 setInterval(erpT, 5 * 60_000);
 setTimeout(erpT, 60_000);
+setTimeout(() => void sendAdaptPostOnce().then(() => console.log('Пост ERP (адаптация): проверено/отправлено в «Важное»')).catch((e) => console.log('Пост ERP (адаптация) в «Важное»: не отправлено —', (e as { description?: string }).description ?? String(e))), 30_000);
 setTimeout(() => void sendErpPostOnce().then(() => console.log('Пост ERP: проверено/отправлено в «Важное»')).catch((e) => console.log('Пост ERP в «Важное»: не отправлено —', (e as { description?: string }).description ?? String(e))), 25_000);
 setTimeout(() => void sendChatRulesOnce().then(() => console.log('Правила чатов: проверено/отправлено в ветку')).catch((e) => console.log('Правила чатов в ветку: не отправлено —', (e as { description?: string }).description ?? String(e))), 20_000);
 setTimeout(purgeTick, 60_000);
