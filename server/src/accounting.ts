@@ -1390,12 +1390,13 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const n = async (sql: string) => (await db.query(sql, [id])).rows[0].n as number;
     const review = await n(`SELECT count(*)::int AS n FROM shift_reports s JOIN staff st ON st.id = s.staff_id WHERE s.status = 'pending' AND NOT s.team AND st.parent_id = $1`);
     const why = await n(`SELECT count(*)::int AS n FROM shift_shortfalls f JOIN staff s ON s.id = f.staff_id WHERE s.parent_id = $1 AND f.dismissed_at IS NULL AND f.reason IS NOT NULL AND f.accepted_at IS NULL AND f.penalty_id IS NULL`);
-    const tasks = await n(
-      `SELECT ((SELECT count(*) FROM staff_tasks t JOIN staff s ON s.id = t.staff_id WHERE s.parent_id = $1 AND t.status = 'done')
-             + (SELECT count(*) FROM staff_tasks WHERE staff_id = $1 AND status = 'open'))::int AS n`,
+    // Задачи: мои открытые (вкладка «Мои задачи») + задачи команды на проверке (вкладка «Задачи для команды»)
+    const tasksMine = await n(`SELECT count(*)::int AS n FROM staff_tasks WHERE staff_id = $1 AND status = 'open'`);
+    const tasks = tasksMine + await n(
+      `SELECT count(*)::int AS n FROM staff_tasks t JOIN staff s ON s.id = t.staff_id WHERE s.parent_id = $1 AND t.status = 'done'`,
     );
     const depb = await n(`SELECT count(*)::int AS n FROM dep_bonus_requests r JOIN staff s ON s.id = r.staff_id WHERE s.parent_id = $1 AND r.status = 'pending'`);
-    return { review, why, tasks, depb, total: review + why + tasks + depb };
+    return { review, why, tasks, tasksMine, depb, total: review + why + tasks + depb };
   });
   // Сколько всего ждёт решения админа: отчёты на проверке, причины по сменам без решения, запросы авансов
   app.get('/accounting/pending', { preHandler: admin }, async () => {

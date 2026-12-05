@@ -4573,10 +4573,15 @@ async function accTeam(){
 }
 
 /** Задачи тимлида (вкладка в «Моя команда»): свои задачи от руководителя и задачи, которые он ставит команде */
+let leadTasksTab='mine';
 async function leadTasksBody(refresh){
   plansRefresh=refresh;
-  const mine=(await viewMyTasks()).slice(1);
-  return[el('h3',{style:'font-size:16px'},'Мои задачи от руководителя'),...mine,el('h3',{style:'font-size:16px;margin-top:10px'},'Задачи команде'),...await plansTasks()];
+  // Две вкладки: «Мои задачи» (от руководителя) и «Задачи для команды»; цифры — мои открытые и задачи команды на проверке
+  const nMine=leadPend.tasksMine||0,nTeam=Math.max(0,(leadPend.tasks||0)-nMine);
+  const tabs=[['mine','Мои задачи',nMine],['team','Задачи для команды',nTeam]];
+  const bar=el('div',{class:'lc-tabs',role:'tablist'},...tabs.map(([k,t,c])=>el('button',{type:'button',role:'tab','aria-selected':String(k===leadTasksTab),class:'lc-tab'+(k===leadTasksTab?' on':''),onclick:()=>{leadTasksTab=k;refresh()}},t,c?el('span',{class:'nbadge pulse tb'},String(c)):null)));
+  const body=leadTasksTab==='team'?await plansTasks():(await viewMyTasks()).slice(1);
+  return[bar,...body];
 }
 /** Отчёты команды (тимлид, вкладки в «Моя команда»): отчёты своих стримеров и причины по сменам за месяц */
 /** Вкладка тимлидера с выбором месяца (Окупаемость, Расходы) */
