@@ -205,6 +205,20 @@ async function birthdayBonus(staffId: number, period: string, plan: KpiPlan): Pr
   }
 }
 
+/** В лог деплоя: FTD меньше ftdMin с декабря, засчитанные из-за подключения по акции (для проверки на проде) */
+export async function logActionFtd(): Promise<void> {
+  const r = (await db.query(
+    `SELECT st.name, d.tg_id, e.amount::float AS ftd, c.at,
+            (SELECT coalesce(sum(y.amount), 0)::float FROM events y WHERE y.tg_id = e.tg_id AND y.type IN ('ftd','dep') AND y.created_at >= e.created_at) AS dep_sum
+       FROM events e JOIN leads d ON d.tg_id = e.tg_id JOIN staff st ON st.id = d.owner_id
+       JOIN LATERAL (SELECT min(x.connected_at) AS at FROM connect_sends x WHERE x.tg_id = e.tg_id AND x.connected_at IS NOT NULL AND x.reverted_at IS NULL) c ON c.at IS NOT NULL
+      WHERE e.type = 'ftd' AND d.lead_role = 'lead' AND e.created_at >= '2026-11-30T22:00:00Z'`,
+  )).rows as { name: string; tg_id: string; ftd: number; at: string; dep_sum: number }[];
+  const small = r.filter((x) => x.dep_sum < 45);
+  console.log(`Бонус FTD по акции: лидов с акцией с декабря ${r.length}, из них депозиты < $45: ${small.length}`);
+  for (const x of small) console.log(`Бонус FTD по акции: ${x.name} · лид ${x.tg_id} · FTD $${x.ftd} · депозиты $${x.dep_sum} · подключён ${new Date(x.at).toISOString()}`);
+}
+
 /** Расчёт за месяц по правилам KPI. Часы берутся только из зачтённых отчётов, лиды это FTD по ссылкам стримера. */
 async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promise<KpiResult> {
   const hoursMin = Number(
@@ -230,10 +244,13 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
          SELECT e.id, e.created_at, coalesce(e.amount, 0)::float AS amount, (d.referrer_id IS NOT NULL) AS ref,
                 to_char(e.created_at AT TIME ZONE '${TZ}', 'YYYY-MM') AS fm,
                 CASE WHEN $4::numeric <= 0 OR e.created_at < (($5::date)::timestamp AT TIME ZONE '${TZ}') THEN e.created_at
+                     -- Лид подключён по акции (скидка сработала, не отменена): FTD оплачивается с момента подключения, даже если депозиты меньше ftdMin
+                     WHEN cs.at IS NOT NULL THEN greatest(e.created_at, cs.at)
                      ELSE (SELECT x.created_at FROM (SELECT y.created_at, sum(coalesce(y.amount, 0)) OVER (ORDER BY y.created_at, y.id) AS run
                                                        FROM events y WHERE y.tg_id = e.tg_id AND y.type IN ('ftd','dep') AND (y.created_at, y.id) >= (e.created_at, e.id)) x
                             WHERE x.run >= $4::numeric ORDER BY x.created_at LIMIT 1) END AS qat
            FROM events e JOIN leads d ON d.tg_id = e.tg_id
+           LEFT JOIN LATERAL (SELECT min(c.connected_at) AS at FROM connect_sends c WHERE c.tg_id = e.tg_id AND c.connected_at IS NOT NULL AND c.reverted_at IS NULL) cs ON TRUE
           WHERE d.owner_id = $1 AND d.lead_role = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
             AND e.created_at < ((to_date($2, 'YYYY-MM') + interval '1 month')::timestamp AT TIME ZONE '${TZ}'))
        SELECT amount, ref, fm, to_char(qat AT TIME ZONE '${TZ}', 'YYYY-MM') AS qm,
