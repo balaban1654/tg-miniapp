@@ -262,8 +262,8 @@ main{flex:1;padding:6px 16px 96px;display:grid;gap:12px;align-content:start}
 .seg button{border:0;background:none;border-radius:9px;padding:9px 6px;font-size:12px;font-weight:600;color:var(--mut);cursor:pointer}
 .seg button.on{background:var(--acc);color:#fff}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0b0616;border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
-.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
-.tabs button{background:none;border:0;display:grid;justify-items:center;gap:2px;font-size:11px;color:var(--mut);padding:4px;cursor:pointer}
+.tabs div{max-width:480px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.tabs button{background:none;border:0;display:grid;justify-items:center;gap:2px;font-size:11px;color:var(--mut);padding:4px;cursor:pointer;min-width:0;white-space:nowrap}
 .tabs button.on{color:var(--acc2);font-weight:700} .tabs svg{width:24px;height:24px}
 .pill{display:inline-block;border-radius:99px;padding:2px 10px;font:600 11px var(--fm)}
 .p-ok{background:#3ddc9722;color:var(--ok)}.p-bad{background:#ff6b8a22;color:var(--bad)}.p-pur{background:#9b5cff33;color:var(--acc2)}.p-warn{background:#ffb84d22;color:var(--warn)}
@@ -319,6 +319,15 @@ svg{max-width:100%}
 .dr-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:2px}.dr-g b{font-size:11px;color:var(--mut);text-align:center;font-weight:600;padding:4px 0}
 .dr-d{height:40px;border:0;background:none;color:var(--fg);font:600 14px var(--fb);cursor:pointer;border-radius:0}.dr-d.out{visibility:hidden}.dr-d.dis{color:#ffffff30;cursor:default}.dr-d.mid{background:#9b5cff33}.dr-d.edge{background:var(--acc);color:#fff;border-radius:10px}.dr-d.l{border-radius:10px 0 0 10px}.dr-d.r{border-radius:0 10px 10px 0}.dr-d.edge.l.r{border-radius:10px}
 .dr-sum{font-size:13px;color:var(--mut);text-align:center;min-height:18px}
+.hp-hero{display:grid;gap:12px;background:linear-gradient(135deg,var(--card2),var(--card));border-color:var(--acc)}
+.hp-top{display:flex;align-items:center;gap:12px}.hp-ico{width:52px;height:52px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);display:grid;place-items:center;font-size:28px;flex:none}
+.hp-top b{font-size:17px;display:block}.hp-chip{margin-left:auto;text-align:right;flex:none}.hp-chip b{font-size:20px;color:var(--acc2);font-family:var(--fm)}.hp-chip span{display:block;font-size:11px;color:var(--mut)}
+.hp-bar{height:10px;border-radius:6px;background:var(--bg2);overflow:hidden;border:1px solid var(--line)}.hp-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc3),var(--acc2));border-radius:6px}
+.hp-ranks{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.hp-rk{text-align:center;padding:8px 2px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:11px;color:var(--mut);min-width:0}
+.hp-rk .e{font-size:20px;display:block}.hp-rk b{display:block;color:var(--fg);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hp-rk.on{border-color:var(--acc);background:var(--card2)}.hp-rk.lk{opacity:.55}
+.hp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hp-it{display:grid;gap:6px;align-content:start;text-align:left;cursor:pointer;color:var(--fg);font:inherit}.hp-it .e{font-size:26px}.hp-it b{font-size:13px;line-height:1.3}
+.hp-it .pr{font-family:var(--fm);font-weight:700;color:var(--acc2);font-size:14px}.hp-it.lk{opacity:.6}.hp-it .lkt{font-size:11px;color:var(--warn)}
+.hp-h{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.hp-h:first-of-type{border-top:0}.hp-h .p{font-family:var(--fm);font-weight:700;color:var(--ok);flex:none}.hp-h .m{color:var(--bad)}
 .rv-sheet{position:fixed;inset:0;z-index:80;background:rgba(5,3,10,.7);display:flex;align-items:flex-end;justify-content:center}
 .rv-form{width:min(520px,100%);background:var(--bg2);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;max-height:92vh;overflow:auto}
 .rv-form h3{font-size:17px}
@@ -654,8 +663,11 @@ function support(){
 let liveSignalOn=false;
 function clearTimers(){timers.forEach(clearInterval);timers.forEach(clearTimeout);timers=[];liveSignalOn=false}
 
-const ICON={home:'<path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/>',deals:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',trainer:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',media:'<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2l5 2.8-5 2.8z"/>'};
-const TABS=[['home','Главная'],['deals','Сделки'],['trainer','Тренажёр'],['media','Медиа']];
+const ICON={home:'<path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/>',deals:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',trainer:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',media:'<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2l5 2.8-5 2.8z"/>',shop:'<path d="M5 8h14l-1.2 12.2H6.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>'};
+const TABS_ALL=[['home','Главная'],['deals','Сделки'],['trainer','Тренажёр'],['shop','Магазин'],['media','Медиа']];
+// «Магазин» (Hunter Points) пока только админам Mini App (и в режиме «смотреть как»); me.points — открыт всем
+const shopOn=()=>!!(me&&(me.points||me.leadRole==='admin'||VIEW_AS));
+const tabsList=()=>TABS_ALL.filter(([k])=>k!=='shop'||shopOn());
 
 const clockNow=()=>new Date(nowMs()).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 setInterval(()=>{const t=clockNow();document.querySelectorAll('.clk').forEach(n=>{if(n.textContent!==t)n.textContent=t})},250);
@@ -672,11 +684,61 @@ function shell(title,body){
     fdBar(),
     (me.profileHint||VIEW_AS||title==='Профиль'?null:(clearTimeout(phTimer),phTimer=setTimeout(profileHint,1000),null)),
     el('main',{},body),
-    el('nav',{class:'tabs'},el('div',{},TABS.map(([k,t])=>el('button',{type:'button',class:k===tab?'on':'',onclick:()=>go(k)},svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg>'),t)))));
+    el('nav',{class:'tabs'},el('div',{},tabsList().map(([k,t])=>el('button',{type:'button',class:k===tab?'on':'',onclick:()=>go(k)},svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg>'),t)))));
 }
 function go(t){tab=t;render()}
 // Подсказка у аватарки: один раз, через секунду после первого показа экрана
 let phTimer=null;
+
+/* ===== Магазин: Hunter Points (ранги охотника). Сервер: points.ts. Суммы пополнений клиенту не показываем — только HP ===== */
+const hpN=n=>Math.round(n).toLocaleString('ru-RU');
+async function viewShop(){
+  const d=await api('/points');
+  const R=d.ranks,cur=R[d.rank],nx=R[d.rank+1];
+  const pct=nx?Math.max(2,Math.min(100,(d.xp-cur.from)/(nx.from-cur.from)*100)):100;
+  const hero=el('div',{class:'card hp-hero'},
+    el('div',{class:'hp-top'},el('div',{class:'hp-ico'},cur.icon),
+      el('div',{},el('span',{class:'sm'},'Ваш ранг'),el('b',{},cur.name),el('span',{class:'sm'},'×'+String(cur.mult).replace('.',',')+' к баллам')),
+      el('div',{class:'hp-chip'},el('b',{},hpN(d.balance)),el('span',{},'HP на счёте'))),
+    el('div',{class:'row sm'},el('span',{},nx?'До ранга «'+nx.name+'»':'Максимальный ранг'),el('span',{class:'mono'},hpN(d.xp)+(nx?' / '+hpN(nx.from):'')+' HP')),
+    el('div',{class:'hp-bar'},el('i',{style:'width:'+pct+'%'})),
+    el('div',{class:'sm'},nx?'Ещё '+hpN(nx.from-d.xp)+' HP. В ранг идут все баллы за всё время — покупки в магазине ранг не уменьшают.':'Вы на вершине — все бонусы открыты.'),
+    el('div',{class:'sm'},'+'+d.rate+' HP за каждый 1 $ пополнения счёта Pocket Option × множитель ранга.'));
+  const ranks=el('div',{class:'hp-ranks'},...R.map((r,i)=>el('div',{class:'hp-rk'+(i===d.rank?' on':'')+(i>d.rank?' lk':''),title:r.perk?'Бонус: '+r.perk:''},
+    el('span',{class:'e'},r.icon),el('b',{},r.name),'×'+String(r.mult).replace('.',','))));
+  const perks=R.filter(r=>r.perk).map(r=>el('div',{class:'sm'},r.icon+' '+r.name+': '+r.perk));
+  const items=el('div',{class:'hp-grid'},...d.items.map(it=>{
+    const lock=d.rank<it.rank;
+    return el('button',{type:'button',class:'card hp-it'+(lock?' lk':''),onclick:()=>shopBuy(it,d)},
+      el('span',{class:'e'},lock?'🔒':it.icon),el('b',{},it.name),
+      lock?el('span',{class:'lkt'},'С ранга «'+R[it.rank].name+'»'):null,
+      el('span',{class:'pr'},hpN(it.price)+' HP'));
+  }));
+  const hist=d.history.length?el('div',{class:'card'},...d.history.map(h=>el('div',{class:'hp-h'},el('span',{},el('span',{'data-raw':''},h.text),el('span',{class:'sm',style:'display:block'},dmy(h.at))),el('span',{class:'p'+(h.hp<0?' m':'')},(h.hp>0?'+':'−')+hpN(Math.abs(h.hp))+' HP'))))
+    :el('div',{class:'card sm',style:'text-align:center'},'Пока пусто. Баллы появятся после пополнения счёта.');
+  shell('Магазин',el('div',{class:'stack',style:'display:grid;gap:12px'},
+    me.points?null:el('div',{class:'card sm',style:'border-color:var(--warn)'},'Видно только админам — клиенты магазин пока не видят.'),
+    hero,el('h3',{style:'font-size:15px'},'Ранги'),ranks,...perks,
+    el('h3',{style:'font-size:15px'},'Магазин'),items,
+    el('h3',{style:'font-size:15px'},'История'),hist));
+}
+function shopBuy(it,d){
+  const R=d.ranks,lock=d.rank<it.rank,short=it.price-d.balance;
+  const close=()=>sh.remove();
+  const err=el('div',{class:'rv-err'});
+  let busy=false;
+  const buy=el('button',{class:'btn',type:'button',disabled:lock||short>0||VIEW_AS?'':null,onclick:async()=>{
+    if(busy)return;busy=true;buy.disabled=true;buy.textContent='Оформляем…';
+    try{await api('/points/buy',{method:'POST',body:{key:it.key}});close();toast('Заказ принят — трейдер свяжется с вами');render()}
+    catch(x){err.textContent=x.message;busy=false;buy.disabled=false;buy.textContent='Купить за '+hpN(it.price)+' HP'}
+  }},lock?'Откроется с ранга «'+R[it.rank].name+'»':short>0?'Не хватает '+hpN(short)+' HP':'Купить за '+hpN(it.price)+' HP');
+  const sh=el('div',{class:'rv-sheet',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===sh)close()}},
+    el('div',{class:'rv-form',style:'text-align:center'},el('div',{style:'font-size:44px'},it.icon),el('h3',{},it.name),
+      el('div',{class:'sm'},'Цена: '+hpN(it.price)+' HP · на счёте '+hpN(d.balance)+' HP'),
+      el('div',{class:'sm'},'После покупки трейдер свяжется с вами и выдаст награду.'),
+      err,buy,el('button',{class:'btn o',type:'button',onclick:close},'Закрыть')));
+  document.body.append(sh);
+}
 
 async function render(){
   clearTimers();
@@ -685,6 +747,7 @@ async function render(){
     else if(tab==='deals')await viewDeals();
     else if(tab==='trainer')await viewTrainer();
     else if(tab==='media')await viewMedia();
+    else if(tab==='shop')await viewShop();
     else if(tab==='profile')viewProfile();
     else if(tab==='referral')viewReferral();
   }catch(e){shell('Hunter AI',el('div',{class:'card err'},e.message))}

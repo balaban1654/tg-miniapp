@@ -1,5 +1,6 @@
 import { fraudCheck } from './fraud.js';
 import { referralAppRoutes } from './referral.js';
+import { pointsRoutes, POINTS_OPEN } from './points.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHash, createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import { db, attachLead } from './db.js';
@@ -266,6 +267,7 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
 
   // Онлайн: Mini App открыт на экране (отметка раз в 30 с). Храним в памяти: tg_id → время и сотрудник ли это
   await referralAppRoutes(app, auth);
+  await pointsRoutes(app, auth);
 
   // ---- Демонстрация новой воронки: админ и стримеры проходят её один раз, регистрация и пополнение «приходят» через 5 секунд ----
   // Демонстрация для сотрудников (один раз): у клиентов воронка работает по-настоящему. Выключить — пустой массив
@@ -389,6 +391,7 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
       theme: l.theme ?? null,
       tier,
       pocketId: l.trader_id,
+      points: POINTS_OPEN,
       manager: l.manager,
       managerTg: l.manager_tg ?? null,
       managerLink: l.manager_link ?? (l.manager_tg ? 'https://t.me/' + l.manager_tg : null),
