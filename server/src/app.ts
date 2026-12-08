@@ -1,6 +1,6 @@
 import { fraudCheck } from './fraud.js';
 import { referralAppRoutes } from './referral.js';
-import { pointsRoutes, POINTS_OPEN } from './points.js';
+import { pointsRoutes, pointsOpen } from './points.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHash, createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import { db, attachLead } from './db.js';
@@ -391,7 +391,7 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
       theme: l.theme ?? null,
       tier,
       pocketId: l.trader_id,
-      points: POINTS_OPEN,
+      points: await pointsOpen(),
       manager: l.manager,
       managerTg: l.manager_tg ?? null,
       managerLink: l.manager_link ?? (l.manager_tg ? 'https://t.me/' + l.manager_tg : null),

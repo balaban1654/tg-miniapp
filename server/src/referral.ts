@@ -141,7 +141,7 @@ export async function refLeadPay(from: string, to: string): Promise<{
         WHERE ${notTest('d')} AND ${notTest('r')} AND (w.created_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
      pay AS (
        SELECT p.tg_id AS rid, sum(p.amount)::float AS paid FROM referral_payouts p JOIN leads r ON r.tg_id = p.tg_id
-        WHERE p.status = 'paid' AND ${notTest('r')} AND (p.decided_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
+        WHERE p.status = 'paid' AND p.method <> 'points' AND ${notTest('r')} AND (p.decided_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
      ids AS (SELECT rid FROM inv UNION SELECT rid FROM earn UNION SELECT rid FROM pay)
      SELECT ids.rid::text AS tg_id, coalesce(r.first_name, CASE WHEN r.username IS NOT NULL THEN '@' || r.username END, ids.rid::text) AS name,
             coalesce(inv.invited, 0) AS invited, coalesce(earn.connected, 0) AS connected, coalesce(earn.earned, 0) AS earned, coalesce(pay.paid, 0) AS paid,

@@ -752,6 +752,7 @@ function devStep(on,d){
   $('#lDev').hidden=false;$('#lDevName').textContent=d.name+' · '+(ROLE[d.role]||d.role);
 }
 const ICONS={
+  shop:'<path d="M5 8h14l-1.2 12.2H6.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>',
   treview:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>',
   tshift:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
   home:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
@@ -850,7 +851,7 @@ function navItemsFor(role){
   if(['admin','teamlead','streamer'].includes(role))items.splice(1,0,['chats','Чаты']);
   if(role==='admin')items.splice(1,0,['signals','Сигналы']);
   if(role==='analyst'){items.length=0;items.push(['newsig','Новый сигнал'],['signals','Сигналы'])}
-  if(role==='admin')items.push(['push','Пуши'],['media','Медиа'],['pb','Постбеки']);
+  if(role==='admin')items.push(['push','Пуши'],['media','Медиа'],['shop','Магазин'],['pb','Постбеки']);
   if(role==='streamer')items.splice(items.length,0,['signals','Сигналы'],['shifts','Смены и отчёты'],['mytasks','Мои задачи']);
   if(role==='admin'){items.splice(items.findIndex(x=>x[0]==='push'),0,['acc','Бухгалтерия']);items.splice(1,0,['plans','Планы и задачи'])}
   if(role==='admin'||role==='teamlead')items.splice(items.findIndex(x=>x[0]==='leads')+1,0,['connect','Подключение']);
@@ -885,7 +886,7 @@ function drawNav(){
   const nav=$('#nav');if(!nav||!me)return;
   const lay=reconcileLayout(me.nav_layout,navItems,me.role);
   const label=k=>(navItems.find(x=>x[0]===k)||[])[1]||k;
-  const mkBtn=(k,ic,sub)=>el('button',{type:'button','data-t':k,class:(k===tab?'on':'')+(sub?' sub':''),onclick:()=>{tab=k;showApp();render()}},ic?iconNamed(ic):icon(k),el('span',{class:'lbl'},...(k==='chats'||k==='leads'?navLblNodes(k):[label(k)])),k==='mytasks'?el('span',{class:'nbadge',id:'tasksBadge',hidden:''}):null,k==='ltasks'?el('span',{class:'nbadge pulse',id:'ltasksBadge',hidden:leadPend.tasks?null:''},String(leadPend.tasks||'')):null,k==='signals'&&['admin','streamer'].includes(me.role)&&fraudNew?el('span',{class:'nbadge vio pulse',id:'fraudBadge',title:'Новые подозрения на фрод'},String(fraudNew)):null,k==='home'&&me.role==='streamer'&&noticeN?el('span',{class:'nbadge vio pulse',id:'noticeBadge',title:'Новые события ваших клиентов'},noticeN>99?'99+':String(noticeN)):null,k==='acc'&&me.role==='admin'?el('span',{class:'nbadge',id:'accBadge',hidden:''}):null,k==='connect'&&me.role==='admin'&&refPend?el('span',{class:'nbadge pulse',title:'Новые заявки на реферальную выплату'},String(refPend)):null,k==='staff'&&me.role==='teamlead'?el('span',{class:'nbadge pulse',id:'leadBadge',hidden:Math.max(0,(leadPend.total||0)-(leadPend.tasks||0))?null:'',title:'Ждут вашего решения: отчёты, причины по сменам, бонусы за додепы'},String(Math.max(0,(leadPend.total||0)-(leadPend.tasks||0))||'')):null,k==='pb'&&me.role==='admin'&&pbNew?el('span',{class:'nbadge vio pulse',id:'pbBadge',title:'Новые постбеки'},pbNew>99?'99+':String(pbNew)):null,k==='media'&&me.role==='admin'?el('span',{class:'nbadge vio pulse',id:'mediaBadge',hidden:mediaPend?null:'',title:'Новые отзывы ждут проверки'},String(mediaPend||'')):null);
+  const mkBtn=(k,ic,sub)=>el('button',{type:'button','data-t':k,class:(k===tab?'on':'')+(sub?' sub':''),onclick:()=>{tab=k;showApp();render()}},ic?iconNamed(ic):icon(k),el('span',{class:'lbl'},...(k==='chats'||k==='leads'?navLblNodes(k):[label(k)])),k==='mytasks'?el('span',{class:'nbadge',id:'tasksBadge',hidden:''}):null,k==='ltasks'?el('span',{class:'nbadge pulse',id:'ltasksBadge',hidden:leadPend.tasks?null:''},String(leadPend.tasks||'')):null,k==='signals'&&['admin','streamer'].includes(me.role)&&fraudNew?el('span',{class:'nbadge vio pulse',id:'fraudBadge',title:'Новые подозрения на фрод'},String(fraudNew)):null,k==='home'&&me.role==='streamer'&&noticeN?el('span',{class:'nbadge vio pulse',id:'noticeBadge',title:'Новые события ваших клиентов'},noticeN>99?'99+':String(noticeN)):null,k==='acc'&&me.role==='admin'?el('span',{class:'nbadge',id:'accBadge',hidden:''}):null,k==='connect'&&me.role==='admin'&&refPend?el('span',{class:'nbadge pulse',title:'Новые заявки на реферальную выплату'},String(refPend)):null,k==='staff'&&me.role==='teamlead'?el('span',{class:'nbadge pulse',id:'leadBadge',hidden:Math.max(0,(leadPend.total||0)-(leadPend.tasks||0))?null:'',title:'Ждут вашего решения: отчёты, причины по сменам, бонусы за додепы'},String(Math.max(0,(leadPend.total||0)-(leadPend.tasks||0))||'')):null,k==='pb'&&me.role==='admin'&&pbNew?el('span',{class:'nbadge vio pulse',id:'pbBadge',title:'Новые постбеки'},pbNew>99?'99+':String(pbNew)):null,k==='media'&&me.role==='admin'?el('span',{class:'nbadge vio pulse',id:'mediaBadge',hidden:mediaPend?null:'',title:'Новые отзывы ждут проверки'},String(mediaPend||'')):null,k==='shop'&&me.role==='admin'&&shopPend?el('span',{class:'nbadge pulse',title:'Запросы из магазина ждут ответа'},String(shopPend)):null);
   const out=[];
   for(const n of lay.nodes){
     if(n.t==='i'){out.push(mkBtn(n.k,n.icon,false));continue}
@@ -1132,6 +1133,7 @@ async function render(opt){
     else if(tab==='push')put(await viewPush());
     else if(tab==='media'){put(await viewMedia());updateBadge()}
     else if(tab==='mono')put(await viewMono());
+    else if(tab==='shop'){put(await viewShop());refreshShopPend()}
     else if(tab==='pb'){put(await viewPostbacks());api('/postbacks/seen',{method:'POST'}).then(()=>{if(pbNew){pbNew=0;drawNav()}}).catch(()=>{})}
     else if(tab==='shifts')put(await viewShifts());
     else if(tab==='tshift')put(await viewTeamShift());
@@ -2076,6 +2078,126 @@ function monoWatchModal(pid,acc){
   document.body.append(ov);
   tm=setInterval(draw,10000);draw();
 }
+/* ===== Магазин Hunter Points (админ): Настройка · Продукты · Запросы · Рейтинг. Сервер: points.ts ===== */
+let shopTab='req',shopReqSt='new',shopPer=null,shopEdit=null;
+const hpF=n=>MONEY_F.format(Math.round(Number(n||0)));
+async function viewShop(){
+  const tabs=[['settings','Настройка'],['items','Продукты'],['req','Запросы',shopPend],['rating','Рейтинг']];
+  const bar=el('div',{class:'lc-tabs',role:'tablist'},...tabs.map(([k,t,c])=>el('button',{type:'button',role:'tab','aria-selected':String(k===shopTab),class:'lc-tab'+(k===shopTab?' on':''),onclick:()=>{shopTab=k;shopEdit=null;render({soft:true})}},t,c?el('span',{class:'nbadge pulse tb'},String(c)):null)));
+  const body=shopTab==='settings'?await shopSettings():shopTab==='items'?await shopItems():shopTab==='rating'?await shopRating():await shopRequests();
+  return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Магазин Hunter Points')),bar,...body];
+}
+const shopNum=(v,attrs)=>el('input',{type:'number',min:'0',step:'any',value:String(v??''),style:'width:120px',...(attrs||{})});
+const shopField=(label,inp,hint)=>el('label',{style:'display:grid;gap:6px;min-width:0'},el('span',{class:'mut sm'},label),inp,hint?el('span',{class:'mut sm'},hint):null);
+async function shopSettings(){
+  const s=await api('/points/settings');
+  const open=el('input',{type:'checkbox',style:'width:18px;height:18px;margin:0'});open.checked=s.open;
+  const refOn=el('input',{type:'checkbox',style:'width:18px;height:18px;margin:0'});refOn.checked=s.refOn;
+  const perUsd=shopNum(s.perUsd),reg=shopNum(s.reg),ftd=shopNum(s.ftd),refRate=shopNum(s.refRate);
+  const ex=el('div',{class:'mut sm'});
+  const upd=()=>{const p=Number(perUsd.value)||0;ex.textContent='Пример: регистрация и первый депозит $100 у Новичка = '+hpF(Number(reg.value||0)+Number(ftd.value||0)+100*p)+' HP. Обмен $10 реферального баланса = '+hpF(10*(Number(refRate.value)||0))+' HP.'};
+  [perUsd,reg,ftd,refRate].forEach(i=>i.addEventListener('input',upd));upd();
+  const ranks=s.ranks.map(r=>({...r}));
+  const rkBox=el('div',{style:'display:grid;gap:8px'});
+  const drawRanks=()=>rkBox.replaceChildren(
+    el('div',{class:'mut sm',style:'display:grid;grid-template-columns:56px minmax(0,1fr) 120px 90px minmax(0,1.4fr) 36px;gap:8px'},el('span',{},'Значок'),el('span',{},'Ранг'),el('span',{},'С HP'),el('span',{},'Множитель'),el('span',{},'Бонус ранга (видит клиент)'),el('span')),
+    ...ranks.map((r,i)=>{
+      const inp=(k,attrs)=>{const x=el('input',{value:String(r[k]??''),...attrs});x.addEventListener('input',()=>{r[k]=attrs&&attrs.type==='number'?Number(x.value):x.value});return x};
+      return el('div',{style:'display:grid;grid-template-columns:56px minmax(0,1fr) 120px 90px minmax(0,1.4fr) 36px;gap:8px;align-items:center'},
+        inp('icon',{maxlength:'8',style:'text-align:center'}),inp('name',{maxlength:'30'}),i===0?el('span',{class:'mut sm'},'0 — начальный'):inp('from',{type:'number',min:'0',step:'1'}),inp('mult',{type:'number',min:'0.1',step:'0.1'}),inp('perk',{maxlength:'120',placeholder:'—'}),
+        ranks.length>1?el('button',{type:'button',class:'btn o s',title:'Удалить ранг',onclick:()=>{ranks.splice(i,1);drawRanks()}},'✕'):el('span'));
+    }),
+    el('div',{},el('button',{type:'button',class:'btn o s',onclick:()=>{const last=ranks[ranks.length-1];ranks.push({key:'r'+Date.now(),icon:'⭐',name:'Новый ранг',from:(last?last.from:0)+10000,mult:(last?last.mult:1),perk:''});drawRanks()}},'+ Добавить ранг')));
+  drawRanks();
+  const save=el('button',{class:'btn',type:'button',onclick:async()=>{
+    try{await api('/points/settings',{method:'PUT',body:{open:open.checked,refOn:refOn.checked,perUsd:perUsd.value,reg:reg.value,ftd:ftd.value,refRate:refRate.value,ranks}});toast('Настройки сохранены');render({soft:true})}catch(x){toast(x.message)}}},'Сохранить');
+  return[
+    el('div',{class:'card',style:'display:grid;gap:14px'},
+      el('label',{style:'display:flex;gap:10px;align-items:center;cursor:pointer'},open,el('b',{},'Магазин открыт всем клиентам'),el('span',{class:'mut sm'},'выключено — видят только админы Mini App')),
+      el('h3',{style:'font-size:15px'},'Начисление баллов'),
+      el('div',{style:'display:flex;gap:16px;flex-wrap:wrap'},shopField('HP за $1 депозита',perUsd,'× множитель ранга'),shopField('HP за регистрацию',reg,'один раз'),shopField('HP за первый депозит',ftd,'бонус, один раз')),
+      el('h3',{style:'font-size:15px'},'Обмен реферального баланса'),
+      el('label',{style:'display:flex;gap:10px;align-items:center;cursor:pointer'},refOn,'Клиент может обменять заработанное за друзей на HP'),
+      el('div',{style:'display:flex;gap:16px;flex-wrap:wrap'},shopField('HP за $1 реферального баланса',refRate,'обменянное нельзя вывести деньгами')),
+      ex),
+    el('div',{class:'card',style:'display:grid;gap:12px;overflow-x:auto'},el('h3',{style:'font-size:15px'},'Ранги'),
+      el('div',{class:'mut sm'},'Ранг считается по всем HP, заработанным за всё время; покупки его не уменьшают. Множитель применяется к HP за депозиты.'),rkBox),
+    el('div',{},save)];
+}
+async function shopItems(){
+  const [items,s]=await Promise.all([api('/points/items'),api('/points/settings')]);
+  const rkName=i=>{const r=s.ranks[Math.min(i,s.ranks.length-1)];return r.icon+' '+r.name};
+  const form=it=>{
+    const icon=el('input',{value:it.icon||'🎁',maxlength:'8',style:'width:60px;text-align:center'}),name=el('input',{value:it.name||'',maxlength:'80',placeholder:'Название'}),
+      descr=el('input',{value:it.descr||'',maxlength:'300',placeholder:'Описание (необязательно)'}),price=shopNum(it.price||'',{min:'1',step:'1'}),
+      rank=el('select',{},...s.ranks.map((r,i)=>el('option',{value:i},r.icon+' '+r.name))),auto=el('select',{},el('option',{value:'0'},'Нужно подтверждение'),el('option',{value:'1'},'Автоматически')),
+      active=el('input',{type:'checkbox',style:'width:18px;height:18px;margin:0'});
+    rank.value=String(Math.min(it.rank||0,s.ranks.length-1));auto.value=it.auto?'1':'0';active.checked=it.active!==false;
+    const save=async()=>{const body={icon:icon.value,name:name.value,descr:descr.value,price:price.value,rank:Number(rank.value),auto:auto.value==='1',active:active.checked};
+      try{if(it.id)await api('/points/items/'+it.id,{method:'PATCH',body});else await api('/points/items',{method:'POST',body});shopEdit=null;toast('Сохранено');render({soft:true})}catch(x){toast(x.message)}};
+    return el('div',{class:'card',style:'display:grid;gap:12px;border-color:var(--acc)'},el('b',{},it.id?'Изменить продукт':'Новый продукт'),
+      el('div',{style:'display:flex;gap:12px;flex-wrap:wrap;align-items:end'},shopField('Значок',icon),el('div',{style:'flex:1;min-width:220px'},shopField('Название',name)),shopField('Цена, HP',price)),
+      shopField('Описание',descr),
+      el('div',{style:'display:flex;gap:12px;flex-wrap:wrap;align-items:end'},shopField('Купить можно с ранга',rank,'даже если баллов хватает'),shopField('Обработка',auto,'автоматически — без запроса команде'),
+        el('label',{style:'display:flex;gap:8px;align-items:center;cursor:pointer;padding-bottom:10px'},active,'Показывать клиентам')),
+      el('div',{style:'display:flex;gap:8px'},el('button',{class:'btn',type:'button',onclick:save},'Сохранить'),el('button',{class:'btn o',type:'button',onclick:()=>{shopEdit=null;render({soft:true})}},'Отмена')));
+  };
+  const mv=(it,d)=>api('/points/items/'+it.id,{method:'PATCH',body:{move:d}}).then(()=>render({soft:true})).catch(x=>toast(x.message));
+  const rows=items.map((it,i)=>[
+    el('td',{style:'white-space:nowrap'},el('button',{class:'btn o s',type:'button',disabled:i?null:'',title:'Выше',onclick:()=>mv(it,'up')},'↑'),' ',el('button',{class:'btn o s',type:'button',disabled:i<items.length-1?null:'',title:'Ниже',onclick:()=>mv(it,'down')},'↓')),
+    el('td',{style:'text-align:left'},el('b',{},it.icon+' '+it.name),it.descr?el('div',{class:'mut sm'},it.descr):null),
+    td(hpF(it.price)+' HP','n'),td(rkName(it.rank)),
+    el('td',{},el('span',{class:'pill '+(it.auto?'p-ok':'p-warn')},it.auto?'автоматически':'подтверждение')),
+    el('td',{},el('span',{class:'pill '+(it.active?'p-pur':'p-bad')},it.active?'видно':'скрыт')),
+    td(String(it.sold),'n'),
+    el('td',{style:'white-space:nowrap'},el('button',{class:'btn o s',type:'button',onclick:()=>{shopEdit=it.id;render({soft:true})}},'Изменить'),' ',
+      el('button',{class:'btn o s',type:'button',style:'color:var(--bad)',onclick:async()=>{if(!await askC('Удалить «'+it.name+'»?'))return;try{await api('/points/items/'+it.id,{method:'DELETE'});render({soft:true})}catch(x){toast(x.message)}}},'Удалить'))]);
+  const ed=shopEdit==='new'?form({}):shopEdit?form(items.find(x=>x.id===shopEdit)||{}):null;
+  return[el('div',{class:'head'},el('div',{class:'mut sm'},'Порядок в таблице = порядок в Mini App. «Подтверждение» — покупка попадает во вкладку «Запросы».'),el('button',{class:'btn s',type:'button',onclick:()=>{shopEdit='new';render({soft:true})}},'+ Добавить продукт')),
+    ed,table(['','Продукт',['Цена','n'],'С ранга','Обработка','Статус',['Куплено','n'],''],rows,'Продуктов пока нет')].filter(Boolean);
+}
+async function shopRequests(){
+  const rows=await api('/points/orders?status='+shopReqSt);
+  const ST={new:['ждёт ответа','p-warn'],done:['выполнен','p-ok'],rejected:['отклонён','p-bad']};
+  const fmt=v=>new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const flt=el('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},...[['new','Новые'+(shopPend?' ('+shopPend+')':'')],['done','Выполненные'],['rejected','Отклонённые'],['all','Все']].map(([k,t])=>el('button',{type:'button',class:'btn s'+(k===shopReqSt?'':' o'),onclick:()=>{shopReqSt=k;render({soft:true})}},t)));
+  const act=r=>{
+    if(r.status!=='new')return el('td',{class:'mut sm'},(r.done_name||(r.auto?'автоматически':''))+(r.done_at?' · '+fmt(r.done_at):'')+(r.answer?' · '+r.answer:''));
+    const c=el('td',{style:'white-space:nowrap'});
+    const go=async(action,answer)=>{try{await api('/points/orders/'+r.id+'/decide',{method:'POST',body:{action,answer}});toast(action==='done'?'Выполнено, клиенту ушло сообщение':'Отклонено, баллы вернулись клиенту');await refreshShopPend();render({soft:true})}catch(x){toast(x.message)}};
+    const ask=(action)=>{const i=el('input',{placeholder:action==='done'?'Сообщение клиенту (необязательно)':'Причина (её увидит клиент)',style:'width:230px'});
+      c.replaceChildren(el('span',{style:'display:inline-flex;gap:6px'},i,el('button',{class:'btn s',type:'button',style:action==='done'?'':'background:var(--bad)',onclick:()=>go(action,i.value)},action==='done'?'Выполнено':'Отклонить'),el('button',{class:'btn o s',type:'button',onclick:()=>c.replaceChildren(...btns())},'✕')));i.focus()};
+    const btns=()=>[el('button',{class:'btn s',type:'button',onclick:()=>ask('done')},'Выполнено'),' ',el('button',{class:'btn o s',type:'button',style:'color:var(--bad)',onclick:()=>ask('reject')},'Отклонить')];
+    c.append(...btns());return c;
+  };
+  return[flt,table(['Дата','Клиент','Трейдер','Продукт',['HP','n'],'Статус',''],rows.map(r=>[td(fmt(r.created_at)),
+    el('td',{},el('button',{type:'button',class:'lnk',style:'background:none;border:0;color:var(--acc2);cursor:pointer;font:inherit;padding:0',onclick:()=>openLeadCard(Number(r.tg_id))},r.lead_name),r.username?el('div',{class:'mut sm'},'@'+r.username):null),
+    td(r.owner_name||'—'),td(r.title),td(hpF(r.price),'n'),el('td',{},el('span',{class:'pill '+ST[r.status][1]},ST[r.status][0])),act(r)]),shopReqSt==='new'?'Новых запросов нет':'Пусто')];
+}
+async function shopRating(){
+  const cur=kyivToday().slice(0,7);
+  if(shopPer===null)shopPer=cur;
+  const d=await api('/points/rating'+(shopPer?'?period='+shopPer:''));
+  const shift=k=>{const[y,m]=(shopPer||cur).split('-').map(Number);const t=new Date(Date.UTC(y,m-1+k,1));shopPer=t.toISOString().slice(0,7);render({soft:true})};
+  const per=el('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'},
+    el('button',{class:'btn o s',type:'button',disabled:shopPer?null:'',onclick:()=>shift(-1)},'‹'),el('b',{style:'min-width:130px;text-align:center'},shopPer?perLabel(shopPer):'За всё время'),
+    el('button',{class:'btn o s',type:'button',disabled:shopPer&&shopPer<cur?null:'',onclick:()=>shift(1)},'›'),
+    el('button',{class:'btn s'+(shopPer?' o':''),type:'button',onclick:()=>{shopPer=shopPer?'':cur;render({soft:true})}},shopPer?'За всё время':'По месяцам'));
+  const rk=i=>{const r=d.ranks[Math.min(i,d.ranks.length-1)];return r.icon+' '+r.name};
+  const rows=d.rows.map((r,i)=>{
+    const c=el('td',{style:'white-space:nowrap'});
+    const btn=()=>el('button',{class:'btn o s',type:'button',title:'Начислить или списать HP',onclick:()=>{
+      const n=shopNum('',{placeholder:'HP, минус — списать',min:null,style:'width:150px'}),cm=el('input',{placeholder:'За что (увидит клиент)',maxlength:'200',style:'width:200px'});
+      c.replaceChildren(el('span',{style:'display:inline-flex;gap:6px'},n,cm,el('button',{class:'btn s',type:'button',onclick:async()=>{try{await api('/points/adjust',{method:'POST',body:{tg_id:r.tg_id,hp:n.value,comment:cm.value}});toast('Готово');render({soft:true})}catch(x){toast(x.message)}}},'OK'),el('button',{class:'btn o s',type:'button',onclick:()=>c.replaceChildren(btn())},'✕')));n.focus()}},'± HP');
+    c.append(btn());
+    return[td(String(i+1),'n'),el('td',{},el('button',{type:'button',style:'background:none;border:0;color:var(--acc2);cursor:pointer;font:inherit;padding:0',onclick:()=>openLeadCard(Number(r.tg_id))},r.lead_name),r.username?el('div',{class:'mut sm'},'@'+r.username):null),
+      td(r.owner_name||'—'),td(el('b',{},hpF(r.period)),'n'),td(hpF(r.spent),'n'),td(hpF(r.xp),'n'),td(hpF(r.balance),'n'),td(rk(r.rank)),c];
+  });
+  return[el('div',{class:'head'},per,el('div',{class:'mut sm'},'Клиенты без сотрудников и тестовых. Сортировка — по HP, заработанным за период.')),
+    table([['#','n'],'Клиент','Трейдер',['HP за период','n'],['Потрачено','n'],['Всего HP','n'],['Баланс','n'],'Ранг',''],rows,'За этот период баллов ни у кого нет')];
+}
+let shopPend=0;
+async function refreshShopPend(){try{const p=await api('/points/pending');if(p.n!==shopPend){shopPend=p.n;drawNav()}}catch{}}
 async function viewMono(){
   clearTimeout(monoTimer);
   const g=await api('/mono');
@@ -3159,6 +3281,7 @@ let pbNew=0; // новые постбеки с прошлого просмотр
 async function updateBadge(){
   if(!me||me.totp===false&&['admin','teamlead'].includes(me.role))return;
   if(me.role==='teamlead'){try{const p=tab==='pb'?{n:0}:await api('/postbacks/count');if(p.n!==pbNew){pbNew=p.n;drawNav()}}catch{}}
+  if(me.role==='admin')refreshShopPend();
   if(me.role==='admin'){try{const c=await api('/reviews/count');const p=tab==='pb'?{n:0}:await api('/postbacks/count');if(c.pending!==mediaPend||p.n!==pbNew){mediaPend=c.pending;pbNew=p.n;drawNav();if(tab==='media'&&window.__mediaTabsRedraw)window.__mediaTabsRedraw()}}catch{}}
   if(['admin','streamer'].includes(me.role)){try{const f=await api('/fraud/count');if(f.n!==fraudNew){fraudNew=f.n;drawNav()}}catch{}}
   if(['admin','teamlead','streamer'].includes(me.role)){
@@ -4512,7 +4635,7 @@ async function cnRef(){
     const btns=()=>[el('button',{class:'btn s',type:'button',onclick:async()=>{if(await askC('Отметить выплату '+usd2(r.amount)+' как отправленную? Клиенту придёт сообщение в бота.'))go('paid')}},'Выплачено'),el('button',{class:'btn o s',type:'button',style:'margin-left:6px',onclick:rej},'Отклонить')];
     c.append(...btns());return c;
   };
-  const pays=table(['Клиент','Сумма','Куда','Реквизиты','Заявка','Статус',''],d.payouts.map(r=>[el('td',{},lead(r.tg_id,r.lead_name)),td(usd2(r.amount),'n'),td(r.method==='usdt'?'USDT BEP20':'Pocket Option'),
+  const pays=table(['Клиент','Сумма','Куда','Реквизиты','Заявка','Статус',''],d.payouts.map(r=>[el('td',{},lead(r.tg_id,r.lead_name)),td(usd2(r.amount),'n'),td(r.method==='usdt'?'USDT BEP20':r.method==='points'?'Обмен на HP':'Pocket Option'),
     el('td',{style:'white-space:nowrap'},el('span',{style:'font-size:12px;word-break:break-all'},r.wallet),' ',copy(r.wallet)),td(fmt(r.created_at)),el('td',{},el('span',{class:'pill '+ST[r.status][1]},ST[r.status][0])),act(r)]),'Заявок на выплату нет');
   // Новые заявки подсвечены
   pays.querySelectorAll('tbody tr').forEach((tr,i)=>{if(d.payouts[i]&&d.payouts[i].status==='pending')tr.style.background='#ffb84d14'});

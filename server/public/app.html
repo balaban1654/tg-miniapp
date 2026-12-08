@@ -703,39 +703,47 @@ async function viewShop(){
     el('div',{class:'row sm'},el('span',{},nx?'До ранга «'+nx.name+'»':'Максимальный ранг'),el('span',{class:'mono'},hpN(d.xp)+(nx?' / '+hpN(nx.from):'')+' HP')),
     el('div',{class:'hp-bar'},el('i',{style:'width:'+pct+'%'})),
     el('div',{class:'sm'},nx?'Ещё '+hpN(nx.from-d.xp)+' HP. В ранг идут все баллы за всё время — покупки в магазине ранг не уменьшают.':'Вы на вершине — все бонусы открыты.'),
-    el('div',{class:'sm'},'+'+d.rate+' HP за каждый 1 $ пополнения счёта Pocket Option × множитель ранга.'));
+    el('div',{class:'sm'},'+'+d.rate+' HP за каждый 1 $ пополнения счёта Pocket Option × множитель ранга'+(d.reg?' · +'+hpN(d.reg)+' HP за регистрацию':'')+(d.ftd?' · +'+hpN(d.ftd)+' HP за первое пополнение':'')+'.'));
+  // Реферальный баланс можно обменять на HP по курсу из Office
+  const ex=d.ref?el('div',{class:'card',style:'display:grid;gap:10px'},
+    el('div',{class:'row'},el('div',{},el('b',{},'Реферальный баланс → HP'),el('div',{class:'sm'},'Курс: 1 $ = '+hpN(d.ref.rate)+' HP')),el('b',{class:'mono',style:'color:var(--acc2)'},'$'+String(d.ref.usd).replace('.',','))),
+    el('button',{class:'btn o',type:'button',disabled:VIEW_AS?'':null,onclick:async()=>{
+      if(!confirm('Обменять $'+d.ref.usd+' реферального баланса на '+hpN(d.ref.hp)+' HP? Вывести эти деньги потом будет нельзя.'))return;
+      try{await api('/points/exchange',{method:'POST',body:{usd:d.ref.usd}});toast('Готово: +'+hpN(d.ref.hp)+' HP');render()}catch(x){toast(x.message)}}},'Обменять на '+hpN(d.ref.hp)+' HP')):null;
   const ranks=el('div',{class:'hp-ranks'},...R.map((r,i)=>el('div',{class:'hp-rk'+(i===d.rank?' on':'')+(i>d.rank?' lk':''),title:r.perk?'Бонус: '+r.perk:''},
     el('span',{class:'e'},r.icon),el('b',{},r.name),'×'+String(r.mult).replace('.',','))));
   const perks=R.filter(r=>r.perk).map(r=>el('div',{class:'sm'},r.icon+' '+r.name+': '+r.perk));
+  const rk=i=>R[Math.min(i,R.length-1)];
   const items=el('div',{class:'hp-grid'},...d.items.map(it=>{
     const lock=d.rank<it.rank;
     return el('button',{type:'button',class:'card hp-it'+(lock?' lk':''),onclick:()=>shopBuy(it,d)},
       el('span',{class:'e'},lock?'🔒':it.icon),el('b',{},it.name),
-      lock?el('span',{class:'lkt'},'С ранга «'+R[it.rank].name+'»'):null,
+      it.descr?el('span',{class:'sm'},it.descr):null,
+      lock?el('span',{class:'lkt'},'С ранга «'+rk(it.rank).name+'»'):null,
       el('span',{class:'pr'},hpN(it.price)+' HP'));
   }));
-  const hist=d.history.length?el('div',{class:'card'},...d.history.map(h=>el('div',{class:'hp-h'},el('span',{},el('span',{'data-raw':''},h.text),el('span',{class:'sm',style:'display:block'},dmy(h.at))),el('span',{class:'p'+(h.hp<0?' m':'')},(h.hp>0?'+':'−')+hpN(Math.abs(h.hp))+' HP'))))
+  const hist=d.history.length?el('div',{class:'card'},...d.history.map(h=>el('div',{class:'hp-h'},el('span',{},el('span',{'data-raw':''},h.text),el('span',{class:'sm',style:'display:block'},dmy(h.at))),el('span',{class:'p'+(h.hp<0?' m':'')},h.hp?(h.hp>0?'+':'−')+hpN(Math.abs(h.hp))+' HP':'0 HP'))))
     :el('div',{class:'card sm',style:'text-align:center'},'Пока пусто. Баллы появятся после пополнения счёта.');
   shell('Магазин',el('div',{class:'stack',style:'display:grid;gap:12px'},
     me.points?null:el('div',{class:'card sm',style:'border-color:var(--warn)'},'Видно только админам — клиенты магазин пока не видят.'),
-    hero,el('h3',{style:'font-size:15px'},'Ранги'),ranks,...perks,
+    hero,ex,el('h3',{style:'font-size:15px'},'Ранги'),ranks,...perks,
     el('h3',{style:'font-size:15px'},'Магазин'),items,
     el('h3',{style:'font-size:15px'},'История'),hist));
 }
 function shopBuy(it,d){
-  const R=d.ranks,lock=d.rank<it.rank,short=it.price-d.balance;
+  const R=d.ranks,lock=d.rank<it.rank,short=it.price-d.balance,rk=R[Math.min(it.rank,R.length-1)];
   const close=()=>sh.remove();
   const err=el('div',{class:'rv-err'});
   let busy=false;
   const buy=el('button',{class:'btn',type:'button',disabled:lock||short>0||VIEW_AS?'':null,onclick:async()=>{
     if(busy)return;busy=true;buy.disabled=true;buy.textContent='Оформляем…';
-    try{await api('/points/buy',{method:'POST',body:{key:it.key}});close();toast('Заказ принят — трейдер свяжется с вами');render()}
+    try{const r=await api('/points/buy',{method:'POST',body:{id:it.id}});close();toast(r.auto?'Готово! Покупка уже в истории':'Заказ принят — команда свяжется с вами');render()}
     catch(x){err.textContent=x.message;busy=false;buy.disabled=false;buy.textContent='Купить за '+hpN(it.price)+' HP'}
-  }},lock?'Откроется с ранга «'+R[it.rank].name+'»':short>0?'Не хватает '+hpN(short)+' HP':'Купить за '+hpN(it.price)+' HP');
+  }},lock?'Откроется с ранга «'+rk.name+'»':short>0?'Не хватает '+hpN(short)+' HP':'Купить за '+hpN(it.price)+' HP');
   const sh=el('div',{class:'rv-sheet',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===sh)close()}},
     el('div',{class:'rv-form',style:'text-align:center'},el('div',{style:'font-size:44px'},it.icon),el('h3',{},it.name),
+      it.descr?el('div',{class:'sm'},it.descr):null,
       el('div',{class:'sm'},'Цена: '+hpN(it.price)+' HP · на счёте '+hpN(d.balance)+' HP'),
-      el('div',{class:'sm'},'После покупки трейдер свяжется с вами и выдаст награду.'),
       err,buy,el('button',{class:'btn o',type:'button',onclick:close},'Закрыть')));
   document.body.append(sh);
 }
@@ -2683,7 +2691,7 @@ async function viewReferral(){
       !pend&&minP>0?el('div',{class:'sm'},'Минимальная сумма вывода ',el('b',{},money(minP)),'.'):null,
       seg,wallet,hint,err,send),
     d.payouts.length?el('div',{class:'card',style:'display:grid;gap:0'},el('b',{style:'font:700 15px var(--fd);margin-bottom:6px'},'История выплат'),
-      ...d.payouts.map(p=>el('div',{class:'rf-li'},el('span',{},dt(p.created_at)+' · '+(p.method==='usdt'?'USDT BEP20':'Pocket Option'),p.status==='rejected'&&p.reject_reason?el('div',{class:'sm'},p.reject_reason):null),
+      ...d.payouts.map(p=>el('div',{class:'rf-li'},el('span',{},dt(p.created_at)+' · '+(p.method==='usdt'?'USDT BEP20':p.method==='points'?'Обмен на Hunter Points':'Pocket Option'),p.status==='rejected'&&p.reject_reason?el('div',{class:'sm'},p.reject_reason):null),
         el('span',{style:'text-align:right;white-space:nowrap'},el('b',{},money(p.amount)),el('div',{style:'font-size:11px;color:'+ST[p.status][1]},ST[p.status][0]))))):null,
     el('div',{class:'card',style:'display:grid;gap:0'},el('b',{style:'font:700 15px var(--fd);margin-bottom:6px'},'Ваши друзья'),
       ...(d.friends.length?d.friends.map(f=>el('div',{class:'rf-li'},el('span',{},f.name,el('span',{class:'sm'},' · '+dt(f.at))),

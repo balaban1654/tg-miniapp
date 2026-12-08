@@ -18,6 +18,7 @@ import { monoRoutes } from './mono.js';
 import { mainMediaTeam } from './mediaTeams.js';
 import { mainPocketEv, funnelStageEv, funnelStageDateEv, shownStageEv } from './leaddate.js';
 import { referralOfficeRoutes, accrueReferral } from './referral.js';
+import { pointsOfficeRoutes } from './points.js';
 import { exportTexts } from './i18nFill.js';
 import { syncRefReward } from './referral.js';
 import { connectRoutes, connectInfo, requiredFor, markConnected, paidRequired, TOL } from './connect.js';
@@ -3173,6 +3174,7 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
   await monoRoutes(app, { need, str });
   await connectRoutes(app, { need, str });
   await referralOfficeRoutes(app, { need, str });
+  await pointsOfficeRoutes(app, { need, str });
 }
 
 /** После полного удаления события пересчитываем то, что оно меняло у лида: уведомление стримеру, статус, доступ */

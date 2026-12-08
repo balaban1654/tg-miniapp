@@ -1018,6 +1018,25 @@ CREATE TABLE IF NOT EXISTS referral_payouts (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS referral_payouts_lead ON referral_payouts (tg_id);
+-- Обмен реферального баланса на Hunter Points: запись выплаты method = 'points' (сразу paid), в выплаты клиентам деньгами не входит
+ALTER TABLE referral_payouts DROP CONSTRAINT IF EXISTS referral_payouts_method_check;
+ALTER TABLE referral_payouts ADD CONSTRAINT referral_payouts_method_check CHECK (method IN ('pocket','usdt','points'));
+-- Hunter Points (points.ts): продукты магазина, заказы клиентов, ручные начисления и обмен реферальных $
+CREATE TABLE IF NOT EXISTS points_items (
+  id SERIAL PRIMARY KEY, icon TEXT NOT NULL DEFAULT '🎁', name TEXT NOT NULL, descr TEXT NOT NULL DEFAULT '',
+  price INT NOT NULL, rank INT NOT NULL DEFAULT 0,      -- rank: с какого ранга (индекс в настройках) можно купить
+  auto BOOLEAN NOT NULL DEFAULT false,                  -- true — выполняется сразу, без подтверждения команды
+  active BOOLEAN NOT NULL DEFAULT true, sort INT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS points_orders (
+  id SERIAL PRIMARY KEY, tg_id BIGINT NOT NULL, item_key TEXT NOT NULL, title TEXT NOT NULL, price INT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new', created_at TIMESTAMPTZ NOT NULL DEFAULT now(), done_at TIMESTAMPTZ, done_by INT);
+ALTER TABLE points_orders ADD COLUMN IF NOT EXISTS item_id INT;
+ALTER TABLE points_orders ADD COLUMN IF NOT EXISTS answer TEXT;
+CREATE INDEX IF NOT EXISTS points_orders_tg ON points_orders (tg_id);
+CREATE TABLE IF NOT EXISTS points_adj (
+  id SERIAL PRIMARY KEY, tg_id BIGINT NOT NULL, hp INT NOT NULL, kind TEXT NOT NULL DEFAULT 'manual', -- manual | ref
+  comment TEXT, usd NUMERIC(12,2), payout_id INT, created_by INT, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS points_adj_tg ON points_adj (tg_id);
 -- Ставки реферальной программы (Подключение → Рефералы): сколько пригласившему и сколько трейдеру за друга с первым депозитом
 ALTER TABLE connect_settings ADD COLUMN IF NOT EXISTS ref_lead NUMERIC(12,2) NOT NULL DEFAULT 5;
 ALTER TABLE connect_settings ADD COLUMN IF NOT EXISTS ref_staff NUMERIC(12,2) NOT NULL DEFAULT 3;
