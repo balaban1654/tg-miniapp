@@ -204,6 +204,12 @@ ALTER TABLE messages ADD COLUMN IF NOT EXISTS file_name TEXT;
 -- Начало эфира, которое стример указал в отчёте (по Киеву, хранится как момент времени)
 -- Админ закрыл чат: он скрыт из списка, пока клиент не напишет снова
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS chat_closed_at TIMESTAMPTZ;
+-- Последнее закрытие чата сотрудником (не сбрасывается при повторном открытии) — для штрафа «не закрыл»;
+-- момент, когда чат открыт заново (отсчёт штрафа «нет ответа» не раньше него); «Поддержка» в Mini App — следующее сообщение откроет чат без вопроса
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS chat_closed_last TIMESTAMPTZ;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS chat_open_from TIMESTAMPTZ;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS support_pass_at TIMESTAMPTZ;
+UPDATE leads SET chat_closed_last = chat_closed_at WHERE chat_closed_last IS NULL AND chat_closed_at IS NOT NULL;
 -- Сотрудник (админ) тоже стримит: смены, отчёты, часы и зарплата считаются как у стримера
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS streams BOOLEAN NOT NULL DEFAULT FALSE;
 -- Свой порядок и папки бокового меню (у каждого сотрудника)
@@ -1130,6 +1136,10 @@ CREATE TABLE IF NOT EXISTS lead_log (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS lead_log_tg ON lead_log (tg_id, created_at);
+-- Последнее закрытие чата из журнала лида (раньше «Поддержка» в Mini App сбрасывала chat_closed_at)
+UPDATE leads d SET chat_closed_last = x.at
+  FROM (SELECT tg_id, max(created_at) AS at FROM lead_log WHERE kind = 'chat' AND text LIKE '%закрыл чат' GROUP BY tg_id) x
+ WHERE x.tg_id = d.tg_id AND (d.chat_closed_last IS NULL OR d.chat_closed_last < x.at);
 
 -- Хеш IP клика по ссылке: если лид открыл Mini App кнопкой «Открыть» без «Старта», по нему находим ссылку, с которой он пришёл
 ALTER TABLE link_clicks ADD COLUMN IF NOT EXISTS ip_hash TEXT;

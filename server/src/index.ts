@@ -1,7 +1,7 @@
 import { sendErpPostOnce, sendAdaptPostOnce } from './bot.js';
 import { erpTick } from './erp.js';
 import { sendChatRulesOnce } from './chat.js';
-import { chatFinesTick } from './chatfines.js';
+import { chatFinesTick, chatFinesAudit } from './chatfines.js';
 import { moveContestBonusesToNov, shortTol90, logActionFtd } from './accounting.js';
 import { setPlanReportApp, startPlanReport } from './planReport.js';
 import { startBlockCheck } from './leadblock.js';
@@ -200,6 +200,10 @@ setInterval(erpT, 5 * 60_000);
 setTimeout(erpT, 60_000);
 setTimeout(() => void sendAdaptPostOnce().then(() => console.log('Пост ERP (адаптация): проверено/отправлено в «Важное»')).catch((e) => console.log('Пост ERP (адаптация) в «Важное»: не отправлено —', (e as { description?: string }).description ?? String(e))), 30_000);
 setTimeout(() => void logActionFtd().catch((e) => console.log('Бонус FTD по акции: ошибка —', String(e))), 20_000);
+setTimeout(() => void chatFinesAudit().then((r) => {
+  console.log(`Штраф чат: похожих на ошибочные в открытых месяцах — ${r.length}`);
+  for (const x of r) console.log(`Штраф чат: #${x.id} · ${x.staff} · $${x.amount} · ${x.comment}`);
+}).catch((e) => console.log('Штраф чат: проверка не удалась —', String(e))), 22_000);
 setTimeout(() => void sendErpPostOnce().then(() => console.log('Пост ERP: проверено/отправлено в «Важное»')).catch((e) => console.log('Пост ERP в «Важное»: не отправлено —', (e as { description?: string }).description ?? String(e))), 25_000);
 setTimeout(() => void sendChatRulesOnce().then(() => console.log('Правила чатов: проверено/отправлено в ветку')).catch((e) => console.log('Правила чатов в ветку: не отправлено —', (e as { description?: string }).description ?? String(e))), 20_000);
 setTimeout(purgeTick, 60_000);

@@ -46,14 +46,17 @@ export async function chatFinesTick(): Promise<number> {
     const who = `coalesce('@' || d.username, nullif(d.first_name, ''), d.tg_id::text)`;
     // 1) Нет ответа час: первое сообщение клиента после последнего ответа команды (сообщение сотрудника, не автоматическое)
     const noReply = (await db.query(
-      `SELECT d.tg_id, d.owner_id, ${who} AS who, f.id AS msg_id, f.created_at AS at
+      `SELECT d.tg_id, d.owner_id, ${who} AS who, f.id AS msg_id, greatest(f.created_at, coalesce(d.chat_open_from, '-infinity')) AS at
          FROM leads d JOIN staff s ON s.id = d.owner_id AND s.role = 'streamer'
          JOIN LATERAL (SELECT m.id, m.created_at FROM messages m
                         WHERE m.tg_id = d.tg_id AND m.direction = 'in' AND m.created_at >= $1::timestamptz
+                          AND m.created_at > coalesce(d.chat_closed_last, '-infinity')
                           AND m.id > coalesce((SELECT max(o.id) FROM messages o WHERE o.tg_id = d.tg_id AND o.direction = 'out' AND o.staff_id IS NOT NULL), 0)
                         ORDER BY m.id LIMIT 1) f ON TRUE
         WHERE d.removed_at IS NULL AND coalesce(d.lead_role, 'lead') = 'lead' AND NOT d.ban_full AND d.status <> 'churned'
-          AND f.created_at < now() - interval '1 hour'`,
+          -- чат открыт и сообщение в нём видно стримеру (в закрытый чат клиент пишет — бот спрашивает «нужна поддержка?», штрафа нет)
+          AND (d.chat_closed_at IS NULL OR f.created_at > d.chat_closed_at)
+          AND greatest(f.created_at, coalesce(d.chat_open_from, '-infinity')) < now() - interval '1 hour'`,
       [from],
     )).rows as { tg_id: number; owner_id: number; who: string; msg_id: number; at: Date }[];
     // 2) Не закрыл чат 30 минут: последнее сообщение — ответ владельца, чат после него не закрыт
@@ -63,7 +66,8 @@ export async function chatFinesTick(): Promise<number> {
          JOIN LATERAL (SELECT m.id, m.created_at, m.direction, m.staff_id FROM messages m WHERE m.tg_id = d.tg_id ORDER BY m.id DESC LIMIT 1) l ON TRUE
         WHERE d.removed_at IS NULL AND coalesce(d.lead_role, 'lead') = 'lead'
           AND l.direction = 'out' AND l.staff_id = d.owner_id AND l.created_at >= $1::timestamptz
-          AND l.created_at < now() - interval '30 minutes' AND (d.chat_closed_at IS NULL OR d.chat_closed_at < l.created_at)`,
+          AND l.created_at < now() - interval '30 minutes' AND (d.chat_closed_at IS NULL OR d.chat_closed_at < l.created_at)
+          AND (d.chat_closed_last IS NULL OR d.chat_closed_last < l.created_at)`,
       [from],
     )).rows as { tg_id: number; owner_id: number; who: string; msg_id: number; at: Date }[];
     let n = 0;
@@ -85,4 +89,26 @@ export async function chatFinesTick(): Promise<number> {
   } finally {
     running = false;
   }
+}
+
+/** Проверка уже начисленных штрафов по чатам (в лог деплоя, строки «Штраф чат»): какие похожи на ошибочные по старой логике.
+ *  «не закрыл» — после ответа стримера чат был закрыт (журнал лида), но кнопка «Поддержка» в Mini App сбросила закрытие;
+ *  «нет ответа» — клиент писал в уже закрытый чат (закрытие после последнего ответа команды и до сообщения клиента). */
+export async function chatFinesAudit(): Promise<{ id: number; staff: string; amount: number; comment: string; kind: string }[]> {
+  const rows = (await db.query(
+    `SELECT a.id, st.name AS staff, a.amount::float AS amount, a.comment, f.kind
+       FROM chat_fines f JOIN staff_adjustments a ON a.id = f.adjustment_id JOIN staff st ON st.id = f.staff_id
+       JOIN messages m ON m.id = f.msg_id
+      WHERE NOT EXISTS (SELECT 1 FROM kpi_closed k WHERE k.staff_id = a.staff_id AND k.period = a.period)
+        AND (
+          (f.kind = 'noclose' AND EXISTS (SELECT 1 FROM lead_log l WHERE l.tg_id = f.tg_id AND l.kind = 'chat' AND l.text LIKE '%закрыл чат'
+                                           AND l.created_at > m.created_at AND l.created_at < f.created_at))
+          OR
+          (f.kind = 'noreply' AND EXISTS (SELECT 1 FROM lead_log l WHERE l.tg_id = f.tg_id AND l.kind = 'chat' AND l.text LIKE '%закрыл чат'
+                                           AND l.created_at < m.created_at
+                                           AND l.created_at > coalesce((SELECT max(o.created_at) FROM messages o WHERE o.tg_id = f.tg_id AND o.direction = 'out' AND o.staff_id IS NOT NULL AND o.id < m.id), '-infinity')))
+        )
+      ORDER BY a.id`,
+  )).rows;
+  return rows as { id: number; staff: string; amount: number; comment: string; kind: string }[];
 }

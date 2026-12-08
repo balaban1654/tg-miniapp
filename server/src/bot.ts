@@ -143,8 +143,9 @@ bot.command('start', async (ctx) => {
   void giveMenu(from.id);
   // Кнопка «Поддержка» в Mini App ведёт сюда
   if (payload === 'support') {
-    // Клиент сам нажал «Поддержка»: закрытый чат открываем, его следующее сообщение сразу попадёт в Office
-    await db.query('UPDATE leads SET chat_closed_at = NULL, support_ask_at = NULL, chat_notified_at = CASE WHEN chat_closed_at IS NOT NULL THEN NULL ELSE chat_notified_at END WHERE tg_id = $1', [from.id]);
+    // Клиент сам нажал «Поддержка»: чат откроется его следующим сообщением (без вопроса «нужна поддержка?»).
+    // Сам по себе чат не открываем: иначе закрытый чат с последним ответом стримера снова всплывал в Office и шёл штраф «не закрыл»
+    await db.query('UPDATE leads SET support_pass_at = now(), support_ask_at = NULL WHERE tg_id = $1', [from.id]);
     await sendReply(from.id, 'support');
     return;
   }
@@ -203,7 +204,8 @@ bot.callbackQuery(/^support_(yes|no)$/, async (ctx) => {
     return;
   }
   // Чат открыт заново: отметку «группу уже уведомили» сбрасываем, иначе уведомление с его сообщением не уйдёт
-  await db.query('UPDATE leads SET chat_closed_at = NULL, support_ask_at = NULL, chat_notified_at = NULL WHERE tg_id = $1', [id]);
+  // Отсчёт штрафа «нет ответа» — с этого момента, а не с того, когда клиент писал в закрытый чат
+  await db.query('UPDATE leads SET chat_closed_at = NULL, chat_open_from = now(), support_ask_at = NULL, support_pass_at = NULL, chat_notified_at = NULL WHERE tg_id = $1', [id]);
   await sendReply(id, 'support_wait');
   const last = (await db.query(`SELECT kind, text FROM messages WHERE tg_id = $1 AND direction = 'in' ORDER BY id DESC LIMIT 1`, [id])).rows[0];
   await notifySupport({ tgId: id, kind: last?.kind ?? 'text', text: last?.text ?? null, fileId: null, tgMessageId: null }).catch(() => {});
@@ -312,8 +314,14 @@ bot.on('message', async (ctx) => {
   // а спрашиваем, нужна ли поддержка (не чаще раза в 10 минут). Откроет чат кнопка «Да, нужна поддержка»
   const st = (await db.query(
     `SELECT d.chat_closed_at IS NOT NULL AND coalesce((SELECT max(created_at) FROM messages WHERE tg_id = d.tg_id), '-infinity') <= d.chat_closed_at AS closed,
-            (d.support_ask_at IS NULL OR d.support_ask_at < now() - interval '10 minutes') AS can_ask
+            (d.support_ask_at IS NULL OR d.support_ask_at < now() - interval '10 minutes') AS can_ask,
+            (d.support_pass_at IS NOT NULL AND d.support_pass_at > coalesce(d.chat_closed_last, '-infinity')) AS pass
        FROM leads d WHERE d.tg_id = $1`, [from.id])).rows[0];
+  // Клиент перед этим нажал «Поддержка» в Mini App: закрытый чат открывается этим сообщением, отсчёт ответа — с него
+  if (st?.closed && st.pass) {
+    await db.query('UPDATE leads SET chat_closed_at = NULL, chat_open_from = now(), support_pass_at = NULL, chat_notified_at = NULL WHERE tg_id = $1', [from.id]);
+    st.closed = false;
+  }
   const inc = { tgId: from.id, kind, text: m.text ?? m.caption ?? null, fileId, fileName: m.document?.file_name ?? m.audio?.file_name ?? null, tgMessageId: m.message_id };
   if (st?.closed) {
     await recordIncoming(inc, true);

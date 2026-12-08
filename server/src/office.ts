@@ -1051,7 +1051,7 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
   });
   app.post<{ Params: { tgId: string } }>('/chats/:tgId/close', { preHandler: need('admin', 'teamlead', 'streamer') }, async (req, reply) => {
     const me = req.staff!;
-    const r = await db.query(`UPDATE leads d SET chat_closed_at = now() WHERE d.tg_id = $1 AND ${chatScope(me, 'd.owner_id')}`, [Number(req.params.tgId)]);
+    const r = await db.query(`UPDATE leads d SET chat_closed_at = now(), chat_closed_last = now(), support_pass_at = NULL WHERE d.tg_id = $1 AND ${chatScope(me, 'd.owner_id')}`, [Number(req.params.tgId)]);
     if (!r.rowCount) return reply.code(404).send({ error: 'Чат не найден' });
     await leadLog(req.params.tgId, 'chat', `${me.name} закрыл чат`, me.id);
     return { ok: true };
