@@ -3692,6 +3692,29 @@ function dwCol(items,idx,onPick){const H=DW_H;
     return{el:c,set(items2,i2){items=items2;cur=i2;draw();c.scrollTop=i2*H},jump(i2){cur=i2;[...c.children].forEach((n,k)=>n.classList.toggle('on',k===i2));c.scrollTop=i2*H},get idx(){return cur}};
   }
 
+/** Время удержания как на iPhone: одна кнопка, в окне колёсики минут и секунд. .value вида «М:СС» ('' если не выбрано) */
+function mmssWheel({value='',placeholder='Выбрать мин:сек'}={}){
+  const p2=n=>String(n).padStart(2,'0');
+  let val=value||'';
+  const btn=el('button',{type:'button',class:'dw-btn'},val||placeholder);
+  Object.defineProperty(btn,'value',{get:()=>val,set:v=>{val=v||'';btn.textContent=val||placeholder}});
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.dw-ov').forEach(x=>x.remove());
+    let m=val?+val.split(':')[0]:0,sc=val?+val.split(':')[1]:0;
+    const ms=Array.from({length:60},(_,i)=>i+' мин'),ss=Array.from({length:60},(_,i)=>p2(i)+' сек');
+    const cm=dwCol(ms,m,i=>{m=i}),cs=dwCol(ss,sc,i=>{sc=i});
+    const ov=el('div',{class:'lc-overlay dw-ov',role:'dialog','aria-modal':'true'});
+    const close=()=>{ov.remove();document.removeEventListener('keydown',onKey)};
+    const onKey=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',onKey);
+    ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});
+    ov.append(el('div',{class:'dw-sheet'},
+      el('div',{class:'dw-top'},el('button',{type:'button',class:'btn o s',onclick:close},'Отмена'),el('b',{},'Время удержания'),el('button',{type:'button',class:'btn s',onclick:()=>{val=m+':'+p2(sc);btn.textContent=val;btn.dispatchEvent(new Event('change'));close()}},'Готово')),
+      el('div',{class:'dw-wheels',style:'grid-template-columns:1fr 1fr'},cm.el,cs.el,el('div',{class:'dw-bar'}))));
+    document.body.append(ov);
+    requestAnimationFrame(()=>{cm.jump(m);cs.jump(sc)});
+  });
+  return btn;
+}
 /** Выбор времени как на iPhone: две колонки (часы и минуты). .value вида ЧЧ:ММ */
 function timeWheel({value='',placeholder='Выбрать время',sec=false}={}){
   const p2=n=>String(n).padStart(2,'0');
@@ -4106,7 +4129,7 @@ async function openFinishModal(live,skew,opts={}){
   if(opts.extra){hrs.value='';mins.value='';hrs.placeholder='0';mins.placeholder='0'}
   const totalMin=()=>(Number(hrs.value)||0)*60+(Number(mins.value)||0);
   const time=el('div',{style:'display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;align-items:center'},hrs,el('span',{class:'mut'},'ч'),mins,el('span',{class:'mut'},'мин'));
-  const inputs=defs.map(d=>({d,i:el('input',{type:d.kind==='number'?'number':d.kind==='link'?'url':'text',min:d.kind==='number'?'0':null,step:d.kind==='number'?'any':null,placeholder:d.kind==='link'?'https://':''})}));
+  const inputs=defs.map(d=>({d,i:d.kind==='mmss'?mmssWheel():el('input',{type:d.kind==='number'?'number':d.kind==='link'?'url':'text',min:d.kind==='number'?'0':null,step:d.kind==='number'?'any':null,placeholder:d.kind==='link'?'https://':''})}));
   const comment=el('textarea',{class:'big',rows:'2',maxlength:'1000',placeholder:'Как прошёл эфир, что мешало (необязательно)',style:'min-height:64px'});
   let shot=null;
   const file=el('input',{type:'file',accept:'image/jpeg,image/png,image/webp',style:'display:none'});
@@ -4360,7 +4383,7 @@ async function openAddReportModal(){
   const mins=el('input',{type:'number',min:'0',max:'59',inputmode:'numeric',value:'0','aria-label':'Минуты',style:'text-align:center'});
   const totalMin=()=>(Number(hrs.value)||0)*60+(Number(mins.value)||0);
   const time=el('div',{style:'display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;align-items:center'},hrs,el('span',{class:'mut'},'ч'),mins,el('span',{class:'mut'},'мин'));
-  const inputs=defs.map(d=>({d,i:el('input',{type:d.kind==='number'?'number':d.kind==='link'?'url':'text',min:d.kind==='number'?'0':null,step:d.kind==='number'?'any':null,placeholder:d.kind==='link'?'https://':''})}));
+  const inputs=defs.map(d=>({d,i:d.kind==='mmss'?mmssWheel():el('input',{type:d.kind==='number'?'number':d.kind==='link'?'url':'text',min:d.kind==='number'?'0':null,step:d.kind==='number'?'any':null,placeholder:d.kind==='link'?'https://':''})}));
   const comment=el('textarea',{class:'big',rows:'2',maxlength:'1000',placeholder:'Комментарий (необязательно)',style:'min-height:64px'});
   let shot=null;
   const file=el('input',{type:'file',accept:'image/jpeg,image/png,image/webp',style:'display:none'});
@@ -4792,7 +4815,7 @@ async function accPlan(){
 
 async function accForm(){
   const list=await api('/report-fields');
-  const rows=list.map(x=>({id:x.id,name:el('input',{value:x.name,maxlength:'60'}),kind:el('select',{},el('option',{value:'number'},'число'),el('option',{value:'text'},'текст'),el('option',{value:'link'},'ссылка')),req:el('input',{type:'checkbox'}),dash:el('input',{type:'checkbox'}),act:el('input',{type:'checkbox'})}));
+  const rows=list.map(x=>({id:x.id,name:el('input',{value:x.name,maxlength:'60'}),kind:el('select',{},el('option',{value:'number'},'число'),el('option',{value:'text'},'текст'),el('option',{value:'link'},'ссылка'),el('option',{value:'mmss'},'мин:сек')),req:el('input',{type:'checkbox'}),dash:el('input',{type:'checkbox'}),act:el('input',{type:'checkbox'})}));
   rows.forEach((r,i)=>{r.kind.value=list[i].kind;r.req.checked=list[i].required;r.dash.checked=list[i].on_dashboard;r.act.checked=list[i].active});
   const box=el('div',{style:'display:grid;gap:8px'});
   const draw=()=>{
@@ -4803,7 +4826,7 @@ async function accForm(){
   };
   draw();
   const err=el('div',{class:'err',role:'alert'});
-  return[el('div',{class:'head'},el('h3',{style:'font-size:15px'},'Форма отчёта о смене'),el('button',{class:'btn o s',type:'button',onclick:()=>{rows.push({id:null,name:el('input',{value:'',placeholder:'Название поля',maxlength:'60'}),kind:el('select',{},el('option',{value:'number'},'число'),el('option',{value:'text'},'текст'),el('option',{value:'link'},'ссылка')),req:el('input',{type:'checkbox'}),dash:el('input',{type:'checkbox'}),act:Object.assign(el('input',{type:'checkbox'}),{checked:true})});draw()}},'Добавить поле')),
+  return[el('div',{class:'head'},el('h3',{style:'font-size:15px'},'Форма отчёта о смене'),el('button',{class:'btn o s',type:'button',onclick:()=>{rows.push({id:null,name:el('input',{value:'',placeholder:'Название поля',maxlength:'60'}),kind:el('select',{},el('option',{value:'number'},'число'),el('option',{value:'text'},'текст'),el('option',{value:'link'},'ссылка'),el('option',{value:'mmss'},'мин:сек')),req:el('input',{type:'checkbox'}),dash:el('input',{type:'checkbox'}),act:Object.assign(el('input',{type:'checkbox'}),{checked:true})});draw()}},'Добавить поле')),
     box,err,el('div',{},el('button',{class:'btn',type:'button',onclick:async()=>{err.textContent='';try{await api('/report-fields',{method:'PUT',body:{fields:rows.map(r=>({id:r.id,name:r.name.value,kind:r.kind.value,required:r.req.checked,on_dashboard:r.dash.checked,active:r.act.checked}))}});toast('Форма сохранена');accRefresh()}catch(x){err.textContent=x.message}}},'Сохранить')),
     el('div',{class:'mut sm'},'«На дашборде» работает для числовых полей: их суммы по зачтённым отчётам показываются на общем дашборде. Скриншот в форме есть всегда. Удалённые поля исчезают из формы, в старых отчётах их значения остаются.')];
 }

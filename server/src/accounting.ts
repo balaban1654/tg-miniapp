@@ -684,7 +684,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
       const f = list[i] ?? {};
       const name = str(f.name, 60);
       if (!name) return reply.code(400).send({ error: 'У каждого поля нужно название' });
-      const kind = ['number', 'text', 'link'].includes(f.kind) ? f.kind : 'number';
+      const kind = ['number', 'text', 'link', 'mmss'].includes(f.kind) ? f.kind : 'number';
       rows.push({ id: Number(f.id) || null, name, kind, required: Boolean(f.required), on_dashboard: Boolean(f.on_dashboard) && kind === 'number', active: f.active !== false, sort: i + 1 });
     }
     const keep = rows.map((r) => r.id).filter(Boolean);
@@ -769,6 +769,13 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
         const v = Number(String(raw).replace(',', '.'));
         if (!Number.isFinite(v) || v < 0 || v > 1e9) return { error: `Поле «${d.name}»: введите число` };
         fields.push({ name: d.name, kind: d.kind, value: v });
+      } else if (d.kind === 'mmss') {
+        // Минуты и секунды: «2:35» (или число секунд) → строка «М:СС»
+        const t = String(raw).trim();
+        const m = /^(\d{1,3}):([0-5]?\d)$/.exec(t);
+        const sec = m ? Number(m[1]) * 60 + Number(m[2]) : /^\d+$/.test(t) ? Number(t) : NaN;
+        if (!Number.isFinite(sec) || sec < 0 || sec > 999 * 60) return { error: `Поле «${d.name}»: выберите минуты и секунды` };
+        fields.push({ name: d.name, kind: d.kind, value: Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') });
       } else if (d.kind === 'link') {
         const v = str(raw, 500);
         if (!/^https?:\/\/[^\s]+$/i.test(v)) return { error: `Поле «${d.name}»: вставьте ссылку` };

@@ -422,6 +422,13 @@ CREATE TABLE IF NOT EXISTS report_fields (
 INSERT INTO report_fields (name, kind, required, on_dashboard, sort)
   SELECT v.name, 'number', v.req, TRUE, v.sort FROM (VALUES ('Просмотры', TRUE, 1), ('Подписчики', TRUE, 2), ('Комментарии', FALSE, 3), ('Лайки', FALSE, 4)) AS v(name, req, sort)
    WHERE NOT EXISTS (SELECT 1 FROM report_fields);
+-- Тип поля «мин:сек» (время удержания): значение хранится строкой «М:СС», в отчёте — колёсики минут и секунд
+ALTER TABLE report_fields DROP CONSTRAINT IF EXISTS report_fields_kind_check;
+ALTER TABLE report_fields ADD CONSTRAINT report_fields_kind_check CHECK (kind IN ('number','text','link','mmss'));
+INSERT INTO report_fields (name, kind, required, on_dashboard, sort)
+  SELECT 'Время удержания', 'mmss', TRUE, FALSE, coalesce((SELECT max(sort) FROM report_fields), 0) + 1
+   WHERE NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'rf_retention_1') AND NOT EXISTS (SELECT 1 FROM report_fields WHERE kind = 'mmss');
+INSERT INTO app_settings (key, value) VALUES ('rf_retention_1', '1') ON CONFLICT (key) DO NOTHING;
 
 -- Смены: стример начинает со ссылкой на эфир, заканчивает отчётом; админ зачитывает
 CREATE TABLE IF NOT EXISTS shift_reports (
