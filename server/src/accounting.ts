@@ -857,6 +857,33 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     return { ok: true };
   });
 
+  // Второй отчёт (эфир параллельно с другого устройства): сразу на проверку, время в часы не идёт (declared_min = 0, длительность — extra_min)
+  app.post('/shifts/extra', { preHandler: stream, bodyLimit: 9 * 1024 * 1024 }, async (req, reply) => {
+    const me = req.staff!;
+    const b = (req.body ?? {}) as Record<string, any>;
+    const declared = Math.trunc(Number(b.declared_min));
+    if (!Number.isFinite(declared) || declared < 1 || declared > 720) return reply.code(400).send({ error: 'Укажите время эфира: от 1 минуты до 12 часов' });
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(b.start))) return reply.code(400).send({ error: 'Укажите дату и время начала эфира' });
+    const t = (await db.query(`SELECT ($1::timestamp AT TIME ZONE '${TZ}') AS s, to_char($1::timestamp, 'YYYY-MM-DD') AS day, to_char($1::timestamp, 'YYYY-MM') AS pm`, [String(b.start)]).catch(() => null))?.rows[0];
+    if (!t || Number.isNaN(+t.s)) return reply.code(400).send({ error: 'Укажите дату и время начала эфира' });
+    if (+t.s > Date.now() + 10 * 60_000) return reply.code(400).send({ error: 'Начало эфира не может быть в будущем' });
+    if (+t.s < Date.now() - 48 * 3600_000) return reply.code(400).send({ error: 'Начало эфира не раньше двух суток назад' });
+    if (await isClosed(t.pm)) return reply.code(409).send({ error: 'Месяц закрыт' });
+    const rawPhoto = b.screenshot;
+    if (typeof rawPhoto !== 'string' || !rawPhoto) return reply.code(400).send({ error: 'Загрузите скриншот статистики эфира' });
+    const photo = Buffer.from(rawPhoto.replace(/^data:[^,]*,/, ''), 'base64');
+    if (!IMG_OK(photo)) return reply.code(400).send({ error: 'Скриншот должен быть картинкой JPG, PNG или WebP' });
+    if (photo.length > 6 * 1024 * 1024) return reply.code(400).send({ error: 'Скриншот больше 6 МБ' });
+    const pf = await parseFields((b.fields ?? {}) as Record<string, unknown>, true);
+    if ('error' in pf) return reply.code(400).send({ error: pf.error });
+    await db.query(
+      `INSERT INTO shift_reports (staff_id, status, started_at, ended_at, day, declared_min, extra, extra_min, declared_start, fields, comment, screenshot, screenshot_type)
+       VALUES ($1,'pending',$2::timestamptz,$2::timestamptz + make_interval(mins => $3::int),$4::date,0,TRUE,$3::int,$2::timestamptz,$5::jsonb,$6,$7,$8)`,
+      [me.id, t.s, declared, t.day, JSON.stringify(pf.fields), str(b.comment, 1000) || null, photo, imgType(photo)],
+    );
+    return { ok: true };
+  });
+
   const reportRow = (r: any) => ({
     id: r.id,
     staff_id: r.staff_id,
@@ -874,11 +901,13 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     reject_reason: r.reject_reason,
     has_screenshot: r.has_screenshot,
     team: r.team,
+    extra: r.extra,
+    extra_min: r.extra_min,
     reviewed_by_name: r.reviewed_by_name,
     reviewed_at: r.reviewed_at,
   });
   const REPORT_COLS = `s.id, s.staff_id, st.name AS staff_name, s.status, s.stream_url, s.started_at, s.declared_start, s.ended_at, to_char(s.day, 'YYYY-MM-DD') AS day, s.declared_min, s.approved_min,
-         s.fields, s.comment, s.reject_reason, (s.screenshot IS NOT NULL) AS has_screenshot, s.team,
+         s.fields, s.comment, s.reject_reason, (s.screenshot IS NOT NULL) AS has_screenshot, s.team, s.extra, s.extra_min,
          (SELECT name FROM staff WHERE id = s.reviewed_by) AS reviewed_by_name, s.reviewed_at`;
 
   // История отчётов стримера
@@ -931,7 +960,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const me = req.staff!;
     const b = (req.body ?? {}) as Record<string, any>;
     const cur = (await db.query(
-      `SELECT s.id, s.status, s.declared_min, to_char(s.day, 'YYYY-MM') AS pm FROM shift_reports s JOIN staff st ON st.id = s.staff_id
+      `SELECT s.id, s.status, s.declared_min, s.extra, to_char(s.day, 'YYYY-MM') AS pm FROM shift_reports s JOIN staff st ON st.id = s.staff_id
         WHERE s.id = $1 AND s.status = 'pending' AND ($2::int IS NULL OR (st.parent_id = $2 AND NOT s.team))`,
       [Number(req.params.id), teamScope(req)],
     )).rows[0];
@@ -941,7 +970,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     if (!keepsClosed && (await isClosed(cur.pm))) return reply.code(409).send({ error: 'Месяц отчёта закрыт. Откройте месяц заново в Бухгалтерии, проверьте отчёт и закройте месяц снова.' });
     if (b.action === 'approve') {
       const min = b.minutes === undefined ? cur.declared_min : Math.trunc(Number(b.minutes));
-      if (!Number.isFinite(min) || min < 1 || min > 60000) return reply.code(400).send({ error: 'Время от 1 минуты до 1000 часов' });
+      if (!Number.isFinite(min) || min < (cur.extra ? 0 : 1) || min > 60000) return reply.code(400).send({ error: cur.extra ? 'Время от 0 до 1000 часов' : 'Время от 1 минуты до 1000 часов' });
       await db.query(`UPDATE shift_reports SET status = 'approved', approved_min = $2, reviewed_by = $3, reviewed_at = now() WHERE id = $1`, [cur.id, min, me.id]);
     } else if (b.action === 'reject') {
       await db.query(`UPDATE shift_reports SET status = 'rejected', reject_reason = $2, reviewed_by = $3, reviewed_at = now() WHERE id = $1`, [cur.id, str(b.reason, 500) || null, me.id]);
@@ -1825,7 +1854,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
       ((await db.query(`SELECT staff_id, max(ended_at) AS t FROM shift_reports WHERE status <> 'live' AND NOT team AND ended_at IS NOT NULL GROUP BY staff_id`)).rows as { staff_id: number; t: string }[]).map((r) => [r.staff_id, r.t]),
     );
     const lastLen = new Map(
-      ((await db.query(`SELECT DISTINCT ON (staff_id) staff_id, coalesce(approved_min, declared_min) AS m FROM shift_reports WHERE status <> 'live' AND NOT team AND ended_at IS NOT NULL ORDER BY staff_id, ended_at DESC`)).rows as { staff_id: number; m: number | null }[]).map((r) => [r.staff_id, r.m]),
+      ((await db.query(`SELECT DISTINCT ON (staff_id) staff_id, coalesce(approved_min, declared_min) AS m FROM shift_reports WHERE status <> 'live' AND NOT team AND NOT extra AND ended_at IS NOT NULL ORDER BY staff_id, ended_at DESC`)).rows as { staff_id: number; m: number | null }[]).map((r) => [r.staff_id, r.m]),
     );
     const todayMin = new Map(
       ((await db.query(`SELECT staff_id, coalesce(sum(coalesce(approved_min, declared_min)), 0)::int AS m FROM shift_reports WHERE NOT team AND status IN ('approved','pending') AND day = $1::date GROUP BY staff_id`, [today])).rows as { staff_id: number; m: number }[]).map((r) => [r.staff_id, r.m]),
@@ -2197,7 +2226,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     // Коллеги: имена, часы за месяц и эфир, без денег и без карточек
     const colRows = (await db.query(`SELECT id, name, role, parent_id FROM staff WHERE (role = 'streamer' OR streams) AND active AND id <> $1 ORDER BY id`, [me.id])).rows as { id: number; name: string; role: string; parent_id: number | null }[];
     const liveBy = new Map(((await db.query(`SELECT DISTINCT ON (staff_id) staff_id, started_at, stream_url, stream_url2 FROM shift_reports WHERE status = 'live' AND NOT team ORDER BY staff_id, id DESC`)).rows as any[]).map((r) => [r.staff_id, r]));
-    const lastBy = new Map(((await db.query(`SELECT DISTINCT ON (staff_id) staff_id, ended_at, coalesce(approved_min, declared_min) AS m FROM shift_reports WHERE status <> 'live' AND NOT team AND ended_at IS NOT NULL ORDER BY staff_id, ended_at DESC`)).rows as any[]).map((r) => [r.staff_id, r]));
+    const lastBy = new Map(((await db.query(`SELECT DISTINCT ON (staff_id) staff_id, ended_at, coalesce(approved_min, declared_min) AS m FROM shift_reports WHERE status <> 'live' AND NOT team AND NOT extra AND ended_at IS NOT NULL ORDER BY staff_id, ended_at DESC`)).rows as any[]).map((r) => [r.staff_id, r]));
     const hoursBy = new Map(((await db.query(`SELECT staff_id, coalesce(sum(approved_min), 0)::int AS m FROM shift_reports WHERE status = 'approved' AND NOT team AND to_char(day, 'YYYY-MM') = $1 GROUP BY staff_id`, [refMonth])).rows as any[]).map((r) => [r.staff_id, r.m]));
     // FTD за месяц по стримерам (только количество, без денег)
     const ftdBy = new Map(

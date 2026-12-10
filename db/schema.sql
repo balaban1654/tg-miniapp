@@ -1184,6 +1184,10 @@ END $$;
 
 -- Вторая ссылка на эфир (по желанию: ещё TikTok или YouTube). В уведомлении «в эфире» тогда две кнопки: LIVE 1 | LIVE 2
 ALTER TABLE shift_reports ADD COLUMN IF NOT EXISTS stream_url2 TEXT;
+-- Второй отчёт стримера (эфир параллельно с другого устройства): своя статистика; declared_min = 0, чтобы время не задваивало часы,
+-- заявленная длительность — в extra_min; проверяющий при «Зачесть» может засчитать время (по умолчанию 0)
+ALTER TABLE shift_reports ADD COLUMN IF NOT EXISTS extra BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE shift_reports ADD COLUMN IF NOT EXISTS extra_min INT;
 
 -- Клик из встроенного браузера TikTok (показали подсказку «Откройте в браузере»): по нему не считаем повторный клик из Safari / Chrome
 ALTER TABLE link_clicks ADD COLUMN IF NOT EXISTS inapp TEXT;
