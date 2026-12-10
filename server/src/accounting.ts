@@ -864,7 +864,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     return { ok: true };
   });
 
-  // Второй отчёт (эфир параллельно с другого устройства): сразу на проверку, время в часы не идёт (declared_min = 0, длительность — extra_min)
+  // Второй отчёт (эфир параллельно с другого устройства): сразу на проверку, время идёт в общие часы, как у первого отчёта (declared_min = extra_min)
   app.post('/shifts/extra', { preHandler: stream, bodyLimit: 9 * 1024 * 1024 }, async (req, reply) => {
     const me = req.staff!;
     const b = (req.body ?? {}) as Record<string, any>;
@@ -885,7 +885,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     if ('error' in pf) return reply.code(400).send({ error: pf.error });
     await db.query(
       `INSERT INTO shift_reports (staff_id, status, started_at, ended_at, day, declared_min, extra, extra_min, declared_start, fields, comment, screenshot, screenshot_type)
-       VALUES ($1,'pending',$2::timestamptz,$2::timestamptz + make_interval(mins => $3::int),$4::date,0,TRUE,$3::int,$2::timestamptz,$5::jsonb,$6,$7,$8)`,
+       VALUES ($1,'pending',$2::timestamptz,$2::timestamptz + make_interval(mins => $3::int),$4::date,$3::int,TRUE,$3::int,$2::timestamptz,$5::jsonb,$6,$7,$8)`,
       [me.id, t.s, declared, t.day, JSON.stringify(pf.fields), str(b.comment, 1000) || null, photo, imgType(photo)],
     );
     return { ok: true };
@@ -977,7 +977,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     if (!keepsClosed && (await isClosed(cur.pm))) return reply.code(409).send({ error: 'Месяц отчёта закрыт. Откройте месяц заново в Бухгалтерии, проверьте отчёт и закройте месяц снова.' });
     if (b.action === 'approve') {
       const min = b.minutes === undefined ? cur.declared_min : Math.trunc(Number(b.minutes));
-      if (!Number.isFinite(min) || min < (cur.extra ? 0 : 1) || min > 60000) return reply.code(400).send({ error: cur.extra ? 'Время от 0 до 1000 часов' : 'Время от 1 минуты до 1000 часов' });
+      if (!Number.isFinite(min) || min < 1 || min > 60000) return reply.code(400).send({ error: 'Время от 1 минуты до 1000 часов' });
       await db.query(`UPDATE shift_reports SET status = 'approved', approved_min = $2, reviewed_by = $3, reviewed_at = now() WHERE id = $1`, [cur.id, min, me.id]);
     } else if (b.action === 'reject') {
       await db.query(`UPDATE shift_reports SET status = 'rejected', reject_reason = $2, reviewed_by = $3, reviewed_at = now() WHERE id = $1`, [cur.id, str(b.reason, 500) || null, me.id]);

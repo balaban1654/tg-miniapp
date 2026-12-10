@@ -1375,3 +1375,13 @@ CREATE TABLE IF NOT EXISTS erp_pairs (
   adapt_done_at TIMESTAMPTZ, ad_hours_adj INT, ad_ftd_adj INT,
   ref_paid_at TIMESTAMPTZ, ref_adj INT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+
+-- Второй отчёт: время идёт в общие часы (решение владельца 10.12). Отчёты, поданные раньше с 0 минут, исправляются разово
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'extra_min_fix_1') THEN
+    UPDATE shift_reports SET declared_min = extra_min WHERE extra AND declared_min = 0 AND extra_min IS NOT NULL;
+    UPDATE shift_reports s SET approved_min = s.extra_min WHERE s.extra AND s.status = 'approved' AND s.approved_min = 0 AND s.extra_min IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM month_closes c WHERE c.period = to_char(s.day, 'YYYY-MM'));
+    INSERT INTO app_settings (key, value) VALUES ('extra_min_fix_1', '1') ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;

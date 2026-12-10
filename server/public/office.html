@@ -4169,7 +4169,7 @@ async function openFinishModal(live,skew,opts={}){
   }},'Отправить на проверку');
   box.replaceChildren(
     el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},opts.extra?'Второй отчёт':'Отчёт о смене'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
-    opts.extra?el('div',{class:'mut sm'},'Если эфир идёт одновременно с другого устройства: статистика этого эфира. Время второго отчёта в часы смены не добавляется — его засчитывает руководитель при проверке.'):null,
+    opts.extra?el('div',{class:'mut sm'},'Если эфир идёт одновременно с другого устройства: статистика этого эфира. Время второго отчёта идёт в общие часы, как у первого.'):null,
     el('div',{class:'lc-two rep2'},el('div',{class:'lc-field'},el('label',{},'Дата начала'),startDay),el('div',{class:'lc-field'},el('label',{},'Время начала'),startTime),
       el('div',{class:'lc-field full'},el('label',{},opts.extra?'Длительность эфира на этом устройстве':'Длительность эфира (подставилась с таймера)'),time),
       ...inputs.map(x=>el('div',{class:'lc-field'+(x.d.kind==='link'?' full':'')},el('label',{},x.d.name+(x.d.required?' *':'')),x.i))),
@@ -4438,12 +4438,12 @@ async function accReview(){
     const act=async(action,extra)=>{try{await api('/shifts/'+r.id+'/review',{method:'POST',body:{action,...extra}});toast(action==='approve'?'Отчёт зачтён':'Отчёт отклонён');accRefresh()}catch(x){toast(x.message)}};
     // Сначала то, что заполнил стример, потом миниатюра скрина: открытый скрин не закрывает текст при сверке
     return el('div',{class:'rev'},
-      el('div',{class:'meta2'},el('div',{},el('b',{},r.staff_name),' ',el('span',{class:'mut sm'},new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})),' ',r.extra?el('span',{class:'pill p-warn',title:'Эфир с другого устройства одновременно с основной сменой. По умолчанию время не засчитывается (0), чтобы не задвоить часы; можно вписать вручную.'},'второй отчёт · эфир '+hmin(r.extra_min||0)+' · в часы: 0'):el('span',{class:'pill p-pur'},'заявлено '+hmin(r.declared_min)),r.declared_start?el('span',{class:'mut sm',title:'Начало эфира, указанное в отчёте'},' · начало '+new Date(r.declared_start).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):null),
+      el('div',{class:'meta2'},el('div',{},el('b',{},r.staff_name),' ',el('span',{class:'mut sm'},new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})),' ',r.extra?el('span',{class:'pill p-warn',title:'Эфир с другого устройства. Время идёт в общие часы, как у первого отчёта'},'второй отчёт · заявлено '+hmin(r.declared_min||r.extra_min||0)):el('span',{class:'pill p-pur'},'заявлено '+hmin(r.declared_min)),r.declared_start?el('span',{class:'mut sm',title:'Начало эфира, указанное в отчёте'},' · начало '+new Date(r.declared_start).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):null),
         el('div',{class:'kv2'},...r.fields.filter(f=>f.value!==null&&f.value!=='').map(f=>el('span',{},f.name+': ',el('b',{},typeof f.value==='number'?f.value.toLocaleString('ru-RU'):f.value)))),
         r.stream_url?el('div',{class:'mut sm'},r.stream_url):null,r.comment?el('div',{class:'sm',style:'white-space:pre-wrap'},(r.team?'Что сделал: ':'')+r.comment):null),
       r.has_screenshot?shotThumb('/api/office/shifts/'+r.id+'/screenshot',{class:'shotc',title:'Нажмите, чтобы увеличить'}).appendChild(el('img',{src:'/api/office/shifts/'+r.id+'/screenshot',alt:'Скриншот',loading:'lazy'})).parentNode
         :el('div',{class:'shotc',style:'display:grid;place-items:center;text-align:center;font-size:12px;color:var(--mut);padding:6px'},r.team?'Смена команды':'Без скрина'),
-      el('div',{class:'acts2'},el('div',{class:'inl'},hh,el('span',{class:'mut sm'},'ч'),mm,el('span',{class:'mut sm'},'мин'),el('button',{class:'btn s',type:'button',onclick:()=>{const t=total();if(t<(r.extra?0:1)||t>60000){toast('Время от 1 минуты до 1000 часов');return}act('approve',{minutes:t})}},'Зачесть')),
+      el('div',{class:'acts2'},el('div',{class:'inl'},hh,el('span',{class:'mut sm'},'ч'),mm,el('span',{class:'mut sm'},'мин'),el('button',{class:'btn s',type:'button',onclick:()=>{const t=total();if(t<1||t>60000){toast('Время от 1 минуты до 1000 часов');return}act('approve',{minutes:t})}},'Зачесть')),
         el('div',{class:'inl'},why,el('button',{class:'btn o s',type:'button',onclick:()=>act('reject',{reason:why.value})},'Отклонить'))));
   };
   // Проверенные: фильтр по стримеру и статусу, сортировка, удаление (в том числе принятых), предпросмотр скриншота
@@ -4615,7 +4615,10 @@ function penaltyDialog(r,done){
   document.body.append(ov);amount.focus();
 }
 async function accWhy(pre){
-  const rows=pre||await api('/shortfalls?period='+accState.period);
+  const raw=pre||await api('/shortfalls?period='+accState.period);
+  // Сначала дни, ждущие решения; принятые и со штрафом — внизу отдельной группой
+  const isDone=r=>!!(r.accepted_at||r.penalty_id);
+  const rows=[...raw.filter(r=>!isDone(r)),...raw.filter(isDone)];const nDone=rows.filter(isDone).length,nOpen=rows.length-nDone;
   const by=n=>n?el('div',{class:'mut sm'},n):null;
   const act=r=>{
     if(r.penalty_id)return el('td',{},el('span',{class:'pill p-bad',title:r.penalty_comment||''},'штраф −'+usd2(r.penalty_amount)),by(r.penalty_by_name));
@@ -4631,8 +4634,9 @@ async function accWhy(pre){
   const adm=me.role==='admin';
   const delBtn=r=>adm?el('button',{class:'del-ib',type:'button',title:'Удалить из списка','aria-label':'Удалить из списка',onclick:async()=>{if(!await askC('Удалить день '+r.staff_name+' за '+new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'})+' из списка?'+(r.penalty_id?' Штраф останется, его можно удалить в «Бонусах и штрафах».':'')))return;try{await api('/shortfalls/'+r.id,{method:'DELETE'});toast('Удалено');accRefresh()}catch(x){toast(x.message)}}},svgIcon(TRASH,17)):null;
   const clearAll=adm&&rows.length?el('button',{class:'btn o s',type:'button',style:'color:var(--bad)',onclick:async()=>{if(!await askC('Очистить все невыполненные дни за '+perLabel(accState.period)+'? Они пропадут из списка у вас, у тимлидеров и у стримеров. Выписанные штрафы останутся.'))return;try{const r=await api('/shortfalls/clear',{method:'POST',body:{period:accState.period}});toast('Очищено: '+r.count);accRefresh()}catch(x){toast(x.message)}}},'Очистить всё'):null;
+  const grpWhy=tb=>{const body=tb.querySelector('tbody');if(!body||!nDone||!nOpen)return tb;const n=tb.querySelector('thead tr').children.length;const g=t=>el('tr',{class:'grp'},el('td',{colspan:String(n)},t));body.insertBefore(g('Обработанные ('+nDone+')'),body.children[nOpen]);body.insertBefore(g('Ждут решения ('+nOpen+')'),body.firstChild);return tb};
   return[el('div',{class:'head'},el('h3',{style:'font-size:15px'},'Невыполненные дни за '+perLabel(accState.period)),clearAll),
-    ctrT(table(['Сотрудник','День','Зачтено','Причина','',...(adm?['']:[])],rows.map(r=>[td(r.staff_name),td(new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})),td(hmin(r.minutes)),el('td',{style:'white-space:normal;text-align:center;min-width:240px'},r.reason?r.reason:el('span',{class:'mut'},'ещё не написал')),act(r),...(adm?[el('td',{style:'text-align:center;vertical-align:middle'},delBtn(r))]:[])]),'Невыполненных дней нет.')),
+    grpWhy(ctrT(table(['Сотрудник','День','Зачтено','Причина','',...(adm?['']:[])],rows.map(r=>[td(r.staff_name),td(new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})),td(hmin(r.minutes)),el('td',{style:'white-space:normal;text-align:center;min-width:240px'},r.reason?r.reason:el('span',{class:'mut'},'ещё не написал')),act(r),...(adm?[el('td',{style:'text-align:center;vertical-align:middle'},delBtn(r))]:[])]),'Невыполненных дней нет.'))),
     el('div',{class:'mut sm'},'Если за день меньше 1 ч 30 мин в эфире, стример должен написать причину. Главное: 66 часов за месяц. Норма дня — в KPI-плане («Допуск по смене»). '+(me.role==='admin'?'Штраф можно удалить во вкладке «Бонусы и штрафы».':'Причину можно принять или выписать штраф: его сумму и причину увидит стример. Отменить штраф может админ.'))];
 }
 
