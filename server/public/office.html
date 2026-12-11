@@ -4108,7 +4108,7 @@ async function shiftTab(){
   return out;
 }
 
-/** Второй отчёт: эфир параллельно с другого устройства — своя статистика, время в часы не идёт (решает проверяющий) */
+/** Второй отчёт: эфир параллельно с другого устройства — обычный отчёт, время и статистика идут в общие, как у первого */
 function openExtraReport(){openFinishModal({started_at:new Date().toISOString()},0,{extra:true})}
 async function openFinishModal(live,skew,opts={}){
   document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
@@ -4164,14 +4164,13 @@ async function openFinishModal(live,skew,opts={}){
     try{
       const fields={};inputs.forEach(x=>{fields[x.d.id]=x.i.value});
       await api(opts.extra?'/shifts/extra':'/shifts/'+live.id+'/finish',{method:'POST',body:{declared_min:totalMin(),start:startDay.value+'T'+startTime.value,fields,comment:comment.value,screenshot:await fileDataUrl(shot)}});
-      close();toast(opts.extra?'Второй отчёт отправлен на проверку':'Отчёт отправлен на проверку');render({soft:true});
+      close();toast('Отчёт отправлен на проверку');render({soft:true});
     }catch(x){err.textContent=x.message;send.disabled=false}
   }},'Отправить на проверку');
   box.replaceChildren(
-    el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},opts.extra?'Второй отчёт':'Отчёт о смене'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
-    opts.extra?el('div',{class:'mut sm'},'Если эфир идёт одновременно с другого устройства: статистика этого эфира. Время второго отчёта идёт в общие часы, как у первого.'):null,
+    el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Отчёт о смене'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
     el('div',{class:'lc-two rep2'},el('div',{class:'lc-field'},el('label',{},'Дата начала'),startDay),el('div',{class:'lc-field'},el('label',{},'Время начала'),startTime),
-      el('div',{class:'lc-field full'},el('label',{},opts.extra?'Длительность эфира на этом устройстве':'Длительность эфира (подставилась с таймера)'),time),
+      el('div',{class:'lc-field full'},el('label',{},opts.extra?'Длительность эфира':'Длительность эфира (подставилась с таймера)'),time),
       ...inputs.map(x=>el('div',{class:'lc-field'+(x.d.kind==='link'?' full':'')},el('label',{},x.d.name+(x.d.required?' *':'')),x.i))),
     el('div',{class:'lc-field'},el('label',{},'Комментарий'),comment),
     file,el('div',{class:'drop-row'},drop,pasteBtn),prev,err,el('div',{class:'lc-actions'},send,opts.later?laterBtn:null),
@@ -4185,7 +4184,7 @@ async function reportsTab(){
   const fmtF=r=>r.fields.filter(f=>f.value!==null&&f.value!=='').map(f=>f.name+' '+(typeof f.value==='number'?f.value.toLocaleString('ru-RU'):f.value)).join(' · ')||'—';
   const del=r=>r.status==='approved'?null:el('button',{class:'btn o s',type:'button',onclick:async()=>{try{await api('/shifts/'+r.id,{method:'DELETE'});toast('Отчёт удалён');render({soft:true})}catch(x){toast(x.message)}}},'Удалить');
   const trs=rows.map(r=>[td(new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})),
-    td(r.extra?'2-й отчёт · '+hmin(r.extra_min||0)+(r.approved_min?' → '+hmin(r.approved_min):''):r.declared_min?hmin(r.declared_min)+(r.approved_min&&r.approved_min!==r.declared_min?' → '+hmin(r.approved_min):''):'—'),
+    td(r.declared_min?hmin(r.declared_min)+(r.approved_min&&r.approved_min!==r.declared_min?' → '+hmin(r.approved_min):''):'—'),
     el('td',{style:'white-space:normal;min-width:200px'},fmtF(r),r.comment?el('div',{class:'mut sm'},r.comment):null,r.reject_reason?el('div',{class:'sm',style:'color:var(--bad)'},'Причина отказа: '+r.reject_reason):null),
     el('td',{},el('span',{class:'pill '+REPSTATUS[r.status][1]},REPSTATUS[r.status][0]),revBy(r)),
     el('td',{},r.has_screenshot?shotThumb('/api/office/shifts/'+r.id+'/screenshot',{style:'color:var(--acc2)'}).appendChild(document.createTextNode('скриншот')).parentNode:'—'),
@@ -4438,7 +4437,7 @@ async function accReview(){
     const act=async(action,extra)=>{try{await api('/shifts/'+r.id+'/review',{method:'POST',body:{action,...extra}});toast(action==='approve'?'Отчёт зачтён':'Отчёт отклонён');accRefresh()}catch(x){toast(x.message)}};
     // Сначала то, что заполнил стример, потом миниатюра скрина: открытый скрин не закрывает текст при сверке
     return el('div',{class:'rev'},
-      el('div',{class:'meta2'},el('div',{},el('b',{},r.staff_name),' ',el('span',{class:'mut sm'},new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})),' ',r.extra?el('span',{class:'pill p-warn',title:'Эфир с другого устройства. Время идёт в общие часы, как у первого отчёта'},'второй отчёт · заявлено '+hmin(r.declared_min||r.extra_min||0)):el('span',{class:'pill p-pur'},'заявлено '+hmin(r.declared_min)),r.declared_start?el('span',{class:'mut sm',title:'Начало эфира, указанное в отчёте'},' · начало '+new Date(r.declared_start).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):null),
+      el('div',{class:'meta2'},el('div',{},el('b',{},r.staff_name),' ',el('span',{class:'mut sm'},new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})),' ',el('span',{class:'pill p-pur'},'заявлено '+hmin(r.declared_min)),r.declared_start?el('span',{class:'mut sm',title:'Начало эфира, указанное в отчёте'},' · начало '+new Date(r.declared_start).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):null),
         el('div',{class:'kv2'},...r.fields.filter(f=>f.value!==null&&f.value!=='').map(f=>el('span',{},f.name+': ',el('b',{},typeof f.value==='number'?f.value.toLocaleString('ru-RU'):f.value)))),
         r.stream_url?el('div',{class:'mut sm'},r.stream_url):null,r.comment?el('div',{class:'sm',style:'white-space:pre-wrap'},(r.team?'Что сделал: ':'')+r.comment):null),
       r.has_screenshot?shotThumb('/api/office/shifts/'+r.id+'/screenshot',{class:'shotc',title:'Нажмите, чтобы увеличить'}).appendChild(el('img',{src:'/api/office/shifts/'+r.id+'/screenshot',alt:'Скриншот',loading:'lazy'})).parentNode
@@ -4460,7 +4459,7 @@ async function accReview(){
     const list=done.filter(r=>(!HF.who||r.staff_name===HF.who)&&(!HF.st||r.status===HF.st));
     const by={new:(a,b)=>b.day.localeCompare(a.day)||b.id-a.id,old:(a,b)=>a.day.localeCompare(b.day)||a.id-b.id,long:(a,b)=>min(b)-min(a),short:(a,b)=>min(a)-min(b),who:(a,b)=>a.staff_name.localeCompare(b.staff_name,'ru')||b.day.localeCompare(a.day)}[HF.sort];
     list.sort(by);
-    const rows=list.map(r=>[td(r.staff_name),td(new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})),td(r.status==='await'?'—':r.extra?'2-й отчёт · '+hmin(r.extra_min||0)+(r.approved_min?' → '+hmin(r.approved_min):''):hmin(r.declared_min)+(r.approved_min&&r.approved_min!==r.declared_min?' → '+hmin(r.approved_min):'')),el('td',{},el('span',{class:'pill '+REPSTATUS[r.status][1]},REPSTATUS[r.status][0]),revBy(r)),
+    const rows=list.map(r=>[td(r.staff_name),td(new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})),td(r.status==='await'?'—':hmin(r.declared_min)+(r.approved_min&&r.approved_min!==r.declared_min?' → '+hmin(r.approved_min):'')),el('td',{},el('span',{class:'pill '+REPSTATUS[r.status][1]},REPSTATUS[r.status][0]),revBy(r)),
       el('td',{},r.has_screenshot?shotThumb('/api/office/shifts/'+r.id+'/screenshot',{style:'color:var(--acc2)'}).appendChild(document.createTextNode('скриншот')).parentNode:'—'),
       el('td',{style:'white-space:nowrap'},me.role!=='admin'?null:el('button',{class:'btn o s',type:'button',style:'color:var(--bad)',onclick:async()=>{if(!await askC('Удалить отчёт '+r.staff_name+' за '+new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'})+' из системы?'+(r.status==='approved'?' Его время пропадёт из расчёта часов и зарплаты.':'')))return;try{await api('/shifts/'+r.id,{method:'DELETE'});toast('Отчёт удалён');accRefresh()}catch(x){toast(x.message)}}},'Удалить'))]);
     histHold.replaceChildren(ctrT(table(['Сотрудник','Дата','Время','Статус','Скрин',''],rows,done.length?'Ничего не найдено. Измените фильтры.':'За этот месяц проверенных отчётов нет.')));
