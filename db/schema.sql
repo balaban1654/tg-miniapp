@@ -401,6 +401,8 @@ ALTER TABLE staff ADD COLUMN IF NOT EXISTS birth_date     DATE;
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS city           TEXT;
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS payout_method  TEXT;
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS payout_wallet  TEXT;
+-- Способ выплаты Tippo ID убран у всех (решение владельца 12.12): у кого был выбран — «Не выбран»
+UPDATE staff SET payout_method = NULL WHERE payout_method = 'Tippo ID';
 
 -- Бухгалтерия стримеров: KPI, смены и отчёты, бонусы и штрафы, выплаты и авансы
 CREATE TABLE IF NOT EXISTS kpi_settings (
