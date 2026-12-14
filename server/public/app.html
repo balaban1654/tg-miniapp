@@ -303,6 +303,7 @@ svg{max-width:100%}
 .rv-list{display:grid;gap:10px}
 .rv{display:grid;gap:8px}.rv-top{display:flex;align-items:center;gap:10px;min-width:0}.rv-top .ava{width:34px;height:34px;flex:none;font-size:14px}.rv-top>div{min-width:0;flex:1}.rv-top b{font-size:14px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rv-body{font-size:13.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.rv-reply{display:grid;gap:4px;border-left:3px solid var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent);border-radius:0 10px 10px 0;padding:8px 10px}.rv-rh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.rv-rh b{font-size:12.5px;color:var(--acc)}.rv-reply .rv-body{font-size:13px}
 .rv-photo{display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer;width:max-content;max-width:100%;-webkit-tap-highlight-color:transparent}
 .rv-photo .th{position:relative;width:76px;height:76px;border-radius:12px;overflow:hidden;border:1px solid var(--line);flex:none;background:var(--card2)}
 .rv-photo .th img{width:100%;height:100%;object-fit:cover;display:block}
@@ -2076,7 +2077,8 @@ function reviewCard(r){
   return el('div',{class:'card rv'},
     el('div',{class:'rv-top'},el('div',{class:'ava'},...(()=>{const ch=(r.author||'?').slice(0,1).toUpperCase();if(!r.avatar)return[ch];const im=el('img',{src:r.avatar,alt:'',loading:'lazy'});im.addEventListener('error',()=>im.replaceWith(ch));return[im]})()),el('div',{},el('b',{'data-raw':''},r.author),el('div',{class:'sm'},dmy(r.created_at))),r.status==='pending'?el('span',{class:'rv-pend'},'На проверке'):starsEl(r.rating)),
     r.status==='pending'?starsEl(r.rating):null,
-    clampBody(isEn()&&r.body_en?r.body_en:r.body,'rv-body'),photo);
+    clampBody(isEn()&&r.body_en?r.body_en:r.body,'rv-body'),photo,
+    r.reply?el('div',{class:'rv-reply'},el('div',{class:'rv-rh'},el('b',{},isEn()?'Hunter Team reply':'Ответ Hunter Team'),r.reply_at?el('span',{class:'sm'},dmy(r.reply_at)):null),clampBody(isEn()&&r.reply_en?r.reply_en:r.reply,'rv-body')):null);
 }
 function reviewsAll(d){
   const close=()=>{v.remove();document.removeEventListener('keydown',onKey)};

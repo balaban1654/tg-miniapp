@@ -5827,11 +5827,34 @@ async function reviewsAdmin(){
   const viewRow=r=>[
     td(el('div',{style:'display:grid;gap:3px'},el('b',{},r.author),r.username?el('span',{class:'mut',style:'font-size:12px'},'@'+r.username):el('span',{class:'mut',style:'font-size:12px'},r.by_admin?'добавил админ':''),el('span',{class:'mut',style:'font-size:12px'},new Date(r.created_at).toLocaleDateString('ru-RU')),starsTxt(r.rating))),
     td(el('div',{style:'display:grid;gap:6px;max-width:520px'},el('div',{style:'white-space:pre-wrap;line-height:1.45'},r.body),
-      r.body_en?el('div',{style:'white-space:pre-wrap;line-height:1.45;border-left:3px solid var(--line);padding-left:8px'},el('div',{class:'mut',style:'font-size:11px'},'English'),r.body_en):el('span',{class:'mut',style:'font-size:12px'},'Английской версии нет'))),
+      r.body_en?el('div',{style:'white-space:pre-wrap;line-height:1.45;border-left:3px solid var(--line);padding-left:8px'},el('div',{class:'mut',style:'font-size:11px'},'English'),r.body_en):el('span',{class:'mut',style:'font-size:12px'},'Английской версии нет'),
+      r.reply?el('div',{style:'display:grid;gap:3px;border-left:3px solid var(--acc);padding:6px 10px;border-radius:0 8px 8px 0;background:rgba(168,85,247,.08)'},el('div',{class:'mut',style:'font-size:11px'},'Ответ Hunter Team'+(r.reply_by_name?' · '+r.reply_by_name:'')+(r.reply_at?' · '+new Date(r.reply_at).toLocaleDateString('ru-RU'):'')),el('div',{style:'white-space:pre-wrap;line-height:1.45'},r.reply),r.reply_en?el('div',{style:'white-space:pre-wrap;line-height:1.45;color:var(--mut)'},r.reply_en):null):null)),
     td(photoCell(r)),td(statusPill(r)),
     el('td',{style:'white-space:nowrap'},
       r.status!=='published'?tb(r.status==='pending'?'Опубликовать':'Показать',act(()=>api('/reviews/'+r.id,{method:'PUT',body:{author:r.author,rating:r.rating,body:r.body,status:'published'}}))):tb('Скрыть',act(()=>api('/reviews/'+r.id,{method:'PUT',body:{author:r.author,rating:r.rating,body:r.body,status:'hidden'}}))),
-      tb('Изменить',()=>{reviewEdit=r.id;render({soft:true})}),delBtn(r))];
+      tb(r.reply?'Ответ':'Ответить',()=>replyDialog(r)),tb('Изменить',()=>{reviewEdit=r.id;render({soft:true})}),delBtn(r))];
+  // Ответ на отзыв: русский обязателен, английский — по желанию (в Mini App на английском). Пусто и «Сохранить» — ответ удалён
+  function replyDialog(r){
+    document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
+    const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});
+    const close=()=>{ov.remove();document.removeEventListener('keydown',onKey)};
+    const onKey=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',onKey);
+    ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});
+    const ru=el('textarea',{class:'big',rows:'4',maxlength:'1500',placeholder:'Ответ на русском'});ru.value=r.reply||'';
+    const en=el('textarea',{class:'big',rows:'3',maxlength:'1500',placeholder:'Reply in English (необязательно)'});en.value=r.reply_en||'';
+    const err=el('div',{class:'err',role:'alert'});
+    const save=async(clear)=>{err.textContent='';
+      try{const d=await api('/reviews/'+r.id+'/reply',{method:'PUT',body:clear?{reply:''}:{reply:ru.value,reply_en:en.value}});close();
+        toast(clear?'Ответ удалён':d.sent?'Ответ сохранён, автору ушло сообщение в бота':'Ответ сохранён');render({soft:true})}
+      catch(x){err.textContent=x.message}};
+    ov.append(el('div',{class:'lc',style:'width:min(560px,100%)'},
+      el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Ответ на отзыв: '+r.author),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
+      el('div',{style:'white-space:pre-wrap;line-height:1.45;border-left:3px solid var(--line);padding-left:8px;max-height:120px;overflow:auto'},r.body),
+      el('div',{class:'lc-field'},el('label',{},'Ответ'),ru),el('div',{class:'lc-field'},el('label',{},'Ответ на английском'),en),
+      el('div',{class:'mut sm'},'Ответ увидят все в Mini App под отзывом с подписью «Ответ Hunter Team».'+(r.tg_id&&!r.by_admin&&!r.reply?' Автору придёт сообщение в бота.':'')),err,
+      el('div',{style:'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap'},r.reply?el('button',{class:'btn o',type:'button',style:'color:var(--bad)',onclick:()=>save(true)},'Удалить ответ'):null,el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),el('button',{class:'btn',type:'button',onclick:()=>save(false)},'Сохранить'))));
+    document.body.append(ov);setTimeout(()=>ru.focus(),50);
+  }
   const pend=rows.filter(r=>r.status==='pending').length;
   return[el('div',{class:'head',style:'margin-top:26px'},el('h2',{style:'font-size:20px'},'Отзывы в Mini App',pend?el('span',{class:'nbadge',style:'margin-left:10px;display:inline-grid;vertical-align:middle;line-height:1',title:'Ждут проверки'},String(pend)):null)),
     el('div',{class:'hint',style:'margin:-4px 0 10px'},'Отзывы клиентов из Mini App сначала попадают сюда. Пока вы не нажмёте «Опубликовать», их видит только автор.'),

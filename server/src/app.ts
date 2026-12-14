@@ -828,7 +828,7 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
   app.get('/reviews', { preHandler: auth }, async (req) => {
     const team = await mediaTeamOf(req.tg!.id);
     const r = await db.query(
-      `SELECT id, tg_id, author, rating, body, body_en, status, created_at, photo_key, (tg_id = $1) AS mine
+      `SELECT id, tg_id, author, rating, body, body_en, reply, reply_en, reply_at, status, created_at, photo_key, (tg_id = $1) AS mine
          FROM reviews WHERE (status = 'published' AND team_id = $2) OR (tg_id = $1 AND status = 'pending')
         ORDER BY created_at DESC, id DESC LIMIT 100`,
       [req.tg!.id, team],

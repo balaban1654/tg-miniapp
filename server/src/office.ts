@@ -1969,7 +1969,7 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // Отзывы: админ пишет сам, отзывы клиентов из Mini App проходят проверку и выходят после «Опубликовать»
-  const REVIEW_COLS = `id, tg_id, author, rating, body, body_en, status, by_admin, created_at, (photo IS NOT NULL) AS has_photo, photo_key,
+  const REVIEW_COLS = `id, tg_id, author, rating, body, body_en, reply, reply_en, reply_at, (SELECT name FROM staff WHERE id = reviews.reply_by) AS reply_by_name, status, by_admin, created_at, (photo IS NOT NULL) AS has_photo, photo_key,
     (SELECT username FROM leads l WHERE l.tg_id = reviews.tg_id) AS username`;
   // Сколько отзывов ждут проверки: цифра у пункта «Медиа» в меню
   app.get('/reviews/count', { preHandler: need('admin') }, async () => ({
@@ -2022,6 +2022,29 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
     if (typeof ph === 'string') return reply.code(400).send({ error: ph });
     if (ph) await db.query('UPDATE reviews SET photo = $2, photo_type = $3, photo_key = $4 WHERE id = $1', [id, ph.data, ph.type, ph.key]);
     return { ok: true };
+  });
+  // Ответ команды на отзыв: виден в Mini App под отзывом. Пустой текст — ответ удаляется. Автору при первом ответе — сообщение в бота
+  app.put<{ Params: { id: string } }>('/reviews/:id/reply', { preHandler: need('admin') }, async (req, reply) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const id = Number(req.params.id);
+    const cur = (await db.query('SELECT r.id, r.tg_id, r.reply, r.status, r.by_admin, l.lang FROM reviews r LEFT JOIN leads l ON l.tg_id = r.tg_id WHERE r.id = $1', [id])).rows[0];
+    if (!cur) return reply.code(404).send({ error: 'Отзыв не найден' });
+    const text = cleanReviewText(b.reply);
+    const textEn = cleanReviewText(b.reply_en);
+    if (!text && textEn) return reply.code(400).send({ error: 'Напишите ответ на русском' });
+    if (!text) {
+      await db.query('UPDATE reviews SET reply = NULL, reply_en = NULL, reply_at = NULL, reply_by = NULL WHERE id = $1', [id]);
+      return { ok: true };
+    }
+    await db.query('UPDATE reviews SET reply = $2, reply_en = $3, reply_at = coalesce(reply_at, now()), reply_by = $4 WHERE id = $1', [id, text, textEn || null, req.staff!.id]);
+    let sent = false;
+    if (!cur.reply && cur.tg_id && !cur.by_admin && cur.status === 'published') {
+      const msg = cur.lang === 'en'
+        ? 'Hunter Team replied to your review. Open the app → «Media» to read it.'
+        : 'Hunter Team ответила на ваш отзыв. Откройте приложение → «Медиа», чтобы прочитать.';
+      try { await bot.api.sendMessage(Number(cur.tg_id), msg); sent = true; } catch { /* бот заблокирован — не страшно */ }
+    }
+    return { ok: true, sent };
   });
   app.delete<{ Params: { id: string } }>('/reviews/:id', { preHandler: need('admin') }, async (req) => {
     await db.query('DELETE FROM reviews WHERE id = $1', [Number(req.params.id)]);

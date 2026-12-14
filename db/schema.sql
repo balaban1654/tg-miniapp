@@ -1062,6 +1062,11 @@ ALTER TABLE leads ADD COLUMN IF NOT EXISTS lang TEXT;
 ALTER TABLE news ADD COLUMN IF NOT EXISTS title_en TEXT NOT NULL DEFAULT '';
 ALTER TABLE news ADD COLUMN IF NOT EXISTS body_en TEXT NOT NULL DEFAULT '';
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS body_en TEXT NOT NULL DEFAULT '';
+-- Ответ команды на отзыв (виден в Mini App под отзывом)
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS reply TEXT;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS reply_en TEXT;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS reply_at TIMESTAMPTZ;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS reply_by INT REFERENCES staff(id) ON DELETE SET NULL;
 -- Виджет HUNTER TEAM для Pocket Option: личный ключ загрузчика, последняя загрузка, отключение из Office
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS widget_key TEXT;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS widget_used_at TIMESTAMPTZ;
