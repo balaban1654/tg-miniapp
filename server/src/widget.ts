@@ -67,7 +67,7 @@ export async function widgetRoutes(app: FastifyInstance): Promise<void> {
     if (!d.ok) return notice('HUNTER: виджет доступен клиентам с первым депозитом от $45. Откройте Mini App, чтобы узнать подробнее.');
     if (!widgetCode) return notice('HUNTER: виджет временно недоступен, попробуйте позже.');
     await db.query('UPDATE leads SET widget_used_at = now() WHERE tg_id = $1', [d.tg_id]).catch(() => {});
-    // Клиентам - без «Догона», размытия и лупы: виджет видит флаг HUNTER_CLIENT. Сотрудникам и тестовым - полный
+    // Клиентам - без «Догона» и размытия (лупа есть): виджет видит флаг HUNTER_CLIENT. Сотрудникам и тестовым - полный
     return d.staff ? widgetCode : 'var HUNTER_CLIENT = true;\n' + widgetCode;
   });
 }
