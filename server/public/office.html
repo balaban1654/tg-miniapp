@@ -5082,7 +5082,8 @@ async function viewChats(){
         let n;
         if(m.kind==='photo'){n=el('img',{src:url,alt:'Фото',loading:'lazy',onclick:()=>openShot(url)})}
         // Видео, кружки, голосовые и аудио ссылкой: открываются в новой вкладке (в чате плеер перезагружался при обновлении)
-        else if(['video','video_note','voice','audio'].includes(m.kind)){n=el('a',{class:'fl',href:url,target:'_blank',rel:'noopener',onclick:e=>{if(matchMedia('(pointer:coarse)').matches||matchMedia('(display-mode: standalone)').matches){e.preventDefault();openMedia(url,m.kind)}}},({video:'🎬 Видео',video_note:'⭕ Кружок',voice:'🎤 Голосовое',audio:'🎵 '+(m.file_name||'Аудио')})[m.kind]+' · открыть')}
+        else if(['video','video_note','voice','audio'].includes(m.kind)){n=el('a',{class:'fl',href:url,target:'_blank',rel:'noopener',onclick:e=>{if(matchMedia('(pointer:coarse)').matches||matchMedia('(display-mode: standalone)').matches){e.preventDefault();openMedia(url,m.kind)}}},({video:'🎬 Видео',video_note:'⭕ Кружок',voice:'🎤 Голосовое',audio:'🎵 '+(m.file_name||'Аудио')})[m.kind]+' · открыть');
+          if(m.kind==='voice'||m.kind==='audio'){const dl=f=>el('a',{class:'fl',href:url+'?as='+f,download:'',title:'Скачать в '+f.toUpperCase(),style:'margin-left:10px'},'⬇ '+f.toUpperCase());n=el('span',{},n,dl('mp3'),dl('wav'))}}
         else if(m.kind==='animation'){n=el('video',{src:url,autoplay:'',loop:'',muted:'',playsinline:'',controls:''})}
         else{n=el('a',{class:'fl',href:url,target:'_blank',rel:'noopener',download:m.file_name||''},'📄 '+(m.file_name||'Файл'))}
         if(n.tagName!=='A')lost(n);

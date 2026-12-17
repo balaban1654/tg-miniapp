@@ -22,7 +22,7 @@ import { pointsOfficeRoutes } from './points.js';
 import { exportTexts } from './i18nFill.js';
 import { syncRefReward } from './referral.js';
 import { connectRoutes, connectInfo, requiredFor, markConnected, paidRequired, TOL } from './connect.js';
-import { toVoice, toVideoNote } from './media.js';
+import { toVoice, toVideoNote, ffmpeg } from './media.js';
 import { parseReviewPhoto, cleanReviewText, cleanRating } from './reviews.js';
 import { loadDepConfig, leadTierState } from './depbonus.js';
 import { RESERVED_SLUGS } from './reserved.js';
@@ -1099,7 +1099,7 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
       fileCacheBytes -= x.buf.length;
     }
   };
-  app.get<{ Params: { tgId: string; msgId: string } }>('/chats/:tgId/file/:msgId', { preHandler: auth }, async (req, reply) => {
+  app.get<{ Params: { tgId: string; msgId: string }; Querystring: { as?: string } }>('/chats/:tgId/file/:msgId', { preHandler: auth }, async (req, reply) => {
     const me = req.staff!;
     const r = await db.query(
       `SELECT m.file_id, m.kind, m.file_name FROM messages m JOIN leads d ON d.tg_id = m.tg_id
@@ -1119,6 +1119,18 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
         if (!resp.ok) throw new Error('telegram');
         hit = { buf: Buffer.from(await resp.arrayBuffer()), ext: (f.file_path ?? '').split('.').pop()?.toLowerCase() ?? '' };
         cacheFile(key, hit);
+      }
+      // Голосовое / аудио скачать в MP3 или WAV (?as=mp3|wav): переводим ffmpeg, отдаём файлом
+      const as = String(req.query.as ?? '');
+      if ((as === 'mp3' || as === 'wav') && ['voice', 'audio', 'video_note', 'video'].includes(r.rows[0].kind)) {
+        const out = await ffmpeg(hit.buf, as, as === 'mp3' ? ['-vn', '-c:a', 'libmp3lame', '-b:a', '128k'] : ['-vn', '-c:a', 'pcm_s16le', '-ar', '48000']);
+        const base = String(r.rows[0].file_name || '').replace(/\.[^.]+$/, '') || 'Голосовое ' + req.params.tgId + ' ' + req.params.msgId;
+        return reply
+          .header('Cache-Control', 'private, max-age=3600')
+          .header('X-Content-Type-Options', 'nosniff')
+          .header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(base + '.' + as)}`)
+          .type(as === 'mp3' ? 'audio/mpeg' : 'audio/wav')
+          .send(out);
       }
       const ext = hit.ext;
       const types: Record<string, string> = {
