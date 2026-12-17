@@ -15,7 +15,7 @@ if(t==='light')document.documentElement.setAttribute('data-theme','light')})();
 <script>
 /* Диагностика пустого экрана: ошибки скрипта и зависшая загрузка видны клиенту текстом (старый синтаксис, чтобы работало в любом движке) */
 (function(){
-  function show(t){var r=document.getElementById('root');if(!r||r.getAttribute('data-ok'))return;if(window.__splashHide)window.__splashHide();r.innerHTML='<main style="padding:40px 16px;text-align:center;display:grid;gap:10px;color:#f1ebff;font:14px system-ui,sans-serif"><b style="font-size:17px">Кабинет не открылся</b><div style="opacity:.8;line-height:1.5"></div><div style="opacity:.6;font-size:12px;line-height:1.5">Обновите Telegram до последней версии. На компьютере с Windows также установите или обновите Microsoft Edge WebView2. Если не помогло, отправьте скриншот этого экрана в поддержку.</div></main>';r.querySelector('div').textContent=t}
+  function show(t){var r=document.getElementById('root');if(!r||r.getAttribute('data-ok'))return;if(window.__splashHide)window.__splashHide();r.innerHTML='<main style="padding:40px 16px;text-align:center;display:grid;gap:10px;color:#f1ebff;font:14px system-ui,sans-serif"><b style="font-size:17px">Кабинет не открылся</b><div style="opacity:.8;line-height:1.5"></div><div style="opacity:.6;font-size:12px;line-height:1.5">Проверьте интернет: переключитесь между Wi‑Fi и мобильной сетью, выключите или включите VPN — и нажмите «Повторить». Если не помогло, обновите Telegram (на компьютере с Windows — ещё Microsoft Edge WebView2) и отправьте скриншот этого экрана в поддержку.</div><button type="button" style="margin:6px auto 0;padding:12px 28px;border:0;border-radius:12px;background:#9b5cff;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer" onclick="location.reload()">Повторить</button></main>';r.querySelector('div').textContent=t}
   window.__diag=show;
   window.addEventListener('error',function(e){show('Ошибка: '+(e&&e.message?e.message:'скрипт не загрузился')+(e&&e.filename?' ('+String(e.filename).split('/').pop()+':'+e.lineno+')':''))});
   window.addEventListener('unhandledrejection',function(e){var m=e&&e.reason&&e.reason.message;if(m)show('Ошибка: '+m)});
@@ -23,7 +23,7 @@ if(t==='light')document.documentElement.setAttribute('data-theme','light')})();
   window.__dg={step:'старт',pending:{},err:''};
   setTimeout(function(){var r=document.getElementById('root');if(!r||r.getAttribute('data-ok'))return;var d=window.__dg,p=Object.keys(d.pending);
     var ua=(navigator.userAgent.match(/(Chrome|Edg|Safari|Firefox)\/[\d.]+/g)||[]).join(' ');
-    show('Загрузка длится слишком долго. Этап: '+d.step+(p.length?'. Нет ответа на: '+p.join(', '):'')+(d.err?'. Ошибка: '+d.err:'')+(window.Telegram&&window.Telegram.WebApp?'':'. Скрипт Telegram не загрузился')+'. '+ua)},20000);
+    show('Загрузка длится слишком долго. Этап: '+d.step+(p.length?'. Нет ответа на: '+p.join(', '):'')+(d.err?'. Ошибка: '+d.err:'')+(window.Telegram&&window.Telegram.WebApp?'':'. Скрипт Telegram не загрузился')+'. '+ua)},40000);
 })();
 </script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -595,10 +595,12 @@ function syncClock(iso,t0,t1){
   if(rtt<=SRV.rtt||t1-SRV.at>300000){SRV.skew=sv-(t0+t1)/2;SRV.rtt=rtt;SRV.at=t1}
 }
 /* GET при 502/503/504 или обрыве сети повторяем несколько раз: сервер мог перезапускаться после обновления */
+// Зависший запрос (мобильная сеть «подвисла», ответа нет и ошибки нет) GET обрывается через 10 сек и повторяется
 async function fetchRetry(url,o,get){
   for(let i=0;;i++){
-    try{const r=await fetch(url,o);if(!get||i>=4||![502,503,504].includes(r.status))return r;if(window.__dg)window.__dg.err=url.split('?')[0]+': ответ '+r.status+' (попытка '+(i+1)+')'}
-    catch(e){if(window.__dg)window.__dg.err=url.split('?')[0]+': '+e.message+' (попытка '+(i+1)+')';if(!get||i>=4)throw e}
+    let ac=null,tm=0;if(get&&typeof AbortController!=='undefined'){ac=new AbortController();tm=setTimeout(()=>ac.abort(),10000)}
+    try{const r=await fetch(url,ac?{...o,signal:ac.signal}:o);clearTimeout(tm);if(!get||i>=4||![502,503,504].includes(r.status))return r;if(window.__dg)window.__dg.err=url.split('?')[0]+': ответ '+r.status+' (попытка '+(i+1)+')'}
+    catch(e){clearTimeout(tm);const m=ac&&ac.signal.aborted?'нет ответа 10 сек':e.message;if(window.__dg)window.__dg.err=url.split('?')[0]+': '+m+' (попытка '+(i+1)+')';if(!get||i>=4)throw ac&&ac.signal.aborted?new Error('Нет связи с сервером. Проверьте интернет и попробуйте ещё раз'):e}
     await new Promise(res=>setTimeout(res,1500+i*1000));
   }
 }
