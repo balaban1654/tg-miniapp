@@ -610,10 +610,12 @@ function readHash(){const[,t,sub]=(location.hash||'').split('/');if(!t)return;ta
 window.addEventListener('popstate',()=>{if(!me)return;readHash();showApp()});
 
 /* GET при 502/503/504 или обрыве сети повторяем несколько раз: сервер мог перезапускаться после обновления */
+// Зависший GET (сеть «подвисла»: ни ответа, ни ошибки) обрывается через 20 сек и повторяется
 async function fetchRetry(url,o,get){
   for(let i=0;;i++){
-    try{const r=await fetch(url,o);if(!get||i>=4||![502,503,504].includes(r.status))return r}
-    catch(e){if(!get||i>=4)throw e}
+    let ac=null,tm=0;if(get&&typeof AbortController!=='undefined'){ac=new AbortController();tm=setTimeout(()=>ac.abort(),20000)}
+    try{const r=await fetch(url,ac?{...o,signal:ac.signal}:o);clearTimeout(tm);if(!get||i>=4||![502,503,504].includes(r.status))return r}
+    catch(e){clearTimeout(tm);if(!get||i>=4)throw ac&&ac.signal.aborted?new Error('Нет связи с сервером. Проверьте интернет и попробуйте ещё раз'):e}
     await new Promise(res=>setTimeout(res,1500+i*1000));
   }
 }
@@ -6174,8 +6176,11 @@ async function viewPostbacks(){
   if(!note){note=document.createElement('div');note.id='bootNote';note.setAttribute('role','status');
     note.style.cssText='position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;font:600 15px/1.5 Montserrat,sans-serif;color:#cfc6e6;background:#0b0816;z-index:9999';
     note.textContent='Подключаюсь к серверу…';document.body.append(note)}
-  try{me=await api('/me');note.remove();readHash();showApp()}
+  // Долго нет ответа — честно пишем, что связь плохая и запрос повторяется
+  const slow=setTimeout(()=>{if(note.isConnected)note.textContent='Сервер не отвечает — возможно, плохая связь. Пробую снова… Можно переключить Wi‑Fi / мобильную сеть или VPN.'},15000);
+  try{me=await api('/me');clearTimeout(slow);note.remove();readHash();showApp()}
   catch(e){
+    clearTimeout(slow);
     if(e&&e.message==='auth'){note.remove();return}
     note.textContent=n<1?'Подключаюсь к серверу…':'Сервер обновляется или нет связи. Пробую снова…';
     setTimeout(()=>boot(n+1),3000);
