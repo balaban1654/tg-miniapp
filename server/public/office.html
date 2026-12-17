@@ -2788,17 +2788,15 @@ function ownerCell(r){
 const LEXP_KEY='leads_export';
 function leadsExportCols(o){
   const st=r=>{const role={admin:'Админ',moder:'Модер',streamer:'Стример',analyst:'Аналитик',buyer:'Медиабайер',teamlead:'Тимлидер'};
-    if(r.lead_role&&r.lead_role!=='lead'&&r.lead_role!=='test')return role[r.lead_role]||r.lead_role;return (STATUS[r.stage||r.status]||[r.stage||r.status])[0]+(r.lead_role==='test'?' (тест)':'')};
+    if(r.lead_role&&r.lead_role!=='lead'&&r.lead_role!=='test')return role[r.lead_role]||r.lead_role;return (r.lead_role==='test'?'Тест · ':'')+(STATUS[r.stage||r.status]||[r.stage||r.status])[0]+(r.banned?' ⛔':'')+(r.status==='churned'&&(r.stage||r.status)!=='churned'?' (бот ⛔)':'')};
   const acc=r=>r.old_pocket?'прежний аккаунт':r.is_tester?'Доступ: '+lroleName(r.lead_role):(r.access||r.status==='ftd'||r.status==='active')?'Доступ: Лид':'Нет';
   const isStaff=r=>r.lead_role&&r.lead_role!=='lead'&&r.lead_role!=='test';
   return[
     {k:'date',n:'Пришёл',t:'date',v:r=>r.status_at||r.created_at},
-    {k:'name',n:'Имя',v:r=>r.first_name||''},
-    {k:'user',n:'Ник Telegram',v:r=>r.username?'@'+r.username:''},
+    {k:'name',n:'Имя / ТГ',v:r=>[r.first_name,r.username?(r.first_name?'(@'+r.username+')':'@'+r.username):''].filter(Boolean).join(' ')},
     {k:'tg',n:'Telegram ID',t:'id',v:r=>String(r.tg_id)},
     {k:'pocket',n:'Pocket ID',t:'id',v:r=>r.trader_id?String(r.trader_id):''},
     {k:'status',n:'Статус',v:st},
-    {k:'blocked',n:'Блокировка',v:r=>[r.status==='churned'?'заблокировал бота':'',r.banned?'заблокирован командой':''].filter(Boolean).join(', ')},
     ...(me.role==='admin'?[{k:'access',n:'Доступ',v:acc}]:[]),
     ...(o.showOwner?[{k:'owner',n:'Владелец',v:r=>r.owner_name||'не закреплён'}]:[]),
     {k:'link',n:'Ссылка',v:r=>r.link_slug||''},
@@ -2820,7 +2818,7 @@ function leadsExportDialog(rows,o){
   const err=el('div',{class:'err',role:'alert'});
   const fmtBtns=el('div',{style:'display:flex;gap:8px;flex-wrap:wrap'});
   const drawFmt=()=>fmtBtns.replaceChildren(...[['xlsx','Excel (.xlsx)'],['csv','CSV (.csv)']].map(([v,t])=>el('button',{type:'button',class:'btn s'+(fmt===v?'':' o'),'aria-pressed':String(fmt===v),onclick:()=>{fmt=v;drawFmt()}},t)));drawFmt();
-  const boxes=el('div',{style:'display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 14px'});
+  const boxes=el('div',{style:'display:flex;flex-direction:column;gap:6px'});
   const drawBoxes=()=>boxes.replaceChildren(...cols.map(c=>{const cb=el('input',{type:'checkbox',style:'width:auto;margin:0'});cb.checked=on.has(c.k);cb.onchange=()=>{cb.checked?on.add(c.k):on.delete(c.k)};
     return el('label',{style:'display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:400'},cb,c.n)}));drawBoxes();
   const all=v=>{on.clear();if(v)cols.forEach(c=>on.add(c.k));drawBoxes()};
@@ -2836,7 +2834,7 @@ function leadsExportDialog(rows,o){
     el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Выгрузка лидов'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
     el('div',{class:'mut sm'},'Строк: '+rows.length+' — как в таблице сейчас (период '+o.period+', фильтры и сортировка).'),
     el('div',{class:'lc-field'},el('label',{},'Формат'),fmtBtns),
-    el('div',{class:'lc-field'},el('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:8px'},el('label',{},'Колонки'),
+    el('div',{class:'lc-field'},el('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:8px'},el('label',{},'Колонки — как в таблице, по порядку'),
       el('span',{style:'display:flex;gap:6px'},el('button',{class:'btn o s',type:'button',onclick:()=>all(true)},'Все'),el('button',{class:'btn o s',type:'button',onclick:()=>all(false)},'Снять все'))),boxes),
     el('div',{class:'mut sm'},'Выбор запомнится на следующий раз.'),err,
     el('div',{style:'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),el('button',{class:'btn',type:'button',onclick:go,disabled:rows.length?null:''},'Скачать'))));
