@@ -2784,6 +2784,121 @@ function ownerCell(r){
   };
   show();return td;
 }
+// Выгрузка «Лидов» в Excel (.xlsx) или CSV: строки как на экране (фильтры и сортировка), колонки — галочками; выбор помнится в браузере
+const LEXP_KEY='leads_export';
+function leadsExportCols(o){
+  const st=r=>{const role={admin:'Админ',moder:'Модер',streamer:'Стример',analyst:'Аналитик',buyer:'Медиабайер',teamlead:'Тимлидер'};
+    if(r.lead_role&&r.lead_role!=='lead'&&r.lead_role!=='test')return role[r.lead_role]||r.lead_role;return (STATUS[r.stage||r.status]||[r.stage||r.status])[0]+(r.lead_role==='test'?' (тест)':'')};
+  const acc=r=>r.old_pocket?'прежний аккаунт':r.is_tester?'Доступ: '+lroleName(r.lead_role):(r.access||r.status==='ftd'||r.status==='active')?'Доступ: Лид':'Нет';
+  const isStaff=r=>r.lead_role&&r.lead_role!=='lead'&&r.lead_role!=='test';
+  return[
+    {k:'date',n:'Пришёл',t:'date',v:r=>r.status_at||r.created_at},
+    {k:'name',n:'Имя',v:r=>r.first_name||''},
+    {k:'user',n:'Ник Telegram',v:r=>r.username?'@'+r.username:''},
+    {k:'tg',n:'Telegram ID',t:'id',v:r=>String(r.tg_id)},
+    {k:'pocket',n:'Pocket ID',t:'id',v:r=>r.trader_id?String(r.trader_id):''},
+    {k:'status',n:'Статус',v:st},
+    {k:'blocked',n:'Блокировка',v:r=>[r.status==='churned'?'заблокировал бота':'',r.banned?'заблокирован командой':''].filter(Boolean).join(', ')},
+    ...(me.role==='admin'?[{k:'access',n:'Доступ',v:acc}]:[]),
+    ...(o.showOwner?[{k:'owner',n:'Владелец',v:r=>r.owner_name||'не закреплён'}]:[]),
+    {k:'link',n:'Ссылка',v:r=>r.link_slug||''},
+    ...(me.role==='streamer'?[]:[{k:'ftd',n:'FTD',t:'usd',v:r=>r.ftd_amount!=null&&!isStaff(r)?Number(r.ftd_amount):null}]),
+    {k:'deps',n:me.role==='streamer'?'Депозит':'Депозиты',t:'usd',v:r=>Number(r.deposits||0)},
+    ...(o.showComm?[{k:'comm',n:'Комиссия',t:'usd',v:r=>Number(r.commission||0)}]:[])];
+}
+function leadsExportDialog(rows,o){
+  document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
+  const cols=leadsExportCols(o);
+  let saved={};try{saved=JSON.parse(localStorage.getItem(LEXP_KEY)||'{}')||{}}catch{}
+  const on=new Set(Array.isArray(saved.cols)?saved.cols.filter(k=>cols.some(c=>c.k===k)):cols.map(c=>c.k));
+  if(!on.size)cols.forEach(c=>on.add(c.k));
+  let fmt=saved.fmt==='csv'?'csv':'xlsx';
+  const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});
+  const close=()=>{ov.remove();document.removeEventListener('keydown',onKey)};
+  const onKey=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',onKey);
+  ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});
+  const err=el('div',{class:'err',role:'alert'});
+  const fmtBtns=el('div',{style:'display:flex;gap:8px;flex-wrap:wrap'});
+  const drawFmt=()=>fmtBtns.replaceChildren(...[['xlsx','Excel (.xlsx)'],['csv','CSV (.csv)']].map(([v,t])=>el('button',{type:'button',class:'btn s'+(fmt===v?'':' o'),'aria-pressed':String(fmt===v),onclick:()=>{fmt=v;drawFmt()}},t)));drawFmt();
+  const boxes=el('div',{style:'display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 14px'});
+  const drawBoxes=()=>boxes.replaceChildren(...cols.map(c=>{const cb=el('input',{type:'checkbox',style:'width:auto;margin:0'});cb.checked=on.has(c.k);cb.onchange=()=>{cb.checked?on.add(c.k):on.delete(c.k)};
+    return el('label',{style:'display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:400'},cb,c.n)}));drawBoxes();
+  const all=v=>{on.clear();if(v)cols.forEach(c=>on.add(c.k));drawBoxes()};
+  const go=()=>{err.textContent='';
+    const use=cols.filter(c=>on.has(c.k));if(!use.length){err.textContent='Отметьте хотя бы одну колонку';return}
+    try{localStorage.setItem(LEXP_KEY,JSON.stringify({fmt,cols:use.map(c=>c.k)}))}catch{}
+    const name='Лиды '+o.period+'.'+fmt;
+    const blob=fmt==='csv'?leadsCsv(use,rows):leadsXlsx(use,rows);
+    const a=el('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    close();toast('Файл «'+name+'» скачан: '+rows.length+' строк');
+  };
+  ov.append(el('div',{class:'lc',style:'width:min(560px,100%)'},
+    el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Выгрузка лидов'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
+    el('div',{class:'mut sm'},'Строк: '+rows.length+' — как в таблице сейчас (период '+o.period+', фильтры и сортировка).'),
+    el('div',{class:'lc-field'},el('label',{},'Формат'),fmtBtns),
+    el('div',{class:'lc-field'},el('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:8px'},el('label',{},'Колонки'),
+      el('span',{style:'display:flex;gap:6px'},el('button',{class:'btn o s',type:'button',onclick:()=>all(true)},'Все'),el('button',{class:'btn o s',type:'button',onclick:()=>all(false)},'Снять все'))),boxes),
+    el('div',{class:'mut sm'},'Выбор запомнится на следующий раз.'),err,
+    el('div',{style:'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),el('button',{class:'btn',type:'button',onclick:go,disabled:rows.length?null:''},'Скачать'))));
+  document.body.append(ov);
+}
+// Дата/время по Киеву для выгрузки: [ДД.ММ.ГГГГ ЧЧ:ММ, серийный номер Excel]
+const LEXP_DF=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function lexpDate(v){if(!v)return null;const d=new Date(v);if(isNaN(d))return null;const p={};LEXP_DF.formatToParts(d).forEach(x=>p[x.type]=x.value);
+  const serial=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute)/864e5+25569;return{t:p.day+'.'+p.month+'.'+p.year+' '+p.hour+':'+p.minute,serial}}
+function leadsCsv(use,rows){
+  const q=v=>{v=v==null?'':String(v);return /[";\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const cell=(c,r)=>{const v=c.v(r);if(c.t==='date'){const d=lexpDate(v);return d?d.t:''}if(c.t==='usd')return v==null?'':String(Math.round(v*100)/100).replace('.',',');return v};
+  const lines=[use.map(c=>q(c.n)).join(';'),...rows.map(r=>use.map(c=>q(cell(c,r))).join(';'))];
+  return new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+}
+function leadsXlsx(use,rows){
+  const x=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[m]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+  const colL=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s};
+  const str=(ref,v,st)=>'<c r="'+ref+'" t="inlineStr"'+(st?' s="'+st+'"':'')+'><is><t xml:space="preserve">'+x(v)+'</t></is></c>';
+  const width=use.map(c=>c.n.length);
+  const head='<row r="1">'+use.map((c,i)=>str(colL(i)+'1',c.n,1)).join('')+'</row>';
+  const body=rows.map((r,ri)=>{const n=ri+2;return'<row r="'+n+'">'+use.map((c,i)=>{const ref=colL(i)+n,v=c.v(r);
+    if(c.t==='date'){const d=lexpDate(v);if(!d)return'';width[i]=Math.max(width[i],16);return'<c r="'+ref+'" s="2"><v>'+d.serial+'</v></c>'}
+    if(c.t==='usd'){if(v==null||isNaN(v))return'';width[i]=Math.max(width[i],10);return'<c r="'+ref+'" s="3"><v>'+(Math.round(v*100)/100)+'</v></c>'}
+    if(v==null||v==='')return'';const sv=String(v);width[i]=Math.max(width[i],sv.length);
+    if(c.t==='id'&&/^\d{1,15}$/.test(sv))return'<c r="'+ref+'" s="4"><v>'+sv+'</v></c>';
+    return str(ref,sv)}).join('')+'</row>'}).join('');
+  const last=colL(use.length-1)+(rows.length+1);
+  const sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    +'<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+    +'<cols>'+width.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.min(60,Math.max(8,w+3))+'" customWidth="1"/>').join('')+'</cols>'
+    +'<sheetData>'+head+body+'</sheetData><autoFilter ref="A1:'+last+'"/></worksheet>';
+  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<numFmts count="2"><numFmt numFmtId="164" formatCode="dd.mm.yyyy hh:mm"/><numFmt numFmtId="165" formatCode="&quot;$&quot;#,##0.00"/></numFmts>'
+    +'<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+    +'<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8E2FF"/></patternFill></fill></fills>'
+    +'<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+    +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+    +'<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
+    +'<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'
+    +'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  const files=[
+    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Лиды" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">\'Лиды\'!$A$1:$'+last.replace(/(\d+)$/,'$$$1')+'</definedName></definedNames></workbook>'],
+    ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml',styles],['xl/worksheets/sheet1.xml',sheet]];
+  return new Blob([zipStore(files)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+// Простой ZIP без сжатия (для .xlsx)
+function zipStore(files){
+  const T=zipStore.t||(zipStore.t=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})());
+  const crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=T[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const u16=(a,o,v)=>{a[o]=v&255;a[o+1]=(v>>>8)&255},u32=(a,o,v)=>{u16(a,o,v&0xFFFF);u16(a,o+2,(v>>>16)&0xFFFF)};
+  for(const[name,text]of files){const nb=enc.encode(name),data=enc.encode(text),c=crc(data);
+    const h=new Uint8Array(30+nb.length);u32(h,0,0x04034b50);u16(h,4,20);u16(h,6,0x800);u16(h,8,0);u16(h,10,0);u16(h,12,0x21);u32(h,14,c);u32(h,18,data.length);u32(h,22,data.length);u16(h,26,nb.length);u16(h,28,0);h.set(nb,30);
+    const ce=new Uint8Array(46+nb.length);u32(ce,0,0x02014b50);u16(ce,4,20);u16(ce,6,20);u16(ce,8,0x800);u16(ce,10,0);u16(ce,12,0);u16(ce,14,0x21);u32(ce,16,c);u32(ce,20,data.length);u32(ce,24,data.length);u16(ce,28,nb.length);u32(ce,42,off);ce.set(nb,46);
+    parts.push(h,data);cen.push(ce);off+=h.length+data.length}
+  const cs=cen.reduce((s,a)=>s+a.length,0),e=new Uint8Array(22);u32(e,0,0x06054b50);u16(e,8,files.length);u16(e,10,files.length);u32(e,12,cs);u32(e,16,off);
+  return new Blob([...parts,...cen,e]);
+}
 async function viewLeads(){
   dxReg.length=0;
   const rg=dxCur();
@@ -2814,7 +2929,9 @@ async function viewLeads(){
       unownedBtn.disabled=true;try{const r=await api('/leads/unowned/assign',{method:'POST'});toast('Раздано лидов: '+r.assigned);render({soft:true})}catch(x){toast(x.message);unownedBtn.disabled=false}}}).catch(()=>{});
   const bar=el('div',{class:'lf'},q,sel(Object.entries(STATUS).map(([k,v])=>[k,v[0]]),'status','Все статусы'),
     sel(links.map(x=>[x,x]),'link','Все ссылки'),showOwner?sel([['none','Не закреплён'],...owners],'owner','Все владельцы'):null,sel(SORTS,'sort'),
-    el('button',{class:'btn o s',type:'button',onclick:()=>{Object.assign(F,{q:'',status:'',link:'',owner:'',sort:'new'});render()}},'Сбросить'),unownedBtn,misBtn);
+    el('button',{class:'btn o s',type:'button',onclick:()=>{Object.assign(F,{q:'',status:'',link:'',owner:'',sort:'new'});render()}},'Сбросить'),
+    el('button',{class:'btn o s',type:'button',title:'Скачать таблицу по выбранным фильтрам (Excel или CSV)',onclick:()=>leadsExportDialog(expRows,{showOwner,showComm,period:rg.from===rg.to?fmtD(rg.from):fmtD(rg.from)+'-'+fmtD(rg.to)})},svgIcon('<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',15),' Выгрузить'),unownedBtn,misBtn);
+  let expRows=[];const fmtD=x=>x.split('-').reverse().join('.');
   const holder=el('div',{});const cnt=el('span',{class:'mut'},'');const tots=el('div',{class:'pb-tots',style:'margin:0'});
   const draw=()=>{
     const qq=F.q.trim().toLowerCase().replace(/^@/,'');
@@ -2836,6 +2953,7 @@ async function viewLeads(){
     const blockedRows=byDate?leadRows0.filter(r=>!isStaff(r)&&r.status==='churned'):[];
     const leadRows=blockedRows.length?leadRows0.filter(r=>!blockedRows.includes(r)):leadRows0;
     const sorted=[...(F.staffOpen?staffRows:[]),...leadRows,...blockedRows];
+    expRows=sorted;
     const cutTd=v=>el('td',{class:'cut',title:v},v);
     // Имя и ник в одной колонке: имя как раньше, ник Telegram мелко под ним
     const nameTd=r=>{const nm=r.first_name||(r.username?'':'—'),un=r.username?'@'+r.username:'';
