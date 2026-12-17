@@ -1122,6 +1122,15 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
       }
       // Голосовое / аудио скачать в MP3 или WAV (?as=mp3|wav): переводим ffmpeg, отдаём файлом
       const as = String(req.query.as ?? '');
+      if (as === 'orig') {
+        const base = String(r.rows[0].file_name || '').replace(/\.[^.]+$/, '') || ({ voice: 'Голосовое', audio: 'Аудио', video: 'Видео', video_note: 'Кружок' } as Record<string, string>)[r.rows[0].kind] + ' ' + req.params.tgId + ' ' + req.params.msgId;
+        return reply
+          .header('Cache-Control', 'private, max-age=3600')
+          .header('X-Content-Type-Options', 'nosniff')
+          .header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(base + '.' + (hit.ext || 'bin'))}`)
+          .type('application/octet-stream')
+          .send(hit.buf);
+      }
       if ((as === 'mp3' || as === 'wav') && ['voice', 'audio', 'video_note', 'video'].includes(r.rows[0].kind)) {
         const out = await ffmpeg(hit.buf, as, as === 'mp3' ? ['-vn', '-c:a', 'libmp3lame', '-b:a', '128k'] : ['-vn', '-c:a', 'pcm_s16le', '-ar', '48000']);
         const base = String(r.rows[0].file_name || '').replace(/\.[^.]+$/, '') || 'Голосовое ' + req.params.tgId + ' ' + req.params.msgId;
