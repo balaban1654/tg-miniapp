@@ -3349,7 +3349,6 @@ async function pcodesBody(){
   const draw=async()=>{
     stop();
     let st;try{st=await api('/pcodes/status')}catch(x){root.replaceChildren(el('div',{class:'err'},x.message));return}
-    if(st.actor){root.replaceChildren(el('div',{class:'card mut'},'В режиме «как сотрудник» коды Pocket не открываются. Вернитесь к себе.'));return}
     if(!st.key){root.replaceChildren(el('div',{class:'card mut'},'На сервере ещё не задан ключ шифрования — раздел заработает после следующей выкладки.'));return}
     if(!st.open)return drawLocked(st);
     return drawOpen();
@@ -3362,7 +3361,7 @@ async function pcodesBody(){
     inp.addEventListener('input',()=>{const v=inp.value.replace(/\D/g,'');if(v.length===6&&/^\d+$/.test(inp.value.replace(/\s/g,'')))go()});
     root.replaceChildren(el('div',{class:'card',style:'display:grid;gap:12px;max-width:460px'},
       el('h3',{style:'font-size:17px'},'🔒 Коды закрыты'),
-      st.totp?el('div',{class:'mut'},'Введите код из аутентификатора Office — тот же, что при входе. Коды откроются на 10 минут.'):el('div',{class:'mut'},'Чтобы открыть коды, включите двухфакторную защиту Office.'),
+      st.totp?el('div',{class:'mut'},st.actor?'Вы смотрите как сотрудник: введите свой код из аутентификатора Office ('+st.actor+'). Откроются коды, которые видит сотрудник, на 10 минут.':'Введите код из аутентификатора Office — тот же, что при входе. Коды откроются на 10 минут.'):el('div',{class:'mut'},'Чтобы открыть коды, включите двухфакторную защиту Office.'),
       st.totp?el('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'},inp,el('button',{class:'btn',type:'button',onclick:go},'Открыть')):el('div',{},el('button',{class:'btn',type:'button',onclick:()=>twofaDialog(false,()=>draw())},'Включить 2FA')),err));
     if(st.totp)setTimeout(()=>inp.focus(),50);
   };

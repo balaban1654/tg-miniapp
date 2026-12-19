@@ -13,7 +13,9 @@ import { COOKIE, type Role } from './auth.js';
 const UNLOCK_MS = 10 * 60_000;
 const unlocked = new Map<string, number>();
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-const keyOf = (req: FastifyRequest) => (req.staff ? req.staff.id + ':' + sha(String(req.cookies[COOKIE] ?? '')) : '');
+// Кто на самом деле за клавиатурой: в режиме «как сотрудник» — админ (открывает своим кодом, в журнал пишется он)
+const realId = (req: FastifyRequest) => req.staff!.actor?.id ?? req.staff!.id;
+const keyOf = (req: FastifyRequest) => (req.staff ? realId(req) + ':' + sha(String(req.cookies[COOKIE] ?? '')) : '');
 
 function encKey(): Buffer | null {
   const k = process.env.CODES_KEY ?? '';
@@ -97,13 +99,15 @@ export function parseImport(text: string): Parsed[] {
 type CheckCode = (st: { id: number; totp_secret: string; totp_last: unknown }, code: string) => Promise<{ ok: boolean; recovery: boolean }>;
 
 export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]) => any, checkCode: CheckCode): Promise<void> {
-  const log = (codeId: number | null, staffId: number, action: string, label = '') =>
+  const logRaw = (codeId: number | null, staffId: number, action: string, label = '') =>
     db.query('INSERT INTO pocket_code_log (code_id, staff_id, action, label) VALUES ($1,$2,$3,$4)', [codeId, staffId, action, label.slice(0, 200)]).catch(() => {});
+  /** В журнал — настоящий человек; в режиме «как сотрудник» с пометкой, чьими глазами смотрел */
+  const log = (codeId: number | null, req: FastifyRequest, action: string, label = '') =>
+    logRaw(codeId, realId(req), action, (label + (req.staff!.actor ? ' (как ' + req.staff!.name + ')' : '')).trim());
   const ROLES: Role[] = ['admin', 'teamlead', 'streamer'];
   const isOpen = (req: FastifyRequest) => (unlocked.get(keyOf(req)) ?? 0) > Date.now();
   /** Общая проверка: не режим «как сотрудник», ключ шифрования есть, коды открыты кодом Office */
   const gate = async (req: FastifyRequest, reply: FastifyReply) => {
-    if (req.staff!.actor) return reply.code(403).send({ error: 'В режиме «как сотрудник» коды Pocket не открываются. Вернитесь к себе.' });
     if (!encKey()) return reply.code(503).send({ error: 'На сервере не задан ключ шифрования (CODES_KEY)' });
     if (!isOpen(req)) return reply.code(403).send({ error: 'Коды закрыты: введите код из аутентификатора Office', code: 'locked' });
   };
@@ -111,20 +115,19 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
   app.get('/pcodes/status', { preHandler: need(...ROLES) }, async (req) => {
     const me = req.staff!;
     const until = unlocked.get(keyOf(req)) ?? 0;
-    return { open: !me.actor && until > Date.now(), left: Math.max(0, Math.round((until - Date.now()) / 1000)), totp: me.totp, actor: !!me.actor, key: !!encKey() };
+    const totp = me.actor ? !!(await db.query('SELECT 1 FROM staff WHERE id = $1 AND totp_secret IS NOT NULL', [me.actor.id])).rowCount : me.totp;
+    return { open: until > Date.now(), left: Math.max(0, Math.round((until - Date.now()) / 1000)), totp, actor: me.actor ? me.actor.name : null, key: !!encKey() };
   });
 
   app.post('/pcodes/unlock', { preHandler: need(...ROLES) }, async (req, reply) => {
-    const me = req.staff!;
-    if (me.actor) return reply.code(403).send({ error: 'В режиме «как сотрудник» коды Pocket не открываются. Вернитесь к себе.' });
-    const st = (await db.query('SELECT id, totp_secret, totp_last FROM staff WHERE id = $1', [me.id])).rows[0];
+    const st = (await db.query('SELECT id, totp_secret, totp_last FROM staff WHERE id = $1', [realId(req)])).rows[0];
     if (!st?.totp_secret) return reply.code(400).send({ error: 'Сначала включите двухфакторную защиту Office (Профиль → Двухфакторная защита)' });
     const code = String(((req.body ?? {}) as Record<string, unknown>).code ?? '').trim().slice(0, 20);
     const r = await checkCode(st, code);
-    if (!r.ok) { await log(null, me.id, 'fail'); return reply.code(401).send({ error: 'Неверный код. Возьмите новый код в аутентификаторе Office' }); }
+    if (!r.ok) { await log(null, req, 'fail'); return reply.code(401).send({ error: 'Неверный код. Возьмите новый код в аутентификаторе Office' }); }
     unlocked.set(keyOf(req), Date.now() + UNLOCK_MS);
     for (const [k, t] of unlocked) if (t < Date.now()) unlocked.delete(k);
-    await log(null, me.id, 'unlock');
+    await log(null, req, 'unlock');
     return { ok: true, left: UNLOCK_MS / 1000 };
   });
 
@@ -159,12 +162,12 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
 
   app.post<{ Params: { id: string } }>('/pcodes/:id/copied', { preHandler: [need(...ROLES), gate] }, async (req) => {
     const r = (await db.query('SELECT label FROM pocket_codes WHERE id = $1', [Number(req.params.id)])).rows[0];
-    if (r) await log(Number(req.params.id), req.staff!.id, 'copy', r.label);
+    if (r) await log(Number(req.params.id), req, 'copy', r.label);
     return { ok: true };
   });
   // Тимлид раскрыл «Другие команды» — в журнал
   app.post('/pcodes/others', { preHandler: [need('teamlead'), gate] }, async (req) => {
-    await log(null, req.staff!.id, 'others');
+    await log(null, req, 'others');
     return { ok: true };
   });
 
@@ -187,7 +190,7 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
         `INSERT INTO pocket_codes (label, secret_enc, algo, digits, period, staff_id, created_by, sort)
          VALUES ($1,$2,$3,$4,$5,$6,$7, coalesce((SELECT max(sort) + 1 FROM pocket_codes), 0)) RETURNING id`,
         [l, encrypt(it.secret), it.algo, it.digits, it.period, items.length === 1 ? staffId : null, req.staff!.id]);
-      await log(r.rows[0].id, req.staff!.id, 'add', l);
+      await log(r.rows[0].id, req, 'add', l);
       added.push(l);
     }
     return { ok: true, added };
@@ -214,13 +217,13 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
       if (i >= 0 && j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; for (let k = 0; k < list.length; k++) await db.query('UPDATE pocket_codes SET sort = $2 WHERE id = $1', [list[k], k]); }
     }
     if (sets.length) await db.query(`UPDATE pocket_codes SET ${sets.join(', ')} WHERE id = $1`, vals);
-    if (sets.length) await log(id, req.staff!.id, b.secret ? 'secret' : 'edit', String(b.label ?? cur.label));
+    if (sets.length) await log(id, req, b.secret ? 'secret' : 'edit', String(b.label ?? cur.label));
     return { ok: true };
   });
 
   app.delete<{ Params: { id: string } }>('/pcodes/:id', { preHandler: [need('admin'), gate] }, async (req) => {
     const r = (await db.query('DELETE FROM pocket_codes WHERE id = $1 RETURNING label', [Number(req.params.id)])).rows[0];
-    if (r) await log(null, req.staff!.id, 'delete', r.label);
+    if (r) await log(null, req, 'delete', r.label);
     return { ok: true };
   });
 
