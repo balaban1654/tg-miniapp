@@ -110,7 +110,7 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
   /** В журнал — настоящий человек; в режиме «как сотрудник» с пометкой, чьими глазами смотрел */
   const log = (codeId: number | null, req: FastifyRequest, action: string, label = '') =>
     logRaw(codeId, realId(req), action, (label + (req.staff!.actor ? ' (как ' + req.staff!.name + ')' : '')).trim());
-  const ROLES: Role[] = ['admin', 'teamlead', 'streamer'];
+  const ROLES: Role[] = ['admin', 'teamlead', 'streamer', 'analyst'];
   const isOpen = async (req: FastifyRequest) => (await openUntil(req)) > Date.now();
   /** Общая проверка: не режим «как сотрудник», ключ шифрования есть, коды открыты кодом Office */
   const gate = async (req: FastifyRequest, reply: FastifyReply) => {
