@@ -3378,8 +3378,8 @@ async function pcodesBody(){
       const t0=Date.now()+r.left*1000;
       items.push({ring,end:t0,period:r.period||30});
       return el('div',{class:'pc-card'},
-        el('div',{class:'pc-top'},el('div',{style:'min-width:0'},el('div',{class:'pc-lbl',title:r.label},r.label),el('div',{class:'mut sm'},r.staff_name||'не назначен'))),
-        el('div',{class:'pc-bot'},codeEl,el('span',{style:'display:flex;align-items:center;gap:6px'},isAdmin?el('span',{class:'pc-act'},el('button',{type:'button',title:'Выше',onclick:()=>move(r,'up')},'↑'),el('button',{type:'button',title:'Ниже',onclick:()=>move(r,'down')},'↓'),el('button',{type:'button',title:'Изменить',onclick:()=>editDialog(r)},svgIcon(PENCIL,14)),el('button',{type:'button',title:'Удалить',onclick:()=>del(r)},svgIcon(TRASH,14))):null,ring)));
+        el('div',{class:'pc-top'},el('div',{style:'min-width:0'},el('div',{class:'pc-lbl',title:r.label},r.label),el('div',{class:'mut sm'},r.staff_name||'не назначен')),isAdmin?el('span',{class:'pc-act'},el('button',{type:'button',title:'Выше',onclick:()=>move(r,'up')},'↑'),el('button',{type:'button',title:'Ниже',onclick:()=>move(r,'down')},'↓'),el('button',{type:'button',title:'Изменить',onclick:()=>editDialog(r)},svgIcon(PENCIL,14)),el('button',{type:'button',title:'Удалить',onclick:()=>del(r)},svgIcon(TRASH,14))):null),
+        el('div',{class:'pc-bot'},codeEl,ring));
     };
     const ql=q.trim().toLowerCase();
     const rows=d.rows.filter(r=>!ql||[r.label,r.staff_name,r.team_name].some(v=>v&&String(v).toLowerCase().includes(ql)));
