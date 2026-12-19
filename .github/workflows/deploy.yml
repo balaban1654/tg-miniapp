@@ -62,6 +62,14 @@ jobs:
             chmod 600 /var/backups/hunter/before-change_*.sql.gz
             ls -lh /var/backups/hunter | tail -5'
 
+      # Ключ шифрования «Кодов Pocket»: создаётся один раз на сервере в .env (в репозитории его нет), дальше не меняется
+      - name: Ключ шифрования кодов (один раз)
+        run: |
+          ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" '
+            cd /opt/hunter && touch .env && chmod 600 .env
+            [ -s .env ] && [ -n "$(tail -c1 .env)" ] && echo >> .env
+            grep -q "^CODES_KEY=" .env || { K=$(head -c 32 /dev/urandom | od -An -tx1 | tr -dc 0-9a-f); echo "CODES_KEY=$K" >> .env; echo "Ключ кодов создан"; }'
+
       - name: Запуск приложения
         run: |
           ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \

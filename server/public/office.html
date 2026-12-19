@@ -217,6 +217,7 @@ th.n{text-align:right}
 .lc-dot{width:10px;height:10px;border-radius:50%;background:var(--line);margin-top:6px;flex:none}.lc-step.done .lc-dot{background:var(--ok)}
 .lc-total{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
 .lc-list{display:grid;gap:6px}.lc-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px}
+.pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}.pc-card{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:8px}.pc-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.pc-top>div{flex:1 1 auto;min-width:0}.pc-card>*{min-width:0}.pc-lbl{display:block;font-weight:700;overflow-wrap:anywhere;line-height:1.3}.pc-act{display:flex;gap:2px;flex:none}.pc-act button{background:none;border:0;color:var(--mut);cursor:pointer;padding:2px 5px;border-radius:6px;display:inline-grid;place-items:center}.pc-act button:hover{color:var(--fg);background:var(--card2)}.pc-bot{display:flex;justify-content:space-between;align-items:center}.pc-code{background:none;border:0;padding:0;font:700 28px/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;color:var(--acc2);cursor:copy}.pc-code:hover{color:var(--fg)}.pc-ring{--p:1;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--mut);background:radial-gradient(var(--card) 58%,transparent 60%),conic-gradient(var(--acc) calc(var(--p)*360deg),var(--card2) 0)}.pc-ring.low{color:var(--bad);background:radial-gradient(var(--card) 58%,transparent 60%),conic-gradient(var(--bad) calc(var(--p)*360deg),var(--card2) 0)}.pc-h{font-weight:700;color:var(--mut);font-size:13px;text-transform:uppercase;letter-spacing:.5px}
 .dlm{position:relative;display:inline-block}.dlm-btn{background:none;border:0;padding:0;font:inherit;cursor:pointer}.dlm-list{position:absolute;left:0;top:calc(100% + 4px);z-index:20;display:flex;flex-direction:column;min-width:130px;background:var(--card,#1d1530);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.35)}.dlm-list[hidden]{display:none}.dlm-list a{padding:7px 10px;border-radius:7px;color:inherit;text-decoration:none;white-space:nowrap}.dlm-list a:hover{background:rgba(155,108,255,.18)}
 .lf{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.lf input{flex:1 1 220px;min-width:0;width:auto}.lf select{width:auto;flex:1 1 150px;max-width:100%;min-width:0}
 .lc-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
@@ -603,7 +604,7 @@ const ROLE={admin:'Админ',teamlead:'Тимлидер',streamer:'Стрим�
 const STATUS={new:['Новый','p-pur'],registered:['Регистрация','ev-reg'],ftd:['FTD','ev-ftd'],active:['Активный','ev-dep'],churned:['Отвал','p-bad']};
 let me=null,tab='home';
 /* Адрес страницы: у каждого раздела своя ссылка (#/leads, #/acc/review), при обновлении остаёмся на месте */
-const STAFF_TABS=['team','links','erp','tasks','review','why','depb','bonus','exp'];
+const STAFF_TABS=['team','links','erp','pcodes','tasks','review','why','depb','bonus','exp'];
 const ACC_TABS=['sum','roi','review','bonus','depb','pay','exp','why','plan','team','form'];
 function hashPath(){return '/'+tab+(tab==='acc'?'/'+accState.tab:tab==='plans'?'/'+plansState.tab:tab==='staff'?'/'+staffState.tab:'')}
 function pushHash(){const h='#'+hashPath();if(location.hash!==h)history.pushState(null,'',h)}
@@ -775,7 +776,8 @@ const ICONS={
   mytasks:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
   ltasks:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
   connect:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
-  newsig:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'};
+  newsig:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  pcodes:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>'};
 const icon=k=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('width','18');s.setAttribute('height','18');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','2');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');s.innerHTML=ICONS[k]||'';return s};
 /** Строка с именем. У админа (и пока он смотрит глазами сотрудника) это выбор: «смотреть Office как» любой сотрудник */
 async function actAs(id){try{await api('/act-as',{method:'POST',body:{staff_id:id}});location.hash='#/home';location.reload()}catch(x){toast(x.message)}}
@@ -855,7 +857,7 @@ function navItemsFor(role){
   if(role==='admin')items.splice(1,0,['signals','Сигналы']);
   if(role==='analyst'){items.length=0;items.push(['newsig','Новый сигнал'],['signals','Сигналы'])}
   if(role==='admin')items.push(['push','Пуши'],['media','Медиа'],['shop','Магазин'],['pb','Постбеки']);
-  if(role==='streamer')items.splice(items.length,0,['signals','Сигналы'],['shifts','Смены и отчёты'],['mytasks','Мои задачи']);
+  if(role==='streamer')items.splice(items.length,0,['signals','Сигналы'],['shifts','Смены и отчёты'],['mytasks','Мои задачи'],['pcodes','Коды Pocket']);
   if(role==='admin'){items.splice(items.findIndex(x=>x[0]==='push'),0,['acc','Бухгалтерия']);items.splice(1,0,['plans','Планы и задачи'])}
   if(role==='admin'||role==='teamlead')items.splice(items.findIndex(x=>x[0]==='leads')+1,0,['connect','Подключение']);
   if(role==='admin')items.splice(items.findIndex(x=>x[0]==='connect')+1,0,['newsig','Новый сигнал']);
@@ -1143,6 +1145,7 @@ async function render(opt){
     else if(tab==='acc')put(await viewAcc());
     else if(tab==='plans')put(await viewPlans());
     else if(tab==='mytasks')put(await viewMyTasks());
+    else if(tab==='pcodes')put([el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Коды Pocket')),...await pcodesBody()]);
     else if(tab==='ltasks')put([el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Задачи')),...await leadTasksBody(async()=>{await refreshLeadPending();render({soft:true})})]);
   }catch(x){if(x.message!=='auth'&&seq===renderSeq)m.replaceChildren(el('div',{class:'err'},x.message))}
   if(seq!==renderSeq)return;
@@ -3176,7 +3179,7 @@ async function viewStaff(){
   // Цифры у вкладок тимлида: задачи (свои открытые + выполненные командой), отчёты на проверке, причины без решения
   const countWhy=refreshLeadPending,countTasks=refreshLeadPending;
   await refreshLeadPending();
-  const tabsList=()=>[['team',isAdmin?'Сотрудники':'Моя команда'],...(canLinks?[['links','Ссылки'],['erp','ERP']]:[]),...(lead?[['review','Отчёты'],['why','Причины по сменам'],['depb','Бонусы за додепы'],['bonus','Бонусы и штрафы'],['exp','Расходы']]:[])];
+  const tabsList=()=>[['team',isAdmin?'Сотрудники':'Моя команда'],...(canLinks?[['links','Ссылки'],['erp','ERP'],['pcodes','Коды Pocket']]:[]),...(lead?[['review','Отчёты'],['why','Причины по сменам'],['depb','Бонусы за додепы'],['bonus','Бонусы и штрафы'],['exp','Расходы']]:[])];
   // Порядок вкладок по роли (задаёт админ карандашом справа; в режиме «как сотрудник» — для его роли)
   const tabRole=lead?'teamlead':'admin';let tabOrder=((await api('/ui/tab-order').catch(()=>({})))||{})[tabRole]||[];
   const ordered=list=>{const pos=k=>{const i=tabOrder.indexOf(k);return i<0?999:i};return list.map((x,i)=>[x,i]).sort((a,b)=>pos(a[0][0])-pos(b[0][0])||a[1]-b[1]).map(x=>x[0])};
@@ -3194,7 +3197,7 @@ async function viewStaff(){
       onclick:async()=>{if(!editTabs){editTabs=true;drawBar();return}try{await api('/ui/tab-order',{method:'PUT',body:{role:tabRole,order:TABS.map(x=>x[0])}});toast('Порядок вкладок сохранён'+(tabRole==='teamlead'?' для тимлидеров':''))}catch(x){toast(x.message)}editTabs=false;drawBar()}},editTabs?'✓ Готово':svgIcon('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',15)):null;
   const drawBar=()=>(TABS=ordered(tabsList()),bar).replaceChildren(...TABS.map(tabBtn),pencil());
   window.__staffTabsRedraw=()=>{if(bar.isConnected)drawBar()};
-  const drawBody=async soft=>{if(!soft)body.replaceChildren(el('div',{class:'mut'},'Загрузка…'));try{const t=staffState.tab;body.replaceChildren(...(t==='erp'?await erpBody(async()=>{await drawBody(true)}):t==='links'?(await viewLinks()).slice(1):t==='tasks'?await leadTasksBody(async()=>{await countTasks();drawBar();await drawBody(true)}):t==='bonus'?await leadMonthBody(()=>accBonus(),async()=>{await drawBody(true)}):['roi','exp'].includes(t)?await leadMonthBody(t==='roi'?accRoi:accExp,async()=>{await drawBody(true)}):t==='depb'?await accDepBonus(async()=>{await refreshLeadPending();drawBar();await drawBody(true)}):['review','why'].includes(t)?await leadReviewBody(t,async()=>{await countWhy();drawBar();await drawBody(true)}):(await staffTeam()).slice(1)).filter(Boolean))}catch(x){if(x.message!=='auth')body.replaceChildren(el('div',{class:'err'},x.message))}};
+  const drawBody=async soft=>{if(!soft)body.replaceChildren(el('div',{class:'mut'},'Загрузка…'));try{const t=staffState.tab;body.replaceChildren(...(t==='pcodes'?await pcodesBody():t==='erp'?await erpBody(async()=>{await drawBody(true)}):t==='links'?(await viewLinks()).slice(1):t==='tasks'?await leadTasksBody(async()=>{await countTasks();drawBar();await drawBody(true)}):t==='bonus'?await leadMonthBody(()=>accBonus(),async()=>{await drawBody(true)}):['roi','exp'].includes(t)?await leadMonthBody(t==='roi'?accRoi:accExp,async()=>{await drawBody(true)}):t==='depb'?await accDepBonus(async()=>{await refreshLeadPending();drawBar();await drawBody(true)}):['review','why'].includes(t)?await leadReviewBody(t,async()=>{await countWhy();drawBar();await drawBody(true)}):(await staffTeam()).slice(1)).filter(Boolean))}catch(x){if(x.message!=='auth')body.replaceChildren(el('div',{class:'err'},x.message))}};
   drawBar();root.append(...(canLinks?[bar]:[]),body);await drawBody();
   return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},isAdmin?'Сотрудники':'Моя команда')),root];
 }
@@ -3337,6 +3340,120 @@ async function delStaff(r){
 const ctrT=t=>{t.classList.add('ctr');return t};
 /** Список сотрудников по группам, как в меню «Смотреть как»: Админы, Тимлидеры, Стримеры, Аналитики, Медиабайеры (внутри — по имени) */
 const STAFF_GROUPS=[['admin','Админы'],['teamlead','Тимлидеры'],['streamer','Стримеры'],['analyst','Аналитики'],['buyer','Медиабайеры']];
+/* «Коды Pocket»: коды 2FA аккаунтов Pocket Option. Открываются кодом из аутентификатора Office на 10 минут.
+   Админ — все и управление (вкладка в «Сотрудниках»), тимлид — своя команда и отдельно другие команды («Моя команда»), стример — свои (пункт меню) */
+async function pcodesBody(){
+  const root=el('div',{style:'display:grid;gap:14px'});
+  let timer=null;const stop=()=>{if(timer){clearInterval(timer);timer=null}};
+  const fmtLeft=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+  const draw=async()=>{
+    stop();
+    let st;try{st=await api('/pcodes/status')}catch(x){root.replaceChildren(el('div',{class:'err'},x.message));return}
+    if(st.actor){root.replaceChildren(el('div',{class:'card mut'},'В режиме «как сотрудник» коды Pocket не открываются. Вернитесь к себе.'));return}
+    if(!st.key){root.replaceChildren(el('div',{class:'card mut'},'На сервере ещё не задан ключ шифрования — раздел заработает после следующей выкладки.'));return}
+    if(!st.open)return drawLocked(st);
+    return drawOpen();
+  };
+  const drawLocked=st=>{
+    const inp=el('input',{class:'pc-in',type:'text',inputmode:'numeric',autocomplete:'one-time-code',maxlength:'11',placeholder:'000 000',style:'max-width:180px;font-size:20px;letter-spacing:3px;text-align:center'});
+    const err=el('div',{class:'err',role:'alert'});
+    const go=async()=>{err.textContent='';try{await api('/pcodes/unlock',{method:'POST',body:{code:inp.value.replace(/\s/g,'')}});draw()}catch(x){err.textContent=x.message;inp.select()}};
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+    inp.addEventListener('input',()=>{const v=inp.value.replace(/\D/g,'');if(v.length===6&&/^\d+$/.test(inp.value.replace(/\s/g,'')))go()});
+    root.replaceChildren(el('div',{class:'card',style:'display:grid;gap:12px;max-width:460px'},
+      el('h3',{style:'font-size:17px'},'🔒 Коды закрыты'),
+      st.totp?el('div',{class:'mut'},'Введите код из аутентификатора Office — тот же, что при входе. Коды откроются на 10 минут.'):el('div',{class:'mut'},'Чтобы открыть коды, включите двухфакторную защиту Office.'),
+      st.totp?el('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'},inp,el('button',{class:'btn',type:'button',onclick:go},'Открыть')):el('div',{},el('button',{class:'btn',type:'button',onclick:()=>twofaDialog(false,()=>draw())},'Включить 2FA')),err));
+    if(st.totp)setTimeout(()=>inp.focus(),50);
+  };
+  let showOthers=false,q='';
+  const drawOpen=async()=>{
+    let d;try{d=await api('/pcodes')}catch(x){if(/закрыты/.test(x.message))return draw();root.replaceChildren(el('div',{class:'err'},x.message));return}
+    const isAdmin=me.role==='admin',lead=me.role==='teamlead';
+    let until=Date.now()+d.left*1000,deadline=Date.now()+Math.min(...d.rows.map(r=>r.left),30)*1000;
+    const leftEl=el('b',{},fmtLeft(d.left));
+    const items=[];
+    const card=r=>{
+      const ring=el('span',{class:'pc-ring'}),codeEl=el('button',{type:'button',class:'pc-code',title:'Нажмите, чтобы скопировать'},r.code?r.code.replace(/^(\d{3})(\d+)$/,'$1 $2'):'ошибка ключа');
+      codeEl.onclick=async()=>{if(!r.code)return;try{await navigator.clipboard.writeText(r.code);toast('Код скопирован: '+r.label)}catch{toast('Выделите и скопируйте вручную')}api('/pcodes/'+r.id+'/copied',{method:'POST'}).catch(()=>{})};
+      const t0=Date.now()+r.left*1000;
+      items.push({ring,end:t0,period:r.period||30});
+      return el('div',{class:'pc-card'},
+        el('div',{class:'pc-top'},el('div',{style:'min-width:0'},el('div',{class:'pc-lbl',title:r.label},r.label),el('div',{class:'mut sm'},r.staff_name||'не назначен'))),
+        el('div',{class:'pc-bot'},codeEl,el('span',{style:'display:flex;align-items:center;gap:6px'},isAdmin?el('span',{class:'pc-act'},el('button',{type:'button',title:'Выше',onclick:()=>move(r,'up')},'↑'),el('button',{type:'button',title:'Ниже',onclick:()=>move(r,'down')},'↓'),el('button',{type:'button',title:'Изменить',onclick:()=>editDialog(r)},svgIcon(PENCIL,14)),el('button',{type:'button',title:'Удалить',onclick:()=>del(r)},svgIcon(TRASH,14))):null,ring)));
+    };
+    const ql=q.trim().toLowerCase();
+    const rows=d.rows.filter(r=>!ql||[r.label,r.staff_name,r.team_name].some(v=>v&&String(v).toLowerCase().includes(ql)));
+    const grid=list=>el('div',{class:'pc-grid'},...list.map(card));
+    const byTeam=list=>{const m=new Map();list.forEach(r=>{const k=r.team_name?'Команда '+r.team_name:'Без команды';if(!m.has(k))m.set(k,[]);m.get(k).push(r)});return[...m.entries()].sort((a,b)=>(a[0]==='Без команды')-(b[0]==='Без команды')||a[0].localeCompare(b[0],'ru'))};
+    const sec=(t,list)=>el('div',{style:'display:grid;gap:8px'},el('div',{class:'pc-h'},t+' ('+list.length+')'),grid(list));
+    const blocks=[];
+    const mine=rows.filter(r=>r.group==='mine'),others=rows.filter(r=>r.group==='other'),none=rows.filter(r=>r.group==='none');
+    if(isAdmin){byTeam(mine).forEach(([t,l])=>blocks.push(sec(t,l)));if(none.length)blocks.push(sec('Не назначены',none))}
+    else if(lead){blocks.push(mine.length?sec('Моя команда',mine):el('div',{class:'mut'},'Аккаунтов вашей команды пока нет — их назначает админ.'));
+      if(others.length)blocks.push(showOthers||ql?el('div',{style:'display:grid;gap:14px'},el('div',{class:'pc-h',style:'font-size:15px'},'Другие команды'),...byTeam(others).map(([t,l])=>sec(t,l)))
+        :el('button',{class:'btn o s',type:'button',style:'justify-self:start',title:'Например, если тимлид другой команды выходной',onclick:()=>{showOthers=true;api('/pcodes/others',{method:'POST'}).catch(()=>{});drawOpen()}},'Показать другие команды ('+others.length+')'))}
+    else blocks.push(mine.length?grid(mine):el('div',{class:'mut'},'Вам пока не назначен ни один аккаунт Pocket — обратитесь к тимлидеру или админу.'));
+    if(!d.rows.length&&isAdmin)blocks.splice(0,blocks.length,el('div',{class:'mut'},'Аккаунтов пока нет. Нажмите «+ Добавить»: вставьте секретный ключ или ссылки otpauth:// из резервной копии аутентификатора.'));
+    const search=el('input',{type:'search',placeholder:'Поиск аккаунтов…',value:q,style:'flex:1 1 220px;min-width:0'});
+    search.addEventListener('input',()=>{q=search.value;clearTimeout(search._t);search._t=setTimeout(async()=>{await drawOpen();const s2=root.querySelector('input[type=search]');if(s2){s2.focus();s2.setSelectionRange(q.length,q.length)}},250)});
+    root.replaceChildren(
+      el('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'},search,
+        el('span',{class:'pill p-pur',title:'Потом коды закроются, нужен будет новый код Office'},'открыто ещё ',leftEl),
+        el('button',{class:'btn o s',type:'button',onclick:async()=>{await api('/pcodes/lock',{method:'POST'}).catch(()=>{});draw()}},'Закрыть'),
+        isAdmin?el('button',{class:'btn o s',type:'button',onclick:logDialog},'Журнал'):null,
+        isAdmin?el('button',{class:'btn s',type:'button',onclick:()=>editDialog(null)},'+ Добавить'):null),
+      ...blocks);
+    stop();
+    const tick=()=>{
+      if(!root.isConnected){stop();return}
+      const now=Date.now();
+      if(now>=until){stop();draw();return}
+      leftEl.textContent=fmtLeft(Math.max(0,Math.round((until-now)/1000)));
+      items.forEach(x=>{const left=Math.max(0,Math.ceil((x.end-now)/1000));x.ring.textContent=String(left);x.ring.style.setProperty('--p',String(left/x.period));x.ring.classList.toggle('low',left<=5)});
+      if(now>=deadline){stop();drawOpen()}
+    };
+    tick();timer=setInterval(tick,1000);
+  };
+  const move=async(r,dir)=>{try{await api('/pcodes/'+r.id,{method:'PATCH',body:{move:dir}});drawOpen()}catch(x){toast(x.message)}};
+  const del=async r=>{if(!await askC('Удалить аккаунт «'+r.label+'» из кодов Pocket?\nВ аутентификаторе у вас он останется.'))return;try{await api('/pcodes/'+r.id,{method:'DELETE'});toast('Удалено');drawOpen()}catch(x){toast(x.message)}};
+  const editDialog=async r=>{
+    document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
+    const staff=await allStaffList().catch(()=>[]);
+    const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});
+    const close=()=>{ov.remove();document.removeEventListener('keydown',onKey)};
+    const onKey=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',onKey);
+    ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});
+    const label=el('input',{type:'text',maxlength:'120',placeholder:'Например, Pocket: yehor@hunterai.space',value:r?r.label:''});
+    const who=el('select',{},el('option',{value:''},'Не назначен'),...staffGroups(staff));who.value=r&&r.staff_id?String(r.staff_id):'';
+    const sec=el('textarea',{class:'big',rows:r?'2':'4',autocomplete:'off',spellcheck:'false',placeholder:r?'Оставьте пустым, чтобы не менять':'Секретный ключ (буквы A–Z и цифры 2–7) или ссылки otpauth://…'});
+    const err=el('div',{class:'err',role:'alert'});
+    const save=async()=>{err.textContent='';
+      try{if(r){await api('/pcodes/'+r.id,{method:'PATCH',body:{label:label.value,staff_id:who.value||null,...(sec.value.trim()?{secret:sec.value}:{})}});toast('Сохранено')}
+        else{const x=await api('/pcodes',{method:'POST',body:{label:label.value,staff_id:who.value||null,secret:sec.value}});toast(x.added.length>1?'Добавлено аккаунтов: '+x.added.length+'. Назначьте сотрудников карандашом':'Добавлено: '+x.added[0])}
+        close();drawOpen()}catch(x){err.textContent=x.message}};
+    ov.append(el('div',{class:'lc',style:'width:min(560px,100%)'},
+      el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},r?'Аккаунт Pocket':'Добавить аккаунт Pocket'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
+      el('div',{class:'lc-field'},el('label',{},r?'Новый секретный ключ':'Секретный ключ 2FA'),sec,r?null:el('div',{class:'mut sm'},'Где взять: в аутентификаторе — резервная копия / экспорт (там у каждого аккаунта ссылка otpauth://…secret=…). Можно вставить сразу весь файл — добавятся все аккаунты, названия возьмутся из ссылок. Или в Pocket заново включите 2FA и вставьте ключ, показанный под QR-кодом.')),
+      el('div',{class:'lc-field'},el('label',{},'Название'),label,r?null:el('div',{class:'mut sm'},'Для одного аккаунта. Пусто — возьмётся из ссылки.')),
+      el('div',{class:'lc-field'},el('label',{},'Кому показывать'),who,el('div',{class:'mut sm'},'Сотрудник видит свои коды; его тимлид — в «Моей команде»; админ — все.')),
+      el('div',{class:'mut sm'},'Ключ хранится на сервере зашифрованным и больше нигде не показывается — только текущий код.'),err,
+      el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),el('button',{class:'btn',type:'button',onclick:save},r?'Сохранить':'Добавить'))));
+    document.body.append(ov);setTimeout(()=>(r?label:sec).focus(),50);
+  };
+  const logDialog=async()=>{
+    let rows;try{rows=await api('/pcodes/log')}catch(x){toast(x.message);return}
+    const A={unlock:'открыл коды',fail:'неверный код Office',copy:'скопировал код',others:'открыл другие команды',add:'добавил аккаунт',edit:'изменил аккаунт',secret:'сменил ключ',delete:'удалил аккаунт'};
+    const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});
+    const close=()=>ov.remove();ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});
+    ov.append(el('div',{class:'lc',style:'width:min(720px,100%);max-height:85vh;display:flex;flex-direction:column'},
+      el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Журнал кодов Pocket'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
+      el('div',{style:'overflow:auto'},table(['Когда','Кто','Действие','Аккаунт'],rows.map(x=>[td(new Date(x.at).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})),td(x.staff_name||'—'),td(A[x.action]||x.action),td(x.label||'')]),'Записей пока нет'))));
+    document.body.append(ov);
+  };
+  await draw();
+  return[root];
+}
 function staffGroups(list){
   const by=k=>list.filter(x=>k?x.role===k:!STAFF_GROUPS.some(g=>g[0]===x.role)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ru'));
   return [...STAFF_GROUPS.map(([k,t])=>[t,by(k)]),['Другие',by(null)]].filter(g=>g[1].length).map(([t,l])=>el('optgroup',{label:t},...l.map(x=>el('option',{value:x.id},x.name))));

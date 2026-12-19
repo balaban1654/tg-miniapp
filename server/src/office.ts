@@ -1,4 +1,5 @@
 import { erpRoutes } from './erp.js';
+import { pcodesRoutes } from './pcodes.js';
 import { recalcByMainPocket } from './postback.js';
 import { clearTgCaches, onlineNow, freshChannelInfo } from './app.js';
 import QRCode from 'qrcode';
@@ -3196,6 +3197,7 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
 
   await accountingRoutes(app, { need, str, num });
   await erpRoutes(app, need);
+  await pcodesRoutes(app, need, checkCode);
   // Порядок вкладок «Сотрудники» / «Моя команда» по ролям: задаёт только админ (в т. ч. в режиме «как сотрудник»), видят все этой роли
   app.get('/ui/tab-order', { preHandler: need() }, async () => {
     const v = (await db.query(`SELECT value FROM app_settings WHERE key = 'staff_tab_order'`)).rows[0]?.value;

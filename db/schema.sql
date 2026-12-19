@@ -1392,3 +1392,26 @@ DO $$ BEGIN
     INSERT INTO app_settings (key, value) VALUES ('extra_min_fix_1', '1') ON CONFLICT (key) DO NOTHING;
   END IF;
 END $$;
+
+-- Коды Pocket: секреты 2FA аккаунтов Pocket Option (зашифрованы ключом CODES_KEY сервера), кто кому назначен, журнал просмотров
+CREATE TABLE IF NOT EXISTS pocket_codes (
+  id SERIAL PRIMARY KEY,
+  label TEXT NOT NULL,
+  secret_enc TEXT NOT NULL,
+  algo TEXT NOT NULL DEFAULT 'sha1',
+  digits INT NOT NULL DEFAULT 6,
+  period INT NOT NULL DEFAULT 30,
+  staff_id INT REFERENCES staff(id) ON DELETE SET NULL,
+  sort INT NOT NULL DEFAULT 0,
+  created_by INT REFERENCES staff(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS pocket_code_log (
+  id BIGSERIAL PRIMARY KEY,
+  code_id INT REFERENCES pocket_codes(id) ON DELETE SET NULL,
+  staff_id INT REFERENCES staff(id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  label TEXT,
+  at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pocket_code_log_at ON pocket_code_log (at DESC);
