@@ -1415,3 +1415,6 @@ CREATE TABLE IF NOT EXISTS pocket_code_log (
   at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS pocket_code_log_at ON pocket_code_log (at DESC);
+
+-- Коды Pocket: до какого времени открыты в этой сессии входа (переживает перезапуск сервера)
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS pcodes_until TIMESTAMPTZ;

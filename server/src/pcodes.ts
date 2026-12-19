@@ -7,16 +7,21 @@ import { COOKIE, type Role } from './auth.js';
  * «Коды Pocket»: коды 2FA аккаунтов Pocket Option прямо в Office.
  * Секрет аккаунта хранится зашифрованным (AES-256-GCM, ключ — CODES_KEY из .env сервера, в репозитории его нет),
  * в браузер не уходит: сервер сам считает текущий код. Смотреть коды — только после кода из аутентификатора Office
- * (открывается на 10 минут для этой сессии, админу — на 30). Кто видит: админ — все; тимлид — свои и своей команды, отдельно — других команд;
+ * (открывается на 10 минут для этой сессии входа, админу — на 30; хранится в sessions.pcodes_until). Кто видит: админ — все; тимлид — свои и своей команды, отдельно — других команд;
  * стример — назначенные ему. Каждое открытие и копирование пишется в журнал.
  */
 const UNLOCK_MS = 10 * 60_000;
 const UNLOCK_ADMIN_MS = 30 * 60_000;
-const unlocked = new Map<string, number>();
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 // Кто на самом деле за клавиатурой: в режиме «как сотрудник» — админ (открывает своим кодом, в журнал пишется он)
 const realId = (req: FastifyRequest) => req.staff!.actor?.id ?? req.staff!.id;
-const keyOf = (req: FastifyRequest) => (req.staff ? realId(req) + ':' + sha(String(req.cookies[COOKIE] ?? '')) : '');
+// «Открыто до» хранится в сессии входа (sessions.pcodes_until): перезапуск сервера при выкладке коды не закрывает
+const tokenHash = (req: FastifyRequest) => sha(String(req.cookies[COOKIE] ?? ''));
+async function openUntil(req: FastifyRequest): Promise<number> {
+  const r = (await db.query('SELECT pcodes_until FROM sessions WHERE token_hash = $1', [tokenHash(req)])).rows[0];
+  return r?.pcodes_until ? new Date(r.pcodes_until).getTime() : 0;
+}
+const setUntil = (req: FastifyRequest, t: Date | null) => db.query('UPDATE sessions SET pcodes_until = $2 WHERE token_hash = $1', [tokenHash(req), t]);
 
 function encKey(): Buffer | null {
   const k = process.env.CODES_KEY ?? '';
@@ -106,16 +111,16 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
   const log = (codeId: number | null, req: FastifyRequest, action: string, label = '') =>
     logRaw(codeId, realId(req), action, (label + (req.staff!.actor ? ' (как ' + req.staff!.name + ')' : '')).trim());
   const ROLES: Role[] = ['admin', 'teamlead', 'streamer'];
-  const isOpen = (req: FastifyRequest) => (unlocked.get(keyOf(req)) ?? 0) > Date.now();
+  const isOpen = async (req: FastifyRequest) => (await openUntil(req)) > Date.now();
   /** Общая проверка: не режим «как сотрудник», ключ шифрования есть, коды открыты кодом Office */
   const gate = async (req: FastifyRequest, reply: FastifyReply) => {
     if (!encKey()) return reply.code(503).send({ error: 'На сервере не задан ключ шифрования (CODES_KEY)' });
-    if (!isOpen(req)) return reply.code(403).send({ error: 'Коды закрыты: введите код из аутентификатора Office', code: 'locked' });
+    if (!(await isOpen(req))) return reply.code(403).send({ error: 'Коды закрыты: введите код из аутентификатора Office', code: 'locked' });
   };
 
   app.get('/pcodes/status', { preHandler: need(...ROLES) }, async (req) => {
     const me = req.staff!;
-    const until = unlocked.get(keyOf(req)) ?? 0;
+    const until = await openUntil(req);
     const totp = me.actor ? !!(await db.query('SELECT 1 FROM staff WHERE id = $1 AND totp_secret IS NOT NULL', [me.actor.id])).rowCount : me.totp;
     return { mins: (me.actor || me.role === 'admin' ? UNLOCK_ADMIN_MS : UNLOCK_MS) / 60_000, open: until > Date.now(), left: Math.max(0, Math.round((until - Date.now()) / 1000)), totp, actor: me.actor ? me.actor.name : null, key: !!encKey() };
   });
@@ -128,14 +133,13 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
     if (!r.ok) { await log(null, req, 'fail'); return reply.code(401).send({ error: 'Неверный код. Возьмите новый код в аутентификаторе Office' }); }
     // Админ (и в режиме «как сотрудник» — тоже админ за клавиатурой) — 30 минут, остальные — 10
     const ms = req.staff!.actor || req.staff!.role === 'admin' ? UNLOCK_ADMIN_MS : UNLOCK_MS;
-    unlocked.set(keyOf(req), Date.now() + ms);
-    for (const [k, t] of unlocked) if (t < Date.now()) unlocked.delete(k);
+    await setUntil(req, new Date(Date.now() + ms));
     await log(null, req, 'unlock');
     return { ok: true, left: ms / 1000 };
   });
 
   app.post('/pcodes/lock', { preHandler: need(...ROLES) }, async (req) => {
-    unlocked.delete(keyOf(req));
+    await setUntil(req, null);
     return { ok: true };
   });
 
@@ -160,7 +164,7 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
       try { ({ code, left } = totp(decrypt(r.secret_enc), { algo: r.algo, digits: r.digits, period: r.period })); } catch { code = ''; }
       out.push({ id: r.id, label: r.label, staff_id: r.staff_id, staff_name: r.staff_name, team_name: r.team_name, group, code, left, period: r.period });
     }
-    return { rows: out, left: Math.max(0, Math.round(((unlocked.get(keyOf(req)) ?? 0) - Date.now()) / 1000)) };
+    return { rows: out, left: Math.max(0, Math.round(((await openUntil(req)) - Date.now()) / 1000)) };
   });
 
   app.post<{ Params: { id: string } }>('/pcodes/:id/copied', { preHandler: [need(...ROLES), gate] }, async (req) => {
