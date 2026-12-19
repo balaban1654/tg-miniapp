@@ -3340,7 +3340,7 @@ async function delStaff(r){
 const ctrT=t=>{t.classList.add('ctr');return t};
 /** Список сотрудников по группам, как в меню «Смотреть как»: Админы, Тимлидеры, Стримеры, Аналитики, Медиабайеры (внутри — по имени) */
 const STAFF_GROUPS=[['admin','Админы'],['teamlead','Тимлидеры'],['streamer','Стримеры'],['analyst','Аналитики'],['buyer','Медиабайеры']];
-/* «Коды Pocket»: коды 2FA аккаунтов Pocket Option. Открываются кодом из аутентификатора Office на 10 минут.
+/* «Коды Pocket»: коды 2FA аккаунтов Pocket Option. Открываются кодом из аутентификатора Office на 10 минут (админу — на 30).
    Админ — все и управление (вкладка в «Сотрудниках»), тимлид — своя команда и отдельно другие команды («Моя команда»), стример — свои (пункт меню) */
 async function pcodesBody(){
   const root=el('div',{style:'display:grid;gap:14px'});
@@ -3361,7 +3361,7 @@ async function pcodesBody(){
     inp.addEventListener('input',()=>{const v=inp.value.replace(/\D/g,'');if(v.length===6&&/^\d+$/.test(inp.value.replace(/\s/g,'')))go()});
     root.replaceChildren(el('div',{class:'card',style:'display:grid;gap:12px;max-width:460px'},
       el('h3',{style:'font-size:17px'},'🔒 Коды закрыты'),
-      st.totp?el('div',{class:'mut'},st.actor?'Вы смотрите как сотрудник: введите свой код из аутентификатора Office ('+st.actor+'). Откроются коды, которые видит сотрудник, на 10 минут.':'Введите код из аутентификатора Office — тот же, что при входе. Коды откроются на 10 минут.'):el('div',{class:'mut'},'Чтобы открыть коды, включите двухфакторную защиту Office.'),
+      st.totp?el('div',{class:'mut'},st.actor?'Вы смотрите как сотрудник: введите свой код из аутентификатора Office ('+st.actor+'). Откроются коды, которые видит сотрудник, на '+(st.mins||10)+' минут.':'Введите код из аутентификатора Office — тот же, что при входе. Коды откроются на '+(st.mins||10)+' минут.'):el('div',{class:'mut'},'Чтобы открыть коды, включите двухфакторную защиту Office.'),
       st.totp?el('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'},inp,el('button',{class:'btn',type:'button',onclick:go},'Открыть')):el('div',{},el('button',{class:'btn',type:'button',onclick:()=>twofaDialog(false,()=>draw())},'Включить 2FA')),err));
     if(st.totp)setTimeout(()=>inp.focus(),50);
   };

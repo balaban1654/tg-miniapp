@@ -7,10 +7,11 @@ import { COOKIE, type Role } from './auth.js';
  * «Коды Pocket»: коды 2FA аккаунтов Pocket Option прямо в Office.
  * Секрет аккаунта хранится зашифрованным (AES-256-GCM, ключ — CODES_KEY из .env сервера, в репозитории его нет),
  * в браузер не уходит: сервер сам считает текущий код. Смотреть коды — только после кода из аутентификатора Office
- * (открывается на 10 минут для этой сессии). Кто видит: админ — все; тимлид — свои и своей команды, отдельно — других команд;
+ * (открывается на 10 минут для этой сессии, админу — на 30). Кто видит: админ — все; тимлид — свои и своей команды, отдельно — других команд;
  * стример — назначенные ему. Каждое открытие и копирование пишется в журнал.
  */
 const UNLOCK_MS = 10 * 60_000;
+const UNLOCK_ADMIN_MS = 30 * 60_000;
 const unlocked = new Map<string, number>();
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 // Кто на самом деле за клавиатурой: в режиме «как сотрудник» — админ (открывает своим кодом, в журнал пишется он)
@@ -116,7 +117,7 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
     const me = req.staff!;
     const until = unlocked.get(keyOf(req)) ?? 0;
     const totp = me.actor ? !!(await db.query('SELECT 1 FROM staff WHERE id = $1 AND totp_secret IS NOT NULL', [me.actor.id])).rowCount : me.totp;
-    return { open: until > Date.now(), left: Math.max(0, Math.round((until - Date.now()) / 1000)), totp, actor: me.actor ? me.actor.name : null, key: !!encKey() };
+    return { mins: (me.actor || me.role === 'admin' ? UNLOCK_ADMIN_MS : UNLOCK_MS) / 60_000, open: until > Date.now(), left: Math.max(0, Math.round((until - Date.now()) / 1000)), totp, actor: me.actor ? me.actor.name : null, key: !!encKey() };
   });
 
   app.post('/pcodes/unlock', { preHandler: need(...ROLES) }, async (req, reply) => {
@@ -125,10 +126,12 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
     const code = String(((req.body ?? {}) as Record<string, unknown>).code ?? '').trim().slice(0, 20);
     const r = await checkCode(st, code);
     if (!r.ok) { await log(null, req, 'fail'); return reply.code(401).send({ error: 'Неверный код. Возьмите новый код в аутентификаторе Office' }); }
-    unlocked.set(keyOf(req), Date.now() + UNLOCK_MS);
+    // Админ (и в режиме «как сотрудник» — тоже админ за клавиатурой) — 30 минут, остальные — 10
+    const ms = req.staff!.actor || req.staff!.role === 'admin' ? UNLOCK_ADMIN_MS : UNLOCK_MS;
+    unlocked.set(keyOf(req), Date.now() + ms);
     for (const [k, t] of unlocked) if (t < Date.now()) unlocked.delete(k);
     await log(null, req, 'unlock');
-    return { ok: true, left: UNLOCK_MS / 1000 };
+    return { ok: true, left: ms / 1000 };
   });
 
   app.post('/pcodes/lock', { preHandler: need(...ROLES) }, async (req) => {
