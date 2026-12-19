@@ -10,8 +10,8 @@ import { COOKIE, type Role } from './auth.js';
  * (открывается на 10 минут для этой сессии входа, админу — на 30; хранится в sessions.pcodes_until). Кто видит: админ — все; тимлид — свои и своей команды, отдельно — других команд;
  * стример — назначенные ему. Каждое открытие и копирование пишется в журнал.
  */
-const UNLOCK_MS = 10 * 60_000;
-const UNLOCK_ADMIN_MS = 30 * 60_000;
+const UNLOCK_MS = 5 * 60_000;
+const UNLOCK_ADMIN_MS = 10 * 60_000; // админ (и «как сотрудник») и тимлидер
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 // Кто на самом деле за клавиатурой: в режиме «как сотрудник» — админ (открывает своим кодом, в журнал пишется он)
 const realId = (req: FastifyRequest) => req.staff!.actor?.id ?? req.staff!.id;
@@ -122,7 +122,7 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
     const me = req.staff!;
     const until = await openUntil(req);
     const totp = me.actor ? !!(await db.query('SELECT 1 FROM staff WHERE id = $1 AND totp_secret IS NOT NULL', [me.actor.id])).rowCount : me.totp;
-    return { mins: (me.actor || me.role === 'admin' ? UNLOCK_ADMIN_MS : UNLOCK_MS) / 60_000, open: until > Date.now(), left: Math.max(0, Math.round((until - Date.now()) / 1000)), totp, actor: me.actor ? me.actor.name : null, key: !!encKey() };
+    return { mins: (me.actor || me.role === 'admin' || me.role === 'teamlead' ? UNLOCK_ADMIN_MS : UNLOCK_MS) / 60_000, open: until > Date.now(), left: Math.max(0, Math.round((until - Date.now()) / 1000)), totp, actor: me.actor ? me.actor.name : null, key: !!encKey() };
   });
 
   app.post('/pcodes/unlock', { preHandler: need(...ROLES) }, async (req, reply) => {
@@ -132,7 +132,7 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
     const r = await checkCode(st, code);
     if (!r.ok) { await log(null, req, 'fail'); return reply.code(401).send({ error: 'Неверный код. Возьмите новый код в аутентификаторе Office' }); }
     // Админ (и в режиме «как сотрудник» — тоже админ за клавиатурой) — 30 минут, остальные — 10
-    const ms = req.staff!.actor || req.staff!.role === 'admin' ? UNLOCK_ADMIN_MS : UNLOCK_MS;
+    const ms = req.staff!.actor || req.staff!.role === 'admin' || req.staff!.role === 'teamlead' ? UNLOCK_ADMIN_MS : UNLOCK_MS;
     await setUntil(req, new Date(Date.now() + ms));
     await log(null, req, 'unlock');
     return { ok: true, left: ms / 1000 };
