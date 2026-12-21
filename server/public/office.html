@@ -897,9 +897,9 @@ function drawNav(){
     if(n.t==='i'){out.push(mkBtn(n.k,n.icon,false));continue}
     if(!n.items.length)continue;
     const inGroup=n.items.some(x=>x.k===tab);
-    let open=false;try{open=localStorage.getItem('hunterNav_'+n.id)==='1'}catch{}
-    if(inGroup)open=true;
-    out.push(el('button',{type:'button',class:'grp'+(inGroup?' act':''),'aria-expanded':String(open),onclick:()=>{if(inGroup)return;try{localStorage.setItem('hunterNav_'+n.id,open?'0':'1')}catch{}drawNav()}},iconNamed(n.icon||'folder'),el('span',{class:'lbl'},n.title),!open&&me.role==='admin'&&mediaPend&&n.items.some(x=>x.k==='media')?el('span',{class:'nbadge vio pulse',title:'Новые отзывы ждут проверки'},String(mediaPend)):null,!open&&me.role==='admin'&&fraudNew&&n.items.some(x=>x.k==='signals')?el('span',{class:'nbadge vio pulse',title:'Новые подозрения на фрод'},String(fraudNew)):null,el('span',{class:'chv'},'›')));
+    let sv=null;try{sv=localStorage.getItem('hunterNav_'+n.id)}catch{}
+    const open=sv==='1'||(inGroup&&sv!=='0');
+    out.push(el('button',{type:'button',class:'grp'+(inGroup?' act':''),'aria-expanded':String(open),onclick:()=>{try{localStorage.setItem('hunterNav_'+n.id,open?'0':'1')}catch{}drawNav()}},iconNamed(n.icon||'folder'),el('span',{class:'lbl'},n.title),!open&&me.role==='admin'&&mediaPend&&n.items.some(x=>x.k==='media')?el('span',{class:'nbadge vio pulse',title:'Новые отзывы ждут проверки'},String(mediaPend)):null,!open&&me.role==='admin'&&fraudNew&&n.items.some(x=>x.k==='signals')?el('span',{class:'nbadge vio pulse',title:'Новые подозрения на фрод'},String(fraudNew)):null,el('span',{class:'chv'},'›')));
     if(open)n.items.forEach(x=>out.push(mkBtn(x.k,x.icon,true)));
   }
   nav.replaceChildren(...out);
