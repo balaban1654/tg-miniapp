@@ -1813,16 +1813,16 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
 
     // План команды тимлида; если в нём все поля 0 - тимлид видит общий план и результат компании (все стримеры)
     const tgl = lead ? (await teamGoals(lead, plan))! : null;
-    const scopeLead = lead && !tgl!.company ? lead : null;
+    // Тимлид всегда видит только свою команду (решение владельца 21.12); план «0» в «Планах» — тогда план команды считается автоматически
+    const scopeLead = lead;
     const staffRows = (await db.query(`SELECT id, name, login, tg_username, active, role FROM staff WHERE (role = 'streamer' OR streams) AND ($1::int IS NULL OR parent_id = $1) AND deleted_at IS NULL ORDER BY id`, [scopeLead])).rows as { id: number; name: string; login: string; tg_username: string | null; active: boolean; role: string }[];
     const ids = staffRows.map((s) => s.id);
     // План команды тимлида: доля плана компании по числу активных стримеров в команде (см. teamGoals)
     // Если админ прописал план команды в «Планах», берём его
     if (lead && goalFactor !== null) {
       const tg = tgl!;
-      goals = tg.company
-        ? { regs: g.regs * goalFactor, ftd: g.ftd * goalFactor, ftdSum: g.ftdSum * goalFactor, deposits: g.deposits * goalFactor, commission: 0, net: 0 }
-        : { regs: tg.regs * goalFactor, ftd: tg.ftd * goalFactor, ftdSum: tg.ftdSum * goalFactor, deposits: tg.deposits * goalFactor, commission: 0, net: 0 };
+      const t = tg.company ? tg.auto : tg;
+      goals = { regs: t.regs * goalFactor, ftd: t.ftd * goalFactor, ftdSum: t.ftdSum * goalFactor, deposits: t.deposits * goalFactor, commission: 0, net: 0 };
     }
 
     const evRange = await aggEvents(from, to);
@@ -2085,7 +2085,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
             AND (${funnelStageDateEv('d', 'ev')} AT TIME ZONE '${TZ}')::date BETWEEN $2::date AND $3::date GROUP BY 1`,
         [scopeLead ? ids : null, from, to],
       )).rows.map((r: any) => [r.status, r.n])),
-      planScope: lead && tgl!.company ? 'company' : lead ? 'team' : 'company',
+      planScope: lead ? 'team' : 'company',
       teamSalaries: teamSal,
       refPay: refPay ? { earned: refPay.earned, paid: refPay.paid, n: refPay.n } : null,
       expenses: expRows,
