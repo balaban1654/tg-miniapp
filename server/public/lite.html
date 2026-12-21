@@ -636,6 +636,7 @@ function leadPayCard(d) {
   return '<div class="card last lp"><div class="hd"><span class="lbl">Моя зарплата · ' + per + '</span><b class="lp-s">' + usd(grand) + '</b></div>' +
     '<div class="lp-l"><span>Ставка ' + usd(p.rate) + ' + <a href="#" class="lp-b fc-cnt" id="lpBon">бонусы ' + usd(bonusAll) + '</a></span><span>максимум <b>' + usd(max) + '</b></span></div>' +
     '<div class="lp-bar"><span class="bar"><i style="width:' + (pct * 100).toFixed(1) + '%;background:#3ddc97"></i></span><b>' + Math.round(pct * 100) + '%</b></div>' +
+    '<div class="lp-l"><span>Выплачено (аванс) <b>' + usd(p.paid || 0) + '</b></span><span>' + ((p.paid || 0) >= grand - 0.5 && grand > 0 ? '<b class="pos">выплачено полностью ✓</b>' : 'к выплате <b>' + usd(Math.max(0, grand - (p.paid || 0))) + '</b>') + '</span></div>' +
     '<div class="lp-l"><span>' + (max > grand ? 'ещё до <b class="warn">+' + usd(max - grand) + '</b> за планы стримеров и команды' : 'Все бонусы месяца получены') + '</span></div>' +
     '<div class="lp-m">' + (function () { var o = ''; for (var k = 0; k < N; k++) { var m = p.members[k]; o += '<div><span>' + esc(m.name) + '</span><span class="' + (m.hoursDone ? 'pos' : 'neg') + '">' + (m.hoursDone ? '✓' : '✗') + ' смены</span><span class="' + (m.leadsDone ? 'pos' : 'neg') + '">' + (m.leadsDone ? '✓' : '✗') + ' лиды</span><b>+' + usd(m.bonus) + '</b></div>'; } return o; })() + '</div></div>';
 }

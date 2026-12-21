@@ -2020,6 +2020,7 @@ function dxLeadPayMini(d){
     el('div',{class:'dx-hd'},el('span',{class:'dx-lbl'},'Моя зарплата · '+per),el('b',{class:'lp-sum'},usd0(grand))),
     el('div',{class:'lp-line'},el('span',{},'Ставка '+usd0(p.rate)+' + ',trig),el('span',{},'максимум ',el('b',{},usd0(max)))),
     el('div',{class:'lp-bar'},el('span',{class:'dx-bar'},el('i',{style:'width:'+(pct*100).toFixed(1)+'%;background:var(--ok)'})),el('b',{},Math.round(pct*100)+'%')),
+    el('div',{class:'lp-line'},el('span',{},'Выплачено (аванс) ',el('b',{},usd0(p.paid||0))),el('span',{},(p.paid||0)>=grand-0.5&&grand>0?el('b',{class:'ok'},'выплачено полностью ✓'):['к выплате ',el('b',{},usd0(Math.max(0,grand-(p.paid||0))))])),
     el('div',{class:'lp-line'},el('span',{},max>grand?['ещё до ',el('b',{class:'warn'},'+'+usd0(max-grand)),' за планы стримеров и команды']:'Все бонусы месяца получены'),more));
 }
 function dxLeadPay(d){
@@ -2032,6 +2033,7 @@ function dxLeadPay(d){
     el('div',{class:'dx-eq'},
       el('div',{},el('span',{},p.mode==='shift'?'Ставка: '+p.shifts+' смен × '+usd0(p.amount):'Ставка за месяц'),el('b',{},usd0(p.rate))),
       el('div',{},el('span',{},'+ Бонусы за команду'),el('b',{},usd0(p.bonus)))),
+    el('div',{class:'dx-row'},el('span',{},'Выплачено (аванс) за месяц'),el('b',{},usd0(p.paid||0)+' · к выплате '+usd0(Math.max(0,(p.grand??p.total)-(p.paid||0))))),
     el('div',{class:'mut sm'},'За каждого в команде: +'+usd0(p.perShift)+' за выполненный план смен, +'+usd0(p.perLeads)+' за план лидов.'+(p.perAll?' Если вся команда выполнит и часы, и FTD: ещё +'+usd0(p.perAll)+'.':'')+' Считается по итогам месяца, сейчас по текущему состоянию.'),
     p.perAll?el('div',{class:'dx-row'},el('span',{},'Вся команда выполнила план (часы и FTD)'),el('b',{style:'color:'+(p.allDone?'var(--ok)':'var(--mut)')},p.allDone?'+'+usd0(p.allBonus):'пока нет')):null,
     el('div',{class:'dx-list'},...(p.members.length?p.members.map(m=>el('div',{class:'r',style:'align-items:center;gap:8px;flex-wrap:wrap'},

@@ -182,8 +182,10 @@ export async function teamleadPay(leadId: number, period: string, plan: KpiPlan)
   const adjBonus = r2(adjItems.filter((x) => x.kind === 'bonus').reduce((a, x) => a + x.amount, 0));
   const adjPenalty = r2(adjItems.filter((x) => x.kind === 'penalty').reduce((a, x) => a + x.amount, 0));
   const maxBonus = members.length * (plan.leadShift + plan.leadLeads) + (members.length ? plan.leadAll || 0 : 0);
+  // Уже выплачено за этот месяц (авансы и выплаты из «Выплат и авансов»)
+  const paid = r2(Number((await db.query(`SELECT coalesce(sum(amount), 0)::float AS s FROM staff_payouts WHERE staff_id = $1 AND period = $2`, [leadId, period])).rows[0].s));
   return { period, mode: p.mode as 'month' | 'shift', amount: p.amount as number, shifts, rate, members, bonus, allDone, allBonus, perAll: plan.leadAll || 0, perShift: plan.leadShift, perLeads: plan.leadLeads, total: r2(rate + bonus),
-    adjItems, adjBonus, adjPenalty, maxBonus, grand: r2(rate + bonus + adjBonus - adjPenalty) };
+    adjItems, adjBonus, adjPenalty, maxBonus, paid, grand: r2(rate + bonus + adjBonus - adjPenalty) };
 }
 
 /** Бонус на день рождения: в месяц рождения, начиная с самого дня (по Киеву), один раз попадает в «Бонусы и штрафы».
