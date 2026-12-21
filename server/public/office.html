@@ -3242,8 +3242,22 @@ async function staffTeam(){
     el('label',{},'Сотрудник',pickP),el('label',{},'Telegram менеджера (для клиента)',po.t),el('label',{},'Код кампании (ac)',po.c),el('label',{},'Промокод',po.p),el('label',{},'Бонус по промокоду (видит клиент)',po.pn),
     el('label',{style:'grid-column:1/-1'},'Ссылка регистрации (WW)',po.l),el('label',{style:'grid-column:1/-1'},'Ссылка регистрации (RU)',po.r),el('label',{style:'grid-column:1/-1'},'Личный Telegram-канал (куда уходит пуш «в эфире», бот должен быть админом)',po.ch),
     el('button',{class:'btn',type:'submit'},'Сохранить'),perr):el('span');
+  // Админ: сначала админы (я первым), аналитики, медиабайеры, дальше каждый тимлидер со своей командой, в конце стримеры без тимлидера
+  const byName=(a,b)=>(b.active-a.active)||a.name.localeCompare(b.name,'ru');
+  const grps=[];
+  if(isAdmin){
+    const tls=rows.filter(r=>r.role==='teamlead').sort(byName),tlIds=new Set(tls.map(t=>t.id));
+    const adm=rows.filter(r=>r.role==='admin').sort((a,b)=>(b.id===me.id)-(a.id===me.id)||byName(a,b));
+    const push=(t,l)=>{if(l.length)grps.push([t,l])};
+    push('Админы',adm);push('Аналитики',rows.filter(r=>r.role==='analyst').sort(byName));push('Медиабайеры',rows.filter(r=>r.role==='buyer').sort(byName));
+    tls.forEach(t=>push('Команда '+t.name,[t,...rows.filter(r=>r.role==='streamer'&&r.parent_id===t.id).sort(byName)]));
+    push('Без тимлидера',rows.filter(r=>r.role==='streamer'&&!tlIds.has(r.parent_id)).sort(byName));
+  }else grps.push(['',rows]);
+  const ord=grps.flatMap(g=>g[1]);
+  const staffGrouped=mk=>{const box=mk();if(!isAdmin)return box;const tb=box.querySelector('tbody');if(!tb)return box;const trs=[...tb.children];const n=box.querySelectorAll('thead th').length;let k=0;
+    grps.forEach(([t,l])=>{const c=l.length;tb.insertBefore(el('tr',{class:'grp'},el('td',{colspan:String(n)},t+' ('+(t.startsWith('Команда ')?c-1:c)+')')),trs[k]);k+=c});return box};
   return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},isAdmin?'Сотрудники':'Моя команда')),isAdmin?form:null,poForm,
-    ctrT(table(['Имя','Логин',...(isAdmin?['Пароль','2FA']:[]),'Роль','Тимлидер','Кампания PO','Промокод','Статус',''],rows.map(r=>[el('td',{},el('span',{class:'cp'},isAdmin?el('button',{type:'button',class:'own-btn',title:'Изменить имя',onclick:e=>renameStaff(r,e.currentTarget)},r.name):r.name,isAdmin?el('button',{type:'button',title:'Карточка сотрудника','aria-label':'Карточка сотрудника',onclick:()=>openStaffCard(r.id)},svgIcon(PERSON)):null)),td(r.login),...(isAdmin?[pwCell(r),tfaCell(r)]:[]),el('td',{},isAdmin&&r.id!==me.id?roleSel(r):el('span',{class:'pill p-pur'},ROLE[r.role])),parentCell(r),td(r.po_campaign||'—'),td(r.po_promo||'—'),el('td',{},el('span',{class:'pill '+(r.active?'p-ok':'p-bad')},r.active?'активен':'отключён')),el('td',{style:'white-space:nowrap'},toggle(r),isAdmin&&r.id!==me.id?el('button',{class:'del-ib',type:'button',style:'margin-left:8px',title:'Удалить сотрудника','aria-label':'Удалить сотрудника',onclick:()=>delStaff(r)},svgIcon(TRASH,17)):null)]),'Пока никого нет.'))];
+    ctrT(staffGrouped(()=>table(['Имя','Логин',...(isAdmin?['Пароль','2FA']:[]),'Роль','Тимлидер','Кампания PO','Промокод','Статус',''],ord.map(r=>[el('td',{},el('span',{class:'cp'},isAdmin?el('button',{type:'button',class:'own-btn',title:'Изменить имя',onclick:e=>renameStaff(r,e.currentTarget)},r.name):r.name,isAdmin?el('button',{type:'button',title:'Карточка сотрудника','aria-label':'Карточка сотрудника',onclick:()=>openStaffCard(r.id)},svgIcon(PERSON)):null)),td(r.login),...(isAdmin?[pwCell(r),tfaCell(r)]:[]),el('td',{},isAdmin&&r.id!==me.id?roleSel(r):el('span',{class:'pill p-pur'},ROLE[r.role])),parentCell(r),td(r.po_campaign||'—'),td(r.po_promo||'—'),el('td',{},el('span',{class:'pill '+(r.active?'p-ok':'p-bad')},r.active?'активен':'отключён')),el('td',{style:'white-space:nowrap'},toggle(r),isAdmin&&r.id!==me.id?el('button',{class:'del-ib',type:'button',style:'margin-left:8px',title:'Удалить сотрудника','aria-label':'Удалить сотрудника',onclick:()=>delStaff(r)},svgIcon(TRASH,17)):null)]),'Пока никого нет.')))];
 }
 
 const MON_GEN=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
