@@ -2568,7 +2568,7 @@ function smTasks(d){
   return{items,n:items.filter(x=>!x.dataset.done).length};
 }
 /** Подпись под кнопкой аванса: чего не хватает (часы и FTD) или сколько осталось по минимальным ставкам */
-function advLeftText(a,totalMin){if(!a.byRules)return 'До аванса осталось '+usd0(Math.max(0,a.amount-totalMin))+' по минимальным ставкам.';const p=[];if(a.leftMin>0)p.push(fmtH(a.leftMin)+' ч в эфире');if(a.leftFtd>0)p.push(a.leftFtd+' FTD');return 'Аванс '+usd0(a.amount)+' — от '+a.needH+' ч и '+a.needF+' FTD за месяц. Осталось: '+(p.join(' и ')||'—')+'.'}
+function advLeftText(a,totalMin){if(!a.byRules)return 'До аванса осталось '+usd0(Math.max(0,a.amount-totalMin))+' по минимальным ставкам.';const p=[];if(a.leftMin>0){const r=Math.ceil(a.leftMin),h=Math.floor(r/60),m=r%60;p.push((h?h+' ч':'')+(h&&m?' ':'')+(m?m+' мин':'')+' в эфире')}if(a.leftFtd>0)p.push(a.leftFtd+' FTD');return 'Аванс '+usd0(a.amount)+' — от '+a.needH+' ч и '+a.needF+' FTD за месяц. Осталось: '+(p.join(' и ')||'—')+'.'}
 function smLast(d){
   const cols=['Дата','Время','Статус',...d.fields];
   const rows=d.last.map(r=>[td(dxDay(r.day)),td(r.minutes?hm(r.minutes):'—'),el('td',{},el('span',{class:'pill '+(REPSTATUS[r.status]||['',''])[1]},(REPSTATUS[r.status]||[r.status])[0])),...d.fields.map(f=>td(r.values[f]===undefined||r.values[f]===null?'—':Number(r.values[f]).toLocaleString('ru-RU'),'n'))]);
