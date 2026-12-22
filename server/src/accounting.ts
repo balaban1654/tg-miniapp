@@ -166,11 +166,18 @@ export async function teamleadPay(leadId: number, period: string, plan: KpiPlan)
   const shifts = Number((await db.query(`SELECT count(*)::int AS n FROM shift_reports WHERE staff_id = $1 AND team AND status = 'approved' AND to_char(day, 'YYYY-MM') = $2`, [leadId, period])).rows[0].n);
   const rate = r2(p.mode === 'shift' ? shifts * p.amount : p.amount);
   const team = (await db.query(`SELECT id, name FROM staff WHERE parent_id = $1 AND (role = 'streamer' OR streams) AND deleted_at IS NULL AND active ORDER BY name`, [leadId])).rows as { id: number; name: string }[];
+  // Индивидуальный план стримера (Планы → «Индивидуальный план»): только для бонусов тимлида, зарплату стримера не меняет
+  const ind = new Map(((await db.query(`SELECT staff_id, hours::float AS hours, ftd FROM streamer_goals WHERE period = $1 AND staff_id = ANY($2::int[])`, [period, team.map((t) => t.id)])).rows as { staff_id: number; hours: number | null; ftd: number | null }[]).map((r) => [r.staff_id, r]));
   const members = [];
   for (const m of team) {
     const k = await kpiFor(m.id, period, plan);
-    const bonus = ((k.hoursDone ?? k.shiftsDone) ? plan.leadShift : 0) + (k.leadsDone ? plan.leadLeads : 0);
-    members.push({ id: m.id, name: m.name, hoursMin: k.hoursMin, planMin: k.planMin, ftd: k.ftdCount, planLeads: plan.leads, shiftsDone: k.shiftsDone, leadsDone: k.leadsDone, hoursDone: k.hoursDone ?? k.shiftsDone, bonus });
+    const g = ind.get(m.id);
+    const planMin = g?.hours != null ? Math.round(g.hours * 60) : k.planMin;
+    const planLeads = g?.ftd != null ? g.ftd : plan.leads;
+    const hoursDone = g?.hours != null ? k.hoursMin >= planMin : (k.hoursDone ?? k.shiftsDone);
+    const leadsDone = g?.ftd != null ? k.ftdCount >= planLeads : k.leadsDone;
+    const bonus = (hoursDone ? plan.leadShift : 0) + (leadsDone ? plan.leadLeads : 0);
+    members.push({ id: m.id, name: m.name, hoursMin: k.hoursMin, planMin, ftd: k.ftdCount, planLeads, shiftsDone: k.shiftsDone, leadsDone, hoursDone, bonus, ind: !!g && (g.hours != null || g.ftd != null) });
   }
   // Вся команда выполнила план: каждый активный стример набрал часы и план FTD — тимлиду ещё plan.leadAll
   const allDone = members.length > 0 && members.every((x) => x.hoursDone && x.leadsDone);
@@ -1747,6 +1754,34 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const out = [];
     for (const l of leads) out.push({ ...l, ...(await teamGoals(l.id, plan)) });
     return out;
+  });
+  // Индивидуальный план стримеров на месяц (для зарплаты тимлида), по командам
+  app.get<{ Querystring: { period?: string } }>('/streamer-goals', { preHandler: admin }, async (req, reply) => {
+    const period = /^\d{4}-\d{2}$/.test(String(req.query.period)) ? String(req.query.period) : (await db.query(`SELECT to_char(now() AT TIME ZONE '${TZ}', 'YYYY-MM') AS m`)).rows[0].m as string;
+    const plan = await planFor(period);
+    const rows = (await db.query(
+      `SELECT s.id, s.name, s.active, s.parent_id, t.name AS lead_name, g.hours::float AS hours, g.ftd
+         FROM staff s JOIN staff t ON t.id = s.parent_id AND t.role = 'teamlead' AND t.deleted_at IS NULL
+         LEFT JOIN streamer_goals g ON g.staff_id = s.id AND g.period = $1
+        WHERE (s.role = 'streamer' OR s.streams) AND s.deleted_at IS NULL AND s.active
+        ORDER BY t.name, s.name`, [period])).rows;
+    return { period, closed: await isClosed(period), plan: { hours: plan.hours, leads: plan.leads }, rows };
+  });
+  app.put('/streamer-goals', { preHandler: admin }, async (req, reply) => {
+    const b = (req.body ?? {}) as { period?: string; rows?: { id: number; hours: unknown; ftd: unknown }[] };
+    const period = String(b.period);
+    if (!/^\d{4}-\d{2}$/.test(period)) return reply.code(400).send({ error: 'Неверный месяц' });
+    if (await isClosed(period)) return reply.code(400).send({ error: 'Месяц закрыт — план не меняется' });
+    const v = (x: unknown) => (x === null || x === undefined || x === '' ? null : Number.isFinite(Number(x)) && Number(x) >= 0 && Number(x) <= 1000 ? Number(x) : NaN);
+    for (const r of b.rows ?? []) {
+      const h = v(r.hours), f = v(r.ftd);
+      if (Number.isNaN(h) || Number.isNaN(f)) return reply.code(400).send({ error: 'Проверьте числа: от 0 до 1000' });
+      if (h === null && f === null) await db.query('DELETE FROM streamer_goals WHERE staff_id = $1 AND period = $2', [Number(r.id), period]);
+      else await db.query(
+        `INSERT INTO streamer_goals (staff_id, period, hours, ftd, updated_at) SELECT id, $2, $3, $4, now() FROM staff WHERE id = $1
+         ON CONFLICT (staff_id, period) DO UPDATE SET hours = $3, ftd = $4, updated_at = now()`, [Number(r.id), period, h, f === null ? null : Math.round(f)]);
+    }
+    return { ok: true };
   });
   app.put<{ Params: { id: string } }>('/team-goals/:id', { preHandler: admin }, async (req, reply) => {
     const id = Number(req.params.id);

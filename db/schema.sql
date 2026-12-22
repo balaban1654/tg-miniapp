@@ -1418,3 +1418,13 @@ CREATE INDEX IF NOT EXISTS pocket_code_log_at ON pocket_code_log (at DESC);
 
 -- Коды Pocket: до какого времени открыты в этой сессии входа (переживает перезапуск сервера)
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS pcodes_until TIMESTAMPTZ;
+
+-- Индивидуальный план стримера на месяц (только для зарплаты тимлида: выполнил ли стример план часов / FTD). Пусто — общий план
+CREATE TABLE IF NOT EXISTS streamer_goals (
+  staff_id INT NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
+  period TEXT NOT NULL,
+  hours NUMERIC(8,2),
+  ftd INT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (staff_id, period)
+);

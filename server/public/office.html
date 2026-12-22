@@ -2037,7 +2037,7 @@ function dxLeadPay(d){
     el('div',{class:'mut sm'},'За каждого в команде: +'+usd0(p.perShift)+' за выполненный план смен, +'+usd0(p.perLeads)+' за план лидов.'+(p.perAll?' Если вся команда выполнит и часы, и FTD: ещё +'+usd0(p.perAll)+'.':'')+' Считается по итогам месяца, сейчас по текущему состоянию.'),
     p.perAll?el('div',{class:'dx-row'},el('span',{},'Вся команда выполнила план (часы и FTD)'),el('b',{style:'color:'+(p.allDone?'var(--ok)':'var(--mut)')},p.allDone?'+'+usd0(p.allBonus):'пока нет')):null,
     el('div',{class:'dx-list'},...(p.members.length?p.members.map(m=>el('div',{class:'r',style:'align-items:center;gap:8px;flex-wrap:wrap'},
-      el('span',{},m.name,el('em',{},hmin(m.hoursMin).replace(' мин','м')+' из '+Math.round(m.planMin/60)+' ч · FTD '+m.ftd+' из '+m.planLeads)),
+      el('span',{},m.name,el('em',{},hmin(m.hoursMin).replace(' мин','м')+' из '+fmtH(m.planMin)+' ч · FTD '+m.ftd+' из '+m.planLeads+(m.ind?' · инд. план':''))),
       el('span',{style:'display:inline-flex;gap:6px;align-items:center'},ok(m.hoursDone??m.shiftsDone,'смены'),ok(m.leadsDone,'лиды'),el('b',{},'+'+usd0(m.bonus))))):[el('div',{class:'mut sm'},'В вашей команде пока нет стримеров.')])));
 }
 
@@ -2368,13 +2368,50 @@ async function plansGoals(){
   return[el('div',{class:'head'},el('h3',{style:'font-size:15px'},'Планы и цели')),
     el('div',{class:'card',style:'display:grid;gap:12px'},el('h4',{},'План стримера на месяц'),
       el('div',{class:'lc-two'},lab('Часов в эфире за месяц',f.hours),lab('Часов в одной смене',f.shiftH),lab('Минимум лидов (FTD) за месяц',f.leads)),err1,
-      el('div',{},el('button',{class:'btn',type:'button',onclick:()=>save({hours:+f.hours.value,shiftH:+f.shiftH.value,leads:+f.leads.value},err1,'План стримера сохранён')},'Сохранить')),
+      el('div',{style:'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap'},el('button',{class:'btn',type:'button',onclick:()=>save({hours:+f.hours.value,shiftH:+f.shiftH.value,leads:+f.leads.value},err1,'План стримера сохранён')},'Сохранить'),el('button',{class:'btn o',type:'button',title:'Личный план стримера на месяц: по нему считается, выполнил ли он план для зарплаты тимлидера',onclick:()=>indPlanDialog()},'Индивидуальный план')),
       el('div',{class:'mut sm'},'Эти цифры видят стримеры в «Моих показателях» и они же идут в расчёт KPI. Ставки и бонусы настраиваются в Бухгалтерии, вкладка «KPI-план».')),
     el('div',{class:'card',style:'display:grid;gap:12px'},el('h4',{},'Цели компании на месяц (план/факт на дашборде)'),
       el('div',{class:'lc-two'},lab('Регистрации, штук (0 — без плана)',f.gr),lab('FTD, штук',f.gf),lab('Пополнения по FTD, $',f.gs),lab('Все депозиты (FTD и додепы), $',f.gd),lab('Комиссия, $',f.gc),lab('Чистая прибыль, $',f.gn)),err2,
       el('div',{},el('button',{class:'btn',type:'button',onclick:()=>save({goals:{regs:+f.gr.value,ftd:+f.gf.value,ftdSum:+f.gs.value,deposits:+f.gd.value,commission:+f.gc.value,net:+f.gn.value}},err2,'Цели сохранены')},'Сохранить')),
       el('div',{class:'mut sm'},'Для периода меньше месяца цели пересчитываются пропорционально дням. Метка на полоске показывает, где вы должны быть сегодня.')),
     await teamGoalsCard()];
+}
+/** Индивидуальный план стримеров на месяц (по командам): по нему считается, выполнил ли стример план, для бонусов тимлидера.
+ *  Пустое поле — общий план. Зарплату самого стримера не меняет */
+function indPlanDialog(){
+  document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
+  const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true','aria-label':'Индивидуальный план'});
+  const close=()=>{ov.remove();document.removeEventListener('keydown',onKey)};
+  const onKey=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',onKey);
+  ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});
+  const box=el('div',{class:'lc',style:'width:min(640px,100%)'});ov.append(box);document.body.append(ov);
+  let period=kyivToday().slice(0,7);
+  const shift=(m,d)=>{const[y,mo]=m.split('-').map(Number);const t=new Date(Date.UTC(y,mo-1+d,1));return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')};
+  const draw=async()=>{
+    let d;try{d=await api('/streamer-goals?period='+period)}catch(x){box.replaceChildren(el('div',{class:'err'},x.message));return}
+    const lbl=new Date(period+'-01T12:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+    const err=el('div',{class:'err',role:'alert'});
+    const inputs=[];
+    const inp=(v,ph,lb)=>el('input',{type:'number',min:'0',max:'1000',step:'any',value:v==null?'':String(v),placeholder:ph,'aria-label':lb,disabled:d.closed||null,style:'width:110px;text-align:center'});
+    const teams=new Map();d.rows.forEach(r=>{if(!teams.has(r.lead_name))teams.set(r.lead_name,[]);teams.get(r.lead_name).push(r)});
+    const body=[];
+    for(const[t,l]of teams){
+      body.push(el('tr',{class:'grp'},el('td',{colspan:'3'},'Команда '+t+' ('+l.length+')')));
+      l.forEach(r=>{const h=inp(r.hours,fmtH(d.plan.hours*60),'Часы, '+r.name),f=inp(r.ftd,String(d.plan.leads),'FTD, '+r.name);inputs.push({id:r.id,h,f});
+        body.push(el('tr',{},el('td',{},r.name),el('td',{},h),el('td',{},f)))});
+    }
+    const tbl=d.rows.length?el('div',{class:'tbl ctr'},el('table',{},el('thead',{},el('tr',{},el('th',{},'Стример'),el('th',{},'Часов в эфире (общий '+fmtH(d.plan.hours*60)+')'),el('th',{},'FTD, штук (общий '+d.plan.leads+')'))),el('tbody',{},body))):el('div',{class:'mut'},'Нет стримеров в командах тимлидеров.');
+    const save=el('button',{class:'btn',type:'button',disabled:d.closed||!d.rows.length||null,onclick:async()=>{err.textContent='';save.disabled=true;
+      try{await api('/streamer-goals',{method:'PUT',body:{period,rows:inputs.map(x=>({id:x.id,hours:x.h.value,ftd:x.f.value}))}});toast('Индивидуальный план сохранён');close()}
+      catch(x){err.textContent=x.message;save.disabled=false}}},'Сохранить');
+    box.replaceChildren(
+      el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Индивидуальный план'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
+      el('div',{style:'display:flex;align-items:center;gap:8px'},el('button',{class:'btn o s',type:'button','aria-label':'Прошлый месяц',onclick:()=>{period=shift(period,-1);draw()}},'‹'),el('b',{style:'min-width:150px;text-align:center'},lbl),el('button',{class:'btn o s',type:'button','aria-label':'Следующий месяц',onclick:()=>{period=shift(period,1);draw()}},'›'),d.closed?el('span',{class:'pill p-bad'},'месяц закрыт'):null),
+      el('div',{class:'mut sm'},'Личный план стримера на месяц. По нему считается, выполнил ли стример план часов и FTD — для бонусов тимлидера. Пустое поле — общий план. Зарплату самого стримера это не меняет.'),
+      tbl,err,
+      el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),save));
+  };
+  draw();
 }
 /** Планы команд тимлидеров (план/факт на дашборде тимлида). Пустое поле: считается автоматически */
 async function teamGoalsCard(){
