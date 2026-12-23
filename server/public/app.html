@@ -331,7 +331,7 @@ svg{max-width:100%}
 .hp-rk .c{display:block;color:var(--acc2);font-weight:700;font-size:12px}.hp-rk .f{display:block;font-size:10px;margin-top:2px;font-family:var(--fm)}
 .hp-how{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hp-how>div{align-content:start;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;display:grid;gap:3px}.hp-how b{font-size:13px}.hp-how .sm{font-size:11px;line-height:1.35}
 .hp-h .pt{color:var(--acc2)}
-.hp-grid{grid-auto-rows:1fr}.hp-it{position:relative;grid-template-rows:auto minmax(0,1fr) auto auto;cursor:default;overflow:hidden}
+.hp-grid{grid-auto-rows:1fr;grid-template-columns:repeat(2,minmax(0,1fr))}.hp-it{min-width:0}.hp-it{position:relative;grid-template-rows:auto minmax(0,1fr) auto auto;cursor:default;overflow:hidden}
 .hp-it b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;padding-right:4px}
 .hp-i{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:50%;border:1px solid var(--acc);background:var(--bg2);color:var(--acc2);font:italic 700 13px/1 Georgia,serif;display:grid;place-items:center;cursor:pointer;z-index:2;padding:0}
 .hp-i.on{background:var(--acc);color:#fff}
@@ -340,7 +340,7 @@ svg{max-width:100%}
 .hp-buy{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;border:0;border-radius:12px;background:var(--acc);color:#fff;font:600 13px var(--fb);padding:9px 6px;cursor:pointer;white-space:nowrap}
 .hp-buy .dot{opacity:.7}.hp-buy b{font-size:14px}.hp-it.lk .hp-buy{background:var(--card2);color:var(--mut)}
 .tok-ico{display:inline-flex;flex:none}
-.hp-top{display:flex;align-items:center;gap:8px;padding-right:30px}.hp-pr{display:inline-flex;align-items:center;gap:4px;font-family:var(--fm);color:var(--acc2)}.hp-pr b{font-size:15px}.hp-pr .ot{font-size:11px;color:var(--mut)}
+.hp-top{display:flex;align-items:center;gap:7px;padding-right:24px}.hp-pr{display:block;font-weight:700;font-size:13px;line-height:1.25;color:var(--acc2);min-width:0}.hp-top .e{flex:none}.hp-opt .hp-pr{white-space:nowrap}.hp-pr b{font-size:15px}.hp-pr .ot{font-size:11px;color:var(--mut)}
 .hp-opts{display:grid;gap:8px;text-align:left}.hp-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;cursor:pointer}
 .hp-opt .l{display:grid;gap:2px;text-align:left}.hp-opt.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset;background:var(--card2)}.hp-opt.off{opacity:.5;cursor:default}
 .hp-info{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:5px}.hp-info b{font-size:14px}.hp-info .sm{line-height:1.45}
@@ -743,7 +743,7 @@ async function viewShop(){
     const info=it.descr?el('button',{type:'button',class:'hp-i','aria-label':'Описание',onclick:()=>{const o=desc.hidden;desc.hidden=!o;info.classList.toggle('on',o)}},'i'):null;
     if(desc)desc.addEventListener('click',()=>{desc.hidden=true;info.classList.remove('on')});
     const many=it.opts&&it.opts.length>1;
-    card.append(info||'',el('div',{class:'hp-top'},el('span',{class:'e'},lock?'🔒':it.icon),el('span',{class:'hp-pr'},many?el('span',{class:'ot'},'от'):'',el('b',{},hpN(it.price)),tokIco())),el('b',{},it.name),
+    card.append(info||'',el('div',{class:'hp-top'},el('span',{class:'e'},lock?'🔒':it.icon),el('span',{class:'hp-pr'},(many?'от ':'')+tokS(it.price))),el('b',{},it.name),
       lock?el('span',{class:'lkt'},'С ранга «'+rk(it.rank).name+'»'):many?el('span',{class:'sm'},it.opts.length+' '+(it.opts.length<5?'варианта':'вариантов')):el('span'),
       el('button',{type:'button',class:'hp-buy',onclick:()=>shopBuy(it,d)},'Обменять'),
       desc||'');
@@ -801,7 +801,7 @@ function shopBuy(it,d){
   const drawBuy=()=>{buy.disabled=!!sel.why||!!VIEW_AS;buy.textContent=sel.why?(d.rank<sel.rank?'Откроется с ранга «'+rkN(sel.rank)+'»':'Не хватает '+tokS(sel.price-d.balance)):'Обменять за '+tokS(sel.price)};
   const list=many?el('div',{class:'hp-opts'},...vs.map(v=>{
     const b=el('button',{type:'button',class:'hp-opt'+(v.why?' off':'')+(v===sel?' on':''),onclick:()=>{if(v.why)return;sel=v;list.querySelectorAll('.hp-opt').forEach(x=>x.classList.remove('on'));b.classList.add('on');err.textContent='';drawBuy()}},
-      el('span',{class:'l'},el('b',{},v.label),v.why?el('span',{class:'sm'},(d.rank<v.rank?'🔒 ':'')+v.why):null),el('span',{class:'hp-pr'},el('b',{},hpN(v.price)),tokIco()));
+      el('span',{class:'l'},el('b',{},v.label),v.why?el('span',{class:'sm'},(d.rank<v.rank?'🔒 ':'')+v.why):null),el('span',{class:'hp-pr'},tokS(v.price)));
     return b})):null;
   drawBuy();
   const sh=el('div',{class:'rv-sheet',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===sh)close()}},
