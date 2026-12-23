@@ -331,6 +331,8 @@ svg{max-width:100%}
 .hp-rk .c{display:block;color:var(--acc2);font-weight:700;font-size:12px}.hp-rk .f{display:block;font-size:10px;margin-top:2px;font-family:var(--fm)}
 .hp-how{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hp-how>div{align-content:start;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;display:grid;gap:3px}.hp-how b{font-size:13px}.hp-how .sm{font-size:11px;line-height:1.35}
 .hp-h .pt{color:var(--acc2)}
+.hp-info{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:5px}.hp-info b{font-size:14px}.hp-info .sm{line-height:1.45}
+.hp-rt{display:grid;border:1px solid var(--line);border-radius:14px;overflow:hidden}.hp-rr{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .8fr .9fr;gap:6px;padding:10px 12px;border-top:1px solid var(--line);font-size:13px;align-items:center}.hp-rr:first-child{border-top:0}.hp-rr.hp-rh{font-size:11px;color:var(--mut);background:var(--bg2)}.hp-rr.on{background:var(--card2);box-shadow:inset 3px 0 0 var(--acc)}.hp-rr>span:not(:first-child){text-align:right}
 .hp-h{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.hp-h:first-of-type{border-top:0}.hp-h .p{font-family:var(--fm);font-weight:700;color:var(--ok);flex:none}.hp-h .m{color:var(--bad)}
 .rv-sheet{position:fixed;inset:0;z-index:80;background:rgba(5,3,10,.7);display:flex;align-items:flex-end;justify-content:center}
 .rv-form{width:min(520px,100%);background:var(--bg2);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;max-height:92vh;overflow:auto}
@@ -713,9 +715,7 @@ async function viewShop(){
     el('div',{class:'row sm'},el('span',{},nx?'До ранга «'+nx.name+'»':'Максимальный ранг'),el('span',{class:'mono'},hpN(d.pts)+(nx?' / '+hpN(nx.from):'')+' '+ptsW(nx?nx.from:d.pts))),
     el('div',{class:'hp-bar'},el('i',{style:'width:'+pct+'%'})),
     el('div',{class:'sm'},nx?'Ещё '+ptsS(nx.from-d.pts)+' до ранга «'+nx.name+'»: кешбэк '+String(nx.cash).replace('.',',')+'% и '+multS(nx.mult)+'.':'Вы на вершине — все бонусы открыты.'),
-    el('div',{class:'hp-how'},
-      el('div',{},el('b',{},'Поинты'),el('span',{class:'sm'},'за каждое пополнение счёта Pocket Option'+(d.reg?', +'+hpN(d.reg)+' за регистрацию':'')+(d.ftd?', +'+hpN(d.ftd)+' за первое пополнение':'')+'. Поднимают ранг, не тратятся.')),
-      el('div',{},el('b',{},'Токены'),el('span',{class:'sm'},'кешбэк с вашей торговли: '+String(cur.cash).replace('.',',')+'% '+multS(cur.mult)+' на вашем ранге. На них — покупки в магазине.'))));
+    el('button',{class:'btn o',type:'button',onclick:()=>shopInfo(d)},'Подробнее: поинты, токены и ранги'));
   // Реферальный баланс можно обменять на токены по курсу из Office
   const ex=d.ref?el('div',{class:'card',style:'display:grid;gap:10px'},
     el('div',{class:'row'},el('div',{},el('b',{},'Реферальный баланс → токены'),el('div',{class:'sm'},'Курс: 1 $ = '+String(d.ref.rate).replace('.',',')+' '+tokW(d.ref.rate))),el('b',{class:'mono',style:'color:var(--acc2)'},'$'+String(d.ref.usd).replace('.',','))),
@@ -742,6 +742,27 @@ async function viewShop(){
     hero,ex,el('h3',{style:'font-size:15px'},'Ранги'),ranks,el('div',{class:'sm'},'Под рангом: кешбэк, множитель токенов и сколько поинтов нужно.'),...perks,
     el('h3',{style:'font-size:15px'},'Магазин'),items,
     el('h3',{style:'font-size:15px'},'История'),hist));
+}
+// Окно «Как это работает»: поинты, токены, все ранги с порогами, кешбэком и множителем
+function shopInfo(d){
+  const R=d.ranks,pc=v=>String(v).replace('.',',')+'%';
+  const close=()=>sh.remove();
+  const sh=el('div',{class:'rv-sheet',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===sh)close()}},
+    el('div',{class:'rv-form'},
+      el('div',{class:'row'},el('h3',{},'Как это работает'),el('button',{class:'btn o',type:'button',style:'width:auto;padding:6px 12px',onclick:close},'✕')),
+      el('div',{class:'hp-info'},el('b',{},'💠 Поинты — ваш ранг'),
+        el('span',{class:'sm'},'Начисляются за каждое пополнение счёта Pocket Option'+(d.reg?', +'+ptsS(d.reg)+' за регистрацию':'')+(d.ftd?', +'+ptsS(d.ftd)+' за первое пополнение':'')+'. Поинты не тратятся — они только копятся и поднимают ранг. Чем выше ранг, тем больше кешбэк и множитель.')),
+      el('div',{class:'hp-info'},el('b',{},'🪙 Токены — валюта магазина'),
+        el('span',{class:'sm'},'Начисляются кешбэком с вашей торговли: процент кешбэка вашего ранга, умноженный на множитель. Токены копятся с каждой сделкой, на них покупаются товары в магазине.')),
+      el('h3',{style:'font-size:15px'},'Ранги'),
+      el('div',{class:'hp-rt'},
+        el('div',{class:'hp-rr hp-rh'},el('span',{},'Ранг'),el('span',{},'С поинтов'),el('span',{},'Кешбэк'),el('span',{},'Множитель')),
+        ...R.map((r,i)=>el('div',{class:'hp-rr'+(i===d.rank?' on':'')},
+          el('span',{},el('b',{},r.icon+' '+r.name),i===d.rank?el('span',{class:'sm',style:'display:block'},'ваш ранг'):r.perk?el('span',{class:'sm',style:'display:block'},'+ '+r.perk):null),
+          el('span',{class:'mono'},i?hpN(r.from):'старт'),el('span',{class:'mono',style:'color:var(--acc2);font-weight:700'},pc(r.cash)),el('span',{class:'mono'},multS(r.mult))))),
+      d.rank<R.length-1?el('div',{class:'sm'},'До ранга «'+R[d.rank+1].name+'» осталось '+ptsS(R[d.rank+1].from-d.pts)+'.'):el('div',{class:'sm'},'У вас максимальный ранг.'),
+      el('button',{class:'btn',type:'button',onclick:close},'Понятно')));
+  document.body.append(sh);
 }
 function shopBuy(it,d){
   const R=d.ranks,lock=d.rank<it.rank,short=it.price-d.balance,rk=R[Math.min(it.rank,R.length-1)];
