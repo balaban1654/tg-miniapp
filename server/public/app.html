@@ -331,6 +331,15 @@ svg{max-width:100%}
 .hp-rk .c{display:block;color:var(--acc2);font-weight:700;font-size:12px}.hp-rk .f{display:block;font-size:10px;margin-top:2px;font-family:var(--fm)}
 .hp-how{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hp-how>div{align-content:start;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;display:grid;gap:3px}.hp-how b{font-size:13px}.hp-how .sm{font-size:11px;line-height:1.35}
 .hp-h .pt{color:var(--acc2)}
+.hp-grid{grid-auto-rows:1fr}.hp-it{position:relative;grid-template-rows:auto minmax(0,1fr) auto auto;cursor:default;overflow:hidden}
+.hp-it b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;padding-right:4px}
+.hp-i{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:50%;border:1px solid var(--acc);background:var(--bg2);color:var(--acc2);font:italic 700 13px/1 Georgia,serif;display:grid;place-items:center;cursor:pointer;z-index:2;padding:0}
+.hp-i.on{background:var(--acc);color:#fff}
+.hp-desc{position:absolute;inset:0;background:var(--card2);padding:40px 12px 12px;font-size:12px;line-height:1.45;color:var(--fg);overflow:auto;z-index:1;border-radius:inherit}
+.hp-desc[hidden]{display:none}
+.hp-buy{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;border:0;border-radius:12px;background:var(--acc);color:#fff;font:600 13px var(--fb);padding:9px 6px;cursor:pointer;white-space:nowrap}
+.hp-buy .dot{opacity:.7}.hp-buy b{font-size:14px}.hp-it.lk .hp-buy{background:var(--card2);color:var(--mut)}
+.tok-ico{display:inline-flex;flex:none}
 .hp-info{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:5px}.hp-info b{font-size:14px}.hp-info .sm{line-height:1.45}
 .hp-rt{display:grid;border:1px solid var(--line);border-radius:14px;overflow:hidden}.hp-rr{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .8fr .9fr;gap:6px;padding:10px 12px;border-top:1px solid var(--line);font-size:13px;align-items:center}.hp-rr:first-child{border-top:0}.hp-rr.hp-rh{font-size:11px;color:var(--mut);background:var(--bg2)}.hp-rr.on{background:var(--card2);box-shadow:inset 3px 0 0 var(--acc)}.hp-rr>span:not(:first-child){text-align:right}
 .hp-h{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.hp-h:first-of-type{border-top:0}.hp-h .p{font-family:var(--fm);font-weight:700;color:var(--ok);flex:none}.hp-h .m{color:var(--bad)}
@@ -723,13 +732,18 @@ async function viewShop(){
       if(!confirm('Обменять $'+d.ref.usd+' реферального баланса на '+tokS(d.ref.tok)+'? Вывести эти деньги потом будет нельзя.'))return;
       try{await api('/points/exchange',{method:'POST',body:{usd:d.ref.usd}});toast('Готово: +'+tokS(d.ref.tok));render()}catch(x){toast(x.message)}}},'Обменять на '+tokS(d.ref.tok))):null;
   const rk=i=>R[Math.min(i,R.length-1)];
+  // Карточки товаров одного размера: описание — по «i» справа сверху, внизу «Обменять · N 🪙»
   const items=el('div',{class:'hp-grid'},...d.items.map(it=>{
     const lock=d.rank<it.rank;
-    return el('button',{type:'button',class:'card hp-it'+(lock?' lk':''),onclick:()=>shopBuy(it,d)},
-      el('span',{class:'e'},lock?'🔒':it.icon),el('b',{},it.name),
-      it.descr?el('span',{class:'sm'},it.descr):null,
-      lock?el('span',{class:'lkt'},'С ранга «'+rk(it.rank).name+'»'):null,
-      el('span',{class:'pr'},tokS(it.price)));
+    const card=el('div',{class:'card hp-it'+(lock?' lk':'')});
+    const desc=it.descr?el('div',{class:'hp-desc',hidden:''},el('span',{},it.descr)):null;
+    const info=it.descr?el('button',{type:'button',class:'hp-i','aria-label':'Описание',onclick:()=>{const o=desc.hidden;desc.hidden=!o;info.classList.toggle('on',o)}},'i'):null;
+    if(desc)desc.addEventListener('click',()=>{desc.hidden=true;info.classList.remove('on')});
+    card.append(info||'',el('span',{class:'e'},lock?'🔒':it.icon),el('b',{},it.name),
+      lock?el('span',{class:'lkt'},'С ранга «'+rk(it.rank).name+'»'):el('span'),
+      el('button',{type:'button',class:'hp-buy',onclick:()=>shopBuy(it,d)},el('span',{},'Обменять'),el('span',{class:'dot'},'·'),el('b',{},hpN(it.price)),tokIco()),
+      desc||'');
+    return card;
   }));
   const hist=d.history.length?el('div',{class:'card'},...d.history.map(h=>el('div',{class:'hp-h'},el('span',{},el('span',{'data-raw':''},h.text),el('span',{class:'sm',style:'display:block'},dmy(h.at))),
     el('span',{class:'p'+(h.n<0?' m':'')+(h.unit==='pts'?' pt':'')},(h.n>0?'+':h.n<0?'−':'')+hpN(Math.abs(h.n))+' '+(h.unit==='pts'?ptsW(h.n):tokW(h.n))))))
@@ -761,6 +775,8 @@ function shopInfo(d){
       el('button',{class:'btn',type:'button',onclick:close},'Понятно')));
   document.body.append(sh);
 }
+// Значок токена: фиолетовая монета
+function tokIco(){const x=document.createElement('span');x.className='tok-ico';x.innerHTML='<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><defs><linearGradient id="tkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2ccff"/><stop offset="1" stop-color="#8b4dff"/></linearGradient></defs><circle cx="10" cy="10" r="9" fill="url(#tkg)"/><circle cx="10" cy="10" r="6.6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.2"/><path d="M6.6 7h6.8M10 7v6.4" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>';return x}
 function shopBuy(it,d){
   const R=d.ranks,lock=d.rank<it.rank,short=it.price-d.balance,rk=R[Math.min(it.rank,R.length-1)];
   const close=()=>sh.remove();
