@@ -703,10 +703,10 @@ async function viewShop(){
     el('div',{class:'hp-top'},el('div',{class:'hp-ico'},cur.icon),
       el('div',{},el('span',{class:'sm'},'Ваш ранг'),el('b',{},cur.name),el('span',{class:'sm'},'×'+String(cur.mult).replace('.',',')+' к баллам')),
       el('div',{class:'hp-chip'},el('b',{},hpN(d.balance)),el('span',{},'HP на счёте'))),
-    el('div',{class:'row sm'},el('span',{},nx?'До ранга «'+nx.name+'»':'Максимальный ранг'),el('span',{class:'mono'},hpN(d.xp)+(nx?' / '+hpN(nx.from):'')+' HP')),
+    el('div',{class:'row sm'},el('span',{},nx?'До ранга «'+nx.name+'»':'Максимальный ранг'),el('span',{class:'mono'},hpN(d.xp)+(nx?' / '+hpN(nx.from):'')+' очков ранга')),
     el('div',{class:'hp-bar'},el('i',{style:'width:'+pct+'%'})),
-    el('div',{class:'sm'},nx?'Ещё '+hpN(nx.from-d.xp)+' HP. В ранг идут все баллы за всё время — покупки в магазине ранг не уменьшают.':'Вы на вершине — все бонусы открыты.'),
-    el('div',{class:'sm'},'+'+d.rate+' HP за каждый 1 $ пополнения счёта Pocket Option × множитель ранга'+(d.reg?' · +'+hpN(d.reg)+' HP за регистрацию':'')+(d.ftd?' · +'+hpN(d.ftd)+' HP за первое пополнение':'')+'.'));
+    el('div',{class:'sm'},nx?'Ещё '+hpN(nx.from-d.xp)+' очков ранга. Очки ранга растут с каждым пополнением счёта Pocket Option и не тратятся.':'Вы на вершине — все бонусы открыты.'),
+    el('div',{class:'sm'},'HP начисляются за каждое пополнение счёта Pocket Option × множитель ранга'+(d.reg?' · +'+hpN(d.reg)+' HP за регистрацию':'')+(d.ftd?' · +'+hpN(d.ftd)+' HP за первое пополнение':'')+'. HP тратятся в магазине.'));
   // Реферальный баланс можно обменять на HP по курсу из Office
   const ex=d.ref?el('div',{class:'card',style:'display:grid;gap:10px'},
     el('div',{class:'row'},el('div',{},el('b',{},'Реферальный баланс → HP'),el('div',{class:'sm'},'Курс: 1 $ = '+hpN(d.ref.rate)+' HP')),el('b',{class:'mono',style:'color:var(--acc2)'},'$'+String(d.ref.usd).replace('.',','))),

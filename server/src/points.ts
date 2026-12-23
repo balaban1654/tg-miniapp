@@ -8,13 +8,14 @@ import type { Role } from './auth.js';
  * Настройки (Office → Магазин → Настройка, app_settings.points_settings): HP за $1 депозита, за регистрацию, за первый депозит,
  * курс обмена реферального баланса на HP, ранги; «Открыт всем» — иначе магазин видят только админы Mini App.
  * Баллы: депозиты (FTD и додепы с суммой, только основной Pocket ID) × множитель ранга на момент пополнения; бонусы за регистрацию
- * и первый депозит — без множителя; обмен реферальных $ и ручные начисления. Ранг — от всех заработанных HP за всё время
- * (покупки и ручные списания ранг не уменьшают). Клиенту суммы пополнений не показываем — только HP.
+ * и первый депозит — без множителя; обмен реферальных $ и ручные начисления.
+ * Ранг (с 23.12, решение владельца) — по сумме депозитов в $ (FTD и додепы основного Pocket ID), как градации в KPI: Rank.from — $.
+ * Клиенту суммы не показываем: прогресс ранга — в «очках ранга» = $ × rankPts (rankPts клиенту не сообщается), HP — только на покупки.
  */
 type Need = (...roles: Role[]) => (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
 export type Rank = { key: string; icon: string; name: string; from: number; mult: number; perk: string };
-export type PointsSettings = { open: boolean; perUsd: number; reg: number; ftd: number; refOn: boolean; refRate: number; ranks: Rank[] };
+export type PointsSettings = { open: boolean; perUsd: number; reg: number; ftd: number; refOn: boolean; refRate: number; rankPts: number; rankUsd?: boolean; ranks: Rank[] };
 const DEFAULTS: PointsSettings = {
   open: false,
   perUsd: 10,
@@ -22,12 +23,14 @@ const DEFAULTS: PointsSettings = {
   ftd: 300,
   refOn: true,
   refRate: 100,
+  rankPts: 10,
+  rankUsd: true,
   ranks: [
     { key: 'novice', icon: '🌱', name: 'Новичок', from: 0, mult: 1, perk: '' },
-    { key: 'bronze', icon: '🥉', name: 'Бронза', from: 5000, mult: 1.2, perk: '' },
-    { key: 'silver', icon: '🥈', name: 'Серебро', from: 10000, mult: 1.5, perk: '' },
-    { key: 'gold', icon: '🥇', name: 'Золото', from: 30000, mult: 2, perk: 'разбор с трейдером раз в месяц' },
-    { key: 'diamond', icon: '💎', name: 'Диамант', from: 50000, mult: 3, perk: 'VIP-чат и худи' },
+    { key: 'bronze', icon: '🥉', name: 'Бронза', from: 500, mult: 1.2, perk: '' },
+    { key: 'silver', icon: '🥈', name: 'Серебро', from: 1000, mult: 1.5, perk: '' },
+    { key: 'gold', icon: '🥇', name: 'Золото', from: 3000, mult: 2, perk: 'разбор с трейдером раз в месяц' },
+    { key: 'diamond', icon: '💎', name: 'Диамант', from: 5000, mult: 3, perk: 'VIP-чат и худи' },
   ],
 };
 // Первые продукты (разово в points_items, дальше — только из Office)
@@ -47,13 +50,20 @@ export async function pointsSettings(): Promise<PointsSettings> {
   const r = { ...DEFAULTS, ...s };
   if (!Array.isArray(r.ranks) || !r.ranks.length) r.ranks = DEFAULTS.ranks;
   r.ranks = [...r.ranks].sort((a, b) => a.from - b.from);
+  // Прежние настройки — пороги в HP: переводим в $ депозитов. Пять рангов — как градации KPI ($500/$1000/$3000/$5000), иначе HP ÷ HP за $1
+  if (!s.rankUsd) {
+    const kpi = [0, 500, 1000, 3000, 5000];
+    r.ranks = r.ranks.map((x, i) => ({ ...x, from: r.ranks.length === 5 ? kpi[i] : Math.round(x.from / (r.perUsd || 10)) }));
+    r.rankUsd = true;
+  }
+  if (!(r.rankPts > 0)) r.rankPts = DEFAULTS.rankPts;
   r.ranks[0].from = 0;
   return r;
 }
 const rankAt = (ranks: Rank[], xp: number) => ranks.reduce((r, x, i) => (xp >= x.from ? i : r), 0);
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-type Entry = { at: string; hp: number; text: string; xp: boolean; kind: string };
+type Entry = { at: string; hp: number; text: string; xp: boolean; kind: string; usd?: number };
 /** Все начисления и траты по клиентам (одним проходом). tgIds = null — по всем клиентам */
 async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<string, Entry[]>> {
   const ids = tgIds ? tgIds.map(String) : null;
@@ -92,18 +102,17 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   const out = new Map<string, Entry[]>();
   for (const [tg, list] of raw) {
     list.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
-    let xp = 0;
+    let usd = 0; // депозиты до этого пополнения: по ним ранг и множитель
     const res: Entry[] = [];
     for (const x of list) {
       if (x.kind === 'ftd' || x.kind === 'dep') {
-        const mult = s.ranks[rankAt(s.ranks, xp)].mult;
+        const mult = s.ranks[rankAt(s.ranks, usd)].mult;
         const hp = Math.round((x.amount ?? 0) * s.perUsd * mult);
-        xp += hp;
-        res.push({ at: x.at, hp, xp: true, kind: x.kind, text: x.kind === 'ftd' ? 'Первое пополнение' : 'Пополнение счёта' });
-        if (x.kind === 'ftd' && s.ftd > 0) { xp += s.ftd; res.push({ at: x.at, hp: s.ftd, xp: true, kind: 'ftdb', text: 'Бонус за первое пополнение' }); }
+        usd += x.amount ?? 0;
+        res.push({ at: x.at, hp, xp: true, kind: x.kind, usd: x.amount ?? 0, text: x.kind === 'ftd' ? 'Первое пополнение' : 'Пополнение счёта' });
+        if (x.kind === 'ftd' && s.ftd > 0) res.push({ at: x.at, hp: s.ftd, xp: true, kind: 'ftdb', text: 'Бонус за первое пополнение' });
       } else {
         const earn = (x.hp ?? 0) > 0 && x.kind !== 'buy';
-        if (earn) xp += x.hp!;
         res.push({ at: x.at, hp: x.hp ?? 0, xp: earn, kind: x.kind, text: x.text ?? '' });
       }
     }
@@ -112,9 +121,10 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   return out;
 }
 const sumUp = (list: Entry[], s: PointsSettings) => {
-  const xp = list.filter((x) => x.xp).reduce((a, x) => a + x.hp, 0);
+  const xp = list.filter((x) => x.xp).reduce((a, x) => a + x.hp, 0); // все заработанные HP
   const balance = list.reduce((a, x) => a + x.hp, 0);
-  return { xp, balance, rank: rankAt(s.ranks, xp) };
+  const usd = r2(list.reduce((a, x) => a + (x.usd ?? 0), 0)); // сумма депозитов — по ней ранг
+  return { xp, balance, usd, rank: rankAt(s.ranks, usd) };
 };
 
 async function refBalance(tgId: number): Promise<number> {
@@ -127,11 +137,13 @@ async function refBalance(tgId: number): Promise<number> {
 export async function pointsOf(tgId: number) {
   const s = await pointsSettings();
   const list = (await ledgers([tgId], s)).get(String(tgId)) ?? [];
-  const { xp, balance, rank } = sumUp(list, s);
+  const { balance, usd, rank } = sumUp(list, s);
   const items = (await db.query(`SELECT id, icon, name, descr, price, rank FROM points_items WHERE active ORDER BY sort, id`)).rows;
   const ref = s.refOn ? await refBalance(tgId) : 0;
   const hist = [...list].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 60).map(({ at, hp, text }) => ({ at, hp, text }));
-  return { xp, balance, rank, rate: s.perUsd, reg: s.reg, ftd: s.ftd, ranks: s.ranks, items, history: hist, ref: s.refOn && ref > 0 ? { usd: ref, hp: Math.floor(ref * s.refRate), rate: s.refRate } : null };
+  // Клиенту — «очки ранга» ($ × rankPts) и пороги в них же; суммы в $ и курс не уходят
+  const pts = (v: number) => Math.floor(v * s.rankPts);
+  return { xp: pts(usd), balance, rank, reg: s.reg, ftd: s.ftd, ranks: s.ranks.map((r) => ({ ...r, from: pts(r.from) })), items, history: hist, ref: s.refOn && ref > 0 ? { usd: ref, hp: Math.floor(ref * s.refRate), rate: s.refRate } : null };
 }
 export async function pointsOpen(): Promise<boolean> {
   return (await pointsSettings()).open;
@@ -211,11 +223,12 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     const num = (v: unknown, max: number) => { const n = Number(v); return n >= 0 && n <= max ? r2(n) : NaN; };
     const s: PointsSettings = {
       open: !!b.open, perUsd: num(b.perUsd, 10000), reg: num(b.reg, 1e6), ftd: num(b.ftd, 1e6), refOn: !!b.refOn, refRate: num(b.refRate, 1e6),
+      rankPts: num(b.rankPts, 1e6), rankUsd: true,
       ranks: Array.isArray(b.ranks) ? b.ranks.slice(0, 12).map((r: any, i: number) => ({
         key: h.str(r.key, 30) || 'r' + i, icon: h.str(r.icon, 8), name: h.str(r.name, 30).trim(), from: Math.round(Number(r.from)), mult: r2(Number(r.mult)), perk: h.str(r.perk, 120).trim(),
       })) : [],
     };
-    if ([s.perUsd, s.reg, s.ftd, s.refRate].some((x) => Number.isNaN(x))) return reply.code(400).send({ error: 'Проверьте числа: от 0' });
+    if ([s.perUsd, s.reg, s.ftd, s.refRate, s.rankPts].some((x) => Number.isNaN(x)) || !(s.rankPts > 0)) return reply.code(400).send({ error: 'Проверьте числа: от 0' });
     if (!s.ranks.length || s.ranks.some((r) => !r.name || !(r.from >= 0) || !(r.mult > 0 && r.mult <= 20))) return reply.code(400).send({ error: 'У ранга нужны название, порог от 0 и множитель больше 0' });
     s.ranks.sort((a, b) => a.from - b.from);
     s.ranks[0].from = 0;
@@ -305,7 +318,7 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
       const per = list.filter((x) => x.xp && (!period || kyivMonth(x.at) === period)).reduce((a, x) => a + x.hp, 0);
       const spent = -list.filter((x) => x.kind === 'buy' && (!period || kyivMonth(x.at) === period)).reduce((a, x) => a + x.hp, 0);
       if (!per && !t.xp) continue;
-      rows.push({ tg_id: tg, lead_name: l.lead_name, username: l.username, trader_id: l.trader_id, owner_name: l.owner_name, period: per, spent, xp: t.xp, balance: t.balance, rank: t.rank });
+      rows.push({ tg_id: tg, lead_name: l.lead_name, username: l.username, trader_id: l.trader_id, owner_name: l.owner_name, period: per, spent, xp: t.xp, balance: t.balance, rank: t.rank, usd: t.usd });
     }
     rows.sort((a, b) => b.period - a.period || b.xp - a.xp);
     return { ranks: s.ranks, rows };

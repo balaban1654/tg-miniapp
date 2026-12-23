@@ -2103,24 +2103,24 @@ async function shopSettings(){
   const s=await api('/points/settings');
   const open=el('input',{type:'checkbox',style:'width:18px;height:18px;margin:0'});open.checked=s.open;
   const refOn=el('input',{type:'checkbox',style:'width:18px;height:18px;margin:0'});refOn.checked=s.refOn;
-  const perUsd=shopNum(s.perUsd),reg=shopNum(s.reg),ftd=shopNum(s.ftd),refRate=shopNum(s.refRate);
+  const perUsd=shopNum(s.perUsd),reg=shopNum(s.reg),ftd=shopNum(s.ftd),refRate=shopNum(s.refRate),rankPts=shopNum(s.rankPts??10);
   const ex=el('div',{class:'mut sm'});
   const upd=()=>{const p=Number(perUsd.value)||0;ex.textContent='Пример: регистрация и первый депозит $100 у Новичка = '+hpF(Number(reg.value||0)+Number(ftd.value||0)+100*p)+' HP. Обмен $10 реферального баланса = '+hpF(10*(Number(refRate.value)||0))+' HP.'};
   [perUsd,reg,ftd,refRate].forEach(i=>i.addEventListener('input',upd));upd();
   const ranks=s.ranks.map(r=>({...r}));
   const rkBox=el('div',{style:'display:grid;gap:8px'});
   const drawRanks=()=>rkBox.replaceChildren(
-    el('div',{class:'mut sm',style:'display:grid;grid-template-columns:56px minmax(0,1fr) 120px 90px minmax(0,1.4fr) 36px;gap:8px'},el('span',{},'Значок'),el('span',{},'Ранг'),el('span',{},'С HP'),el('span',{},'Множитель'),el('span',{},'Бонус ранга (видит клиент)'),el('span')),
+    el('div',{class:'mut sm',style:'display:grid;grid-template-columns:56px minmax(0,1fr) 120px 90px minmax(0,1.4fr) 36px;gap:8px'},el('span',{},'Значок'),el('span',{},'Ранг'),el('span',{},'От $ депозитов'),el('span',{},'Множитель'),el('span',{},'Бонус ранга (видит клиент)'),el('span')),
     ...ranks.map((r,i)=>{
       const inp=(k,attrs)=>{const x=el('input',{value:String(r[k]??''),...attrs});x.addEventListener('input',()=>{r[k]=attrs&&attrs.type==='number'?Number(x.value):x.value});return x};
       return el('div',{style:'display:grid;grid-template-columns:56px minmax(0,1fr) 120px 90px minmax(0,1.4fr) 36px;gap:8px;align-items:center'},
         inp('icon',{maxlength:'8',style:'text-align:center'}),inp('name',{maxlength:'30'}),i===0?el('span',{class:'mut sm'},'0 — начальный'):inp('from',{type:'number',min:'0',step:'1'}),inp('mult',{type:'number',min:'0.1',step:'0.1'}),inp('perk',{maxlength:'120',placeholder:'—'}),
         ranks.length>1?el('button',{type:'button',class:'btn o s',title:'Удалить ранг',onclick:()=>{ranks.splice(i,1);drawRanks()}},'✕'):el('span'));
     }),
-    el('div',{},el('button',{type:'button',class:'btn o s',onclick:()=>{const last=ranks[ranks.length-1];ranks.push({key:'r'+Date.now(),icon:'⭐',name:'Новый ранг',from:(last?last.from:0)+10000,mult:(last?last.mult:1),perk:''});drawRanks()}},'+ Добавить ранг')));
+    el('div',{},el('button',{type:'button',class:'btn o s',onclick:()=>{const last=ranks[ranks.length-1];ranks.push({key:'r'+Date.now(),icon:'⭐',name:'Новый ранг',from:(last?last.from:0)+1000,mult:(last?last.mult:1),perk:''});drawRanks()}},'+ Добавить ранг')));
   drawRanks();
   const save=el('button',{class:'btn',type:'button',onclick:async()=>{
-    try{await api('/points/settings',{method:'PUT',body:{open:open.checked,refOn:refOn.checked,perUsd:perUsd.value,reg:reg.value,ftd:ftd.value,refRate:refRate.value,ranks}});toast('Настройки сохранены');render({soft:true})}catch(x){toast(x.message)}}},'Сохранить');
+    try{await api('/points/settings',{method:'PUT',body:{open:open.checked,refOn:refOn.checked,perUsd:perUsd.value,reg:reg.value,ftd:ftd.value,refRate:refRate.value,rankPts:rankPts.value,ranks}});toast('Настройки сохранены');render({soft:true})}catch(x){toast(x.message)}}},'Сохранить');
   return[
     el('div',{class:'card',style:'display:grid;gap:14px'},
       el('label',{style:'display:flex;gap:10px;align-items:center;cursor:pointer'},open,el('b',{},'Магазин открыт всем клиентам'),el('span',{class:'mut sm'},'выключено — видят только админы Mini App')),
@@ -2131,7 +2131,8 @@ async function shopSettings(){
       el('div',{style:'display:flex;gap:16px;flex-wrap:wrap'},shopField('HP за $1 реферального баланса',refRate,'обменянное нельзя вывести деньгами')),
       ex),
     el('div',{class:'card',style:'display:grid;gap:12px;overflow-x:auto'},el('h3',{style:'font-size:15px'},'Ранги'),
-      el('div',{class:'mut sm'},'Ранг считается по всем HP, заработанным за всё время; покупки его не уменьшают. Множитель применяется к HP за депозиты.'),rkBox),
+      el('div',{class:'mut sm'},'Ранг — по сумме всех депозитов клиента (FTD и додепы основного Pocket ID), как градации в KPI. Множитель — к HP за депозиты, берётся по рангу на момент пополнения. Клиент сумм в $ не видит: прогресс ранга ему показывается в «очках ранга».'),
+      el('div',{style:'display:flex;gap:16px;flex-wrap:wrap'},shopField('Очков ранга за $1 депозитов',rankPts,'клиент видит очки, не $')),rkBox),
     el('div',{},save)];
 }
 async function shopItems(){
@@ -2201,10 +2202,10 @@ async function shopRating(){
       c.replaceChildren(el('span',{style:'display:inline-flex;gap:6px'},n,cm,el('button',{class:'btn s',type:'button',onclick:async()=>{try{await api('/points/adjust',{method:'POST',body:{tg_id:r.tg_id,hp:n.value,comment:cm.value}});toast('Готово');render({soft:true})}catch(x){toast(x.message)}}},'OK'),el('button',{class:'btn o s',type:'button',onclick:()=>c.replaceChildren(btn())},'✕')));n.focus()}},'± HP');
     c.append(btn());
     return[td(String(i+1),'n'),el('td',{},el('button',{type:'button',style:'background:none;border:0;color:var(--acc2);cursor:pointer;font:inherit;padding:0',onclick:()=>openLeadCard(Number(r.tg_id))},r.lead_name),r.username?el('div',{class:'mut sm'},'@'+r.username):null),
-      td(r.owner_name||'—'),td(el('b',{},hpF(r.period)),'n'),td(hpF(r.spent),'n'),td(hpF(r.xp),'n'),td(hpF(r.balance),'n'),td(rk(r.rank)),c];
+      td(r.owner_name||'—'),td(el('b',{},hpF(r.period)),'n'),td(hpF(r.spent),'n'),td(hpF(r.xp),'n'),td(hpF(r.balance),'n'),td(rk(r.rank),null),td(usd0(r.usd||0),'n'),c];
   });
   return[el('div',{class:'head'},per,el('div',{class:'mut sm'},'Клиенты без сотрудников и тестовых. Сортировка — по HP, заработанным за период.')),
-    table([['#','n'],'Клиент','Трейдер',['HP за период','n'],['Потрачено','n'],['Всего HP','n'],['Баланс','n'],'Ранг',''],rows,'За этот период баллов ни у кого нет')];
+    table([['#','n'],'Клиент','Трейдер',['HP за период','n'],['Потрачено','n'],['Всего HP','n'],['Баланс','n'],'Ранг',['Депозиты','n'],''],rows,'За этот период баллов ни у кого нет')];
 }
 let shopPend=0;
 async function refreshShopPend(){try{const p=await api('/points/pending');if(p.n!==shopPend){shopPend=p.n;drawNav()}}catch{}}
