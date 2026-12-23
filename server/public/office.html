@@ -3370,8 +3370,10 @@ async function teamStatsBlock(redraw,withFields,dash){
     el('td',{},pill(o.hDone,o.hours>=pmp,'часы'),pill(o.fDone,o.ftd>=pfp,'FTD'))]});
   const sum=k=>R.reduce((a,o)=>a+o[k],0),T={h:sum('hours'),sh:sum('shifts'),c:sum('clicks'),r:sum('regs'),f:sum('ftd'),sm:sum('small'),fs:sum('ftdSum'),p:sum('pay')};
   const B=v=>el('b',{},v);
-  rows.push([el('td',{style:'text-align:left'},B('Команда')),el('td',{},B(hh(T.h))),el('td',{class:'n'},B(T.sh)),el('td',{class:'n'},B(T.c)),el('td',{class:'n'},B(T.r)),
-    el('td',{},B(String(T.f)),T.sm?el('div',{class:'sm',style:'color:var(--warn)'},'< $'+(R[0].ftdMin)+': '+T.sm):null),el('td',{class:'n'},B(usd0(T.fs))),el('td',{class:'n'},B(T.f?usd0(T.fs/T.f):'—')),el('td',{class:'n'},B(T.r?pct(T.f/T.r*100):'—')),el('td',{class:'n'},B(usd0(T.p))),td('')]);
+  // Итог команды: факт / сумма планов (с личными), в «Планах» — сколько стримеров выполнили
+  const TP={h:sum('pm'),f:sum('pf'),hd:R.filter(o=>o.hDone).length,fd:R.filter(o=>o.fDone).length};
+  rows.push([el('td',{style:'text-align:left'},B('Команда')),el('td',{},B(hh(T.h)),el('span',{class:'sm mut'},' / '+fmtH(TP.h)+' ч')),el('td',{class:'n'},B(T.sh)),el('td',{class:'n'},B(T.c)),el('td',{class:'n'},B(T.r)),
+    el('td',{},B(String(T.f)),el('span',{class:'sm mut'},' из '+TP.f),T.sm?el('div',{class:'sm',style:'color:var(--warn)'},'< $'+(R[0].ftdMin)+': '+T.sm):null),el('td',{class:'n'},B(usd0(T.fs))),el('td',{class:'n'},B(T.f?usd0(T.fs/T.f):'—')),el('td',{class:'n'},B(T.r?pct(T.f/T.r*100):'—')),el('td',{class:'n'},B(usd0(T.p))),el('td',{},el('span',{class:'pill '+(TP.hd===R.length?'p-ok':'p-pur'),style:'margin:1px'},'часы '+TP.hd+' из '+R.length),el('span',{class:'pill '+(TP.fd===R.length?'p-ok':'p-pur'),style:'margin:1px'},'FTD '+TP.fd+' из '+R.length))]);
   const COLS=[['Стример','name'],['Часы в эфире','hours'],['Смены','shifts'],['Клики','clicks'],['Рег','regs'],['FTD','ftd'],['FTD $','ftdSum'],['Ср. чек','avg'],['RTD %','rtd'],['Зарплата','pay'],['Планы',null]];
   const t=table(COLS.map(c=>c[0]),rows,'');
   t.querySelectorAll('thead th').forEach((th,i)=>{const k=COLS[i][1];if(!k)return;th.style.cursor='pointer';th.title='Сортировать';if(S.k===k)th.textContent+=S.dir<0?' ↓':' ↑';
