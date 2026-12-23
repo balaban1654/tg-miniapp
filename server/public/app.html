@@ -722,9 +722,6 @@ async function viewShop(){
     el('button',{class:'btn o',type:'button',disabled:VIEW_AS||!d.ref.tok?'':null,onclick:async()=>{
       if(!confirm('Обменять $'+d.ref.usd+' реферального баланса на '+tokS(d.ref.tok)+'? Вывести эти деньги потом будет нельзя.'))return;
       try{await api('/points/exchange',{method:'POST',body:{usd:d.ref.usd}});toast('Готово: +'+tokS(d.ref.tok));render()}catch(x){toast(x.message)}}},'Обменять на '+tokS(d.ref.tok))):null;
-  const ranks=el('div',{class:'hp-ranks'},...R.map((r,i)=>el('div',{class:'hp-rk'+(i===d.rank?' on':'')+(i>d.rank?' lk':''),title:r.perk?'Бонус: '+r.perk:''},
-    el('span',{class:'e'},r.icon),el('b',{},r.name),el('span',{class:'c'},String(r.cash).replace('.',',')+'%'),multS(r.mult),el('span',{class:'f'},i?hpN(r.from):'старт'))));
-  const perks=R.filter(r=>r.perk).map(r=>el('div',{class:'sm'},r.icon+' '+r.name+': '+r.perk));
   const rk=i=>R[Math.min(i,R.length-1)];
   const items=el('div',{class:'hp-grid'},...d.items.map(it=>{
     const lock=d.rank<it.rank;
@@ -739,7 +736,7 @@ async function viewShop(){
     :el('div',{class:'card sm',style:'text-align:center'},'Пока пусто. Поинты появятся после пополнения счёта, токены — после торговли.');
   shell('Магазин',el('div',{class:'stack',style:'display:grid;gap:12px'},
     me.points?null:el('div',{class:'card sm',style:'border-color:var(--warn)'},'Видно только админам — клиенты магазин пока не видят.'),
-    hero,ex,el('h3',{style:'font-size:15px'},'Ранги'),ranks,el('div',{class:'sm'},'Под рангом: кешбэк, множитель токенов и сколько поинтов нужно.'),...perks,
+    hero,ex,
     el('h3',{style:'font-size:15px'},'Магазин'),items,
     el('h3',{style:'font-size:15px'},'История'),hist));
 }
