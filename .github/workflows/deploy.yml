@@ -75,10 +75,6 @@ jobs:
           ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
             "cd /opt/hunter && docker compose -f docker-compose.prod.yml up -d --build && docker image prune -f && { docker builder prune -f --filter until=72h >/dev/null 2>&1 || true; df -h / | tail -1; }"
 
-      - name: Проверка событий лида 7505464895 (только чтение, временно)
-        run: |
-          ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" 'cd /opt/hunter && docker compose -f docker-compose.prod.yml exec -T db psql -U hunter -d hunter -c "SET default_transaction_read_only = on;" -c "SELECT id, type, amount, pocket, external_id, created_at AT TIME ZONE '"'"'Europe/Kyiv'"'"' AS kyiv, left(raw::text, 300) AS raw FROM events WHERE tg_id = 7505464895 ORDER BY created_at" -c "SELECT id, event, result, event_id, created_at AT TIME ZONE '"'"'Europe/Kyiv'"'"' AS kyiv, left(query::text, 300) AS q FROM postback_log WHERE tg_id = 7505464895 OR query->>'"'"'trader_id'"'"' = '"'"'140374209'"'"' ORDER BY created_at" -c "SELECT count(*), min(created_at) AS oldest FROM postback_log" -c "SELECT kind, created_at AT TIME ZONE '"'"'Europe/Kyiv'"'"' AS kyiv, staff_id, left(text, 200) FROM lead_log WHERE tg_id = 7505464895 ORDER BY created_at" || true'
-
       - name: Разовые переносы при запуске (строки «Бонус…» из лога)
         run: |
           sleep 40
