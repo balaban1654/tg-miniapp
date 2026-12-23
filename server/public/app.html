@@ -745,14 +745,16 @@ async function viewShop(){
       desc||'');
     return card;
   }));
-  const hist=d.history.length?el('div',{class:'card'},...d.history.map(h=>el('div',{class:'hp-h'},el('span',{},el('span',{'data-raw':''},h.text),el('span',{class:'sm',style:'display:block'},dmy(h.at))),
-    el('span',{class:'p'+(h.n<0?' m':'')+(h.unit==='pts'?' pt':'')},(h.n>0?'+':h.n<0?'−':'')+hpN(Math.abs(h.n))+' '+(h.unit==='pts'?ptsW(h.n):tokW(h.n))))))
-    :el('div',{class:'card sm',style:'text-align:center'},'Пока пусто. Поинты появятся после пополнения счёта, токены — после торговли.');
   shell('Магазин',el('div',{class:'stack',style:'display:grid;gap:12px'},
     me.points?null:el('div',{class:'card sm',style:'border-color:var(--warn)'},'Видно только админам — клиенты магазин пока не видят.'),
     hero,ex,
-    el('h3',{style:'font-size:15px'},'Магазин'),items,
-    el('h3',{style:'font-size:15px'},'История'),hist));
+    el('h3',{style:'font-size:15px'},'Магазин'),items));
+}
+// История начислений и покупок — внизу окна «Подробнее»
+function shopHist(d){
+  return d.history.length?el('div',{class:'card'},...d.history.map(h=>el('div',{class:'hp-h'},el('span',{},el('span',{'data-raw':''},h.text),el('span',{class:'sm',style:'display:block'},dmy(h.at))),
+    el('span',{class:'p'+(h.n<0?' m':'')+(h.unit==='pts'?' pt':'')},(h.n>0?'+':h.n<0?'−':'')+hpN(Math.abs(h.n))+' '+(h.unit==='pts'?ptsW(h.n):tokW(h.n))))))
+    :el('div',{class:'card sm',style:'text-align:center'},'Пока пусто. Поинты появятся после пополнения счёта, токены — после торговли.');
 }
 // Окно «Как это работает»: поинты, токены, все ранги с порогами, кешбэком и множителем
 function shopInfo(d){
@@ -772,6 +774,7 @@ function shopInfo(d){
           el('span',{},el('b',{},r.icon+' '+r.name),i===d.rank?el('span',{class:'sm',style:'display:block'},'ваш ранг'):r.perk?el('span',{class:'sm',style:'display:block'},'+ '+r.perk):null),
           el('span',{class:'mono'},i?hpN(r.from):'старт'),el('span',{class:'mono',style:'color:var(--acc2);font-weight:700'},pc(r.cash)),el('span',{class:'mono'},multS(r.mult))))),
       d.rank<R.length-1?el('div',{class:'sm'},'До ранга «'+R[d.rank+1].name+'» осталось '+ptsS(R[d.rank+1].from-d.pts)+'.'):el('div',{class:'sm'},'У вас максимальный ранг.'),
+      el('h3',{style:'font-size:15px'},'История'),shopHist(d),
       el('button',{class:'btn',type:'button',onclick:close},'Понятно')));
   document.body.append(sh);
 }
