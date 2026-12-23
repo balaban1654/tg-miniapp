@@ -2162,8 +2162,11 @@ async function shopItems(){
   const commNeed=(price,r)=>{const k=(Number(r.cash)||0)/100*(Number(r.mult)||0);return k>0?Math.round(price/k):null};
   const commRows=(price,from)=>s.ranks.map((r,i)=>({r,i,v:commNeed(price,r)})).filter(x=>x.i>=from&&x.v!==null);
   const commCell=it=>{const rs=commRows(it.price,it.rank);if(!rs.length)return td('—');const a=rs[0],b=rs[rs.length-1];
-    return el('td',{title:rs.map(x=>x.r.icon+' '+x.r.name+': ≈ '+usd0(x.v)).join('\n')},el('b',{},'≈ '+usd0(a.v)),el('span',{class:'mut sm'},' '+a.r.name),
-      rs.length>1?el('div',{class:'mut sm'},'… ≈ '+usd0(b.v)+' '+b.r.name):null)};
+    // кнопка после первого ранга — раскрывает суммы по всем рангам (как подсказка при наведении)
+    const all=el('div',{class:'sm',style:'margin-top:6px;display:none;gap:2px'},...rs.map(x=>el('div',{},x.r.icon+' '+x.r.name+': ',el('b',{},'≈ '+usd0(x.v)))));
+    const btn=rs.length>1?el('button',{type:'button',style:'padding:1px 8px;margin-left:6px;font:600 11px inherit;border:1px solid var(--acc);border-radius:8px;background:transparent;color:var(--acc2);cursor:pointer',title:'Все ранги',onclick:()=>{const o=all.style.display==='none';all.style.display=o?'grid':'none';btn.textContent=o?'скрыть ▴':'все ранги ▾'}},'все ранги ▾'):null;
+    return el('td',{title:rs.map(x=>x.r.icon+' '+x.r.name+': ≈ '+usd0(x.v)).join('\n')},el('b',{},'≈ '+usd0(a.v)),el('span',{class:'mut sm'},' '+a.r.name),btn,
+      rs.length>1?el('div',{class:'mut sm'},'… ≈ '+usd0(b.v)+' '+b.r.name):null,all)};
   const form=it=>{
     const icon=iconSel(it.icon||'🎁'),name=el('input',{value:it.name||'',maxlength:'80',placeholder:'Название'}),
       descr=el('input',{value:it.descr||'',maxlength:'300',placeholder:'Описание (необязательно)'}),price=shopNum(it.price||'',{min:'1',step:'1'}),
