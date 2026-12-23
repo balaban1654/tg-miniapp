@@ -2642,8 +2642,11 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
   app.patch<{ Params: { tgId: string } }>('/leads/:tgId/testdata', { preHandler: need('admin') }, async (req, reply) => {
     const tgId = Number(req.params.tgId);
     const b = (req.body ?? {}) as Record<string, unknown>;
-    const cur = (await db.query(`SELECT tg_id FROM leads WHERE tg_id = $1 AND lead_role = 'test'`, [tgId])).rows[0];
+    const cur = (await db.query(`SELECT tg_id, trader_id FROM leads WHERE tg_id = $1 AND lead_role = 'test'`, [tgId])).rows[0];
     if (!cur) return reply.code(404).send({ error: 'Менять данные можно только у тестового аккаунта' });
+    // Суммы — на основной Pocket ID (как у постбеков): иначе список и карточка их не видят. Прочие Pocket ID не трогаем
+    const pk: string | null = cur.trader_id || null;
+    const own = (n: number) => `(pocket IS NOT DISTINCT FROM $${n}::text OR pocket IS NULL)`;
     const money = (v: unknown) => (v === null || v === '' ? 0 : Math.round(Number(v) * 100) / 100);
     const tag = (t: string) => `test:${tgId}:${t}:${Date.now()}`;
     if ('date' in b) {
@@ -2667,26 +2670,26 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
       if (!(k in b)) continue;
       const v = money(b[k]);
       if (!(v >= 0 && v <= 1e6)) return reply.code(400).send({ error: 'Сумма от $0 до $1 000 000' });
-      await db.query(`DELETE FROM events WHERE tg_id = $1 AND type = $2`, [tgId, type]);
-      if (v > 0) await db.query(`INSERT INTO events (tg_id, type, amount, external_id) VALUES ($1,$2,$3,$4)`, [tgId, type, v, tag(type)]);
+      await db.query(`DELETE FROM events WHERE tg_id = $1 AND type = $2 AND ${own(3)}`, [tgId, type, pk]);
+      if (v > 0) await db.query(`INSERT INTO events (tg_id, type, amount, external_id, pocket) VALUES ($1,$2,$3,$4,$5)`, [tgId, type, v, tag(type), pk]);
     }
     if ('ftd' in b || 'deposits' in b) {
-      const old = (await db.query(`SELECT coalesce(sum(amount) FILTER (WHERE type = 'ftd'), 0)::float AS ftd, coalesce(sum(amount) FILTER (WHERE type IN ('ftd','dep')), 0)::float AS dep FROM events WHERE tg_id = $1`, [tgId])).rows[0];
+      const old = (await db.query(`SELECT coalesce(sum(amount) FILTER (WHERE type = 'ftd'), 0)::float AS ftd, coalesce(sum(amount) FILTER (WHERE type IN ('ftd','dep')), 0)::float AS dep FROM events WHERE tg_id = $1 AND ${own(2)}`, [tgId, pk])).rows[0];
       let ftd = 'ftd' in b ? money(b.ftd) : old.ftd;
       let total = 'deposits' in b ? money(b.deposits) : Math.max(old.dep, ftd);
       if (!(ftd >= 0 && ftd <= 1e6 && total >= 0 && total <= 1e6)) return reply.code(400).send({ error: 'Сумма от $0 до $1 000 000' });
       // Депозиты меньше FTD: значит FTD тоже уменьшили (например, всё в 0)
       if ('deposits' in b && total < ftd) ftd = total;
       if (total < ftd) total = ftd;
-      const at = (await db.query(`SELECT coalesce((SELECT min(created_at) FROM events WHERE tg_id = $1 AND type IN ('ftd','dep')), now()) AS at`, [tgId])).rows[0].at;
-      await db.query(`DELETE FROM events WHERE tg_id = $1 AND type IN ('ftd','dep')`, [tgId]);
+      const at = (await db.query(`SELECT coalesce((SELECT min(created_at) FROM events WHERE tg_id = $1 AND type IN ('ftd','dep') AND ${own(2)}), now()) AS at`, [tgId, pk])).rows[0].at;
+      await db.query(`DELETE FROM events WHERE tg_id = $1 AND type IN ('ftd','dep') AND ${own(2)}`, [tgId, pk]);
       // Депозит без регистрации не бывает: если её не было, добавляем
-      if (total > 0 && !(await db.query(`SELECT 1 FROM events WHERE tg_id = $1 AND type = 'reg'`, [tgId])).rowCount)
-        await db.query(`INSERT INTO events (tg_id, type, external_id, created_at) VALUES ($1,'reg',$2,$3)`, [tgId, tag('reg'), at]);
-      if (ftd > 0) await db.query(`INSERT INTO events (tg_id, type, amount, external_id, created_at) VALUES ($1,'ftd',$2,$3,$4)`, [tgId, ftd, tag('ftd'), at]);
-      if (total - ftd > 0) await db.query(`INSERT INTO events (tg_id, type, amount, external_id, created_at) VALUES ($1,'dep',$2,$3,$4::timestamptz + interval '1 minute')`, [tgId, Math.round((total - ftd) * 100) / 100, tag('dep'), at]);
+      if (total > 0 && !(await db.query(`SELECT 1 FROM events WHERE tg_id = $1 AND type = 'reg' AND ${own(2)}`, [tgId, pk])).rowCount)
+        await db.query(`INSERT INTO events (tg_id, type, external_id, created_at, pocket) VALUES ($1,'reg',$2,$3,$4)`, [tgId, tag('reg'), at, pk]);
+      if (ftd > 0) await db.query(`INSERT INTO events (tg_id, type, amount, external_id, created_at, pocket) VALUES ($1,'ftd',$2,$3,$4,$5)`, [tgId, ftd, tag('ftd'), at, pk]);
+      if (total - ftd > 0) await db.query(`INSERT INTO events (tg_id, type, amount, external_id, created_at, pocket) VALUES ($1,'dep',$2,$3,$4::timestamptz + interval '1 minute',$5)`, [tgId, Math.round((total - ftd) * 100) / 100, tag('dep'), at, pk]);
       // Статус и доступ как у настоящего лида: доступ открывается, когда внесено не меньше нужной суммы (с учётом акции)
-      const reg = (await db.query(`SELECT 1 FROM events WHERE tg_id = $1 AND type = 'reg'`, [tgId])).rowCount;
+      const reg = (await db.query(`SELECT 1 FROM events WHERE tg_id = $1 AND type = 'reg' AND ${own(2)}`, [tgId, pk])).rowCount;
       const enough = total > 0 && total >= (await requiredFor(tgId)).required * TOL;
       const status = enough ? (total - ftd > 0 ? 'active' : 'ftd') : reg ? 'registered' : 'new';
       await db.query(`UPDATE leads SET status = $2, status_before_block = NULL, access = $3 WHERE tg_id = $1`, [tgId, status, enough]);

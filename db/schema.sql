@@ -1355,6 +1355,22 @@ BEGIN
     INSERT INTO app_settings (key, value) VALUES ('fix_link_1524772374', '1') ON CONFLICT (key) DO NOTHING;
   END IF;
 END $$;
+-- Разово (24.12, по просьбе владельца): тестовый аккаунт владельца 7505464895 — оставить только Pocket ID 140374209.
+-- Удаляются прочие Pocket ID и их события; тестовые события без Pocket ID переносятся на 140374209
+DO $$
+DECLARE n int;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'fix_pockets_7505464895') THEN
+    IF EXISTS (SELECT 1 FROM leads WHERE tg_id = 7505464895 AND trader_id = '140374209') THEN
+      DELETE FROM events WHERE tg_id = 7505464895 AND type <> 'start' AND pocket IS NOT NULL AND pocket <> '140374209';
+      GET DIAGNOSTICS n = ROW_COUNT;
+      DELETE FROM lead_pockets WHERE tg_id = 7505464895 AND trader_id <> '140374209';
+      UPDATE events SET pocket = '140374209' WHERE tg_id = 7505464895 AND type <> 'start' AND pocket IS NULL;
+      INSERT INTO lead_log (tg_id, kind, text) VALUES (7505464895, 'pocket', 'Удалены лишние Pocket ID (по просьбе владельца), событий удалено: ' || n || '; основной — 140374209');
+    END IF;
+    INSERT INTO app_settings (key, value) VALUES ('fix_pockets_7505464895', '1') ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
 
 -- Бонус по промокоду менеджера (текст для Mini App, например «+60% к депозиту от $50»)
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS po_promo_note TEXT;
