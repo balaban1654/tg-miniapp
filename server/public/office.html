@@ -2158,17 +2158,28 @@ async function shopSettings(){
 async function shopItems(){
   const [items,s]=await Promise.all([api('/points/items'),api('/points/settings')]);
   const rkName=i=>{const r=s.ranks[Math.min(i,s.ranks.length-1)];return r.icon+' '+r.name};
+  // Сколько комиссии ($) должен принести клиент, чтобы накопить цену товара: цена ÷ (кешбэк % × множитель) ранга
+  const commNeed=(price,r)=>{const k=(Number(r.cash)||0)/100*(Number(r.mult)||0);return k>0?Math.round(price/k):null};
+  const commRows=(price,from)=>s.ranks.map((r,i)=>({r,i,v:commNeed(price,r)})).filter(x=>x.i>=from&&x.v!==null);
+  const commCell=it=>{const rs=commRows(it.price,it.rank);if(!rs.length)return td('—');const a=rs[0],b=rs[rs.length-1];
+    return el('td',{title:rs.map(x=>x.r.icon+' '+x.r.name+': ≈ '+usd0(x.v)).join('\n')},el('b',{},'≈ '+usd0(a.v)),el('span',{class:'mut sm'},' '+a.r.name),
+      rs.length>1?el('div',{class:'mut sm'},'… ≈ '+usd0(b.v)+' '+b.r.name):null)};
   const form=it=>{
     const icon=iconSel(it.icon||'🎁'),name=el('input',{value:it.name||'',maxlength:'80',placeholder:'Название'}),
       descr=el('input',{value:it.descr||'',maxlength:'300',placeholder:'Описание (необязательно)'}),price=shopNum(it.price||'',{min:'1',step:'1'}),
       rank=el('select',{},...s.ranks.map((r,i)=>el('option',{value:i},r.icon+' '+r.name))),auto=el('select',{},el('option',{value:'0'},'Нужно подтверждение'),el('option',{value:'1'},'Автоматически')),
       active=el('input',{type:'checkbox',style:'width:18px;height:18px;margin:0'});
     rank.value=String(Math.min(it.rank||0,s.ranks.length-1));auto.value=it.auto?'1':'0';active.checked=it.active!==false;
+    const hint=el('div',{class:'mut sm',style:'display:flex;gap:6px 14px;flex-wrap:wrap'});
+    const drawHint=()=>{const p=Number(price.value)||0,rs=commRows(p,Number(rank.value)||0);
+      hint.replaceChildren(el('span',{},p>0?'Чтобы накопить '+hpF(p)+' ток., клиент должен принести комиссии:':'Укажите цену — покажу, сколько комиссии нужно накопить'),
+        ...(p>0?rs.map(x=>el('span',{style:'white-space:nowrap'},x.r.icon+' '+x.r.name+' ≈ ',el('b',{style:'color:var(--fg)'},usd0(x.v)))):[]))};
+    price.addEventListener('input',drawHint);rank.addEventListener('change',drawHint);drawHint();
     const save=async()=>{const body={icon:icon.value,name:name.value,descr:descr.value,price:price.value,rank:Number(rank.value),auto:auto.value==='1',active:active.checked};
       try{if(it.id)await api('/points/items/'+it.id,{method:'PATCH',body});else await api('/points/items',{method:'POST',body});shopEdit=null;toast('Сохранено');render({soft:true})}catch(x){toast(x.message)}};
     return el('div',{class:'card',style:'display:grid;gap:12px;border-color:var(--acc)'},el('b',{},it.id?'Изменить продукт':'Новый продукт'),
       el('div',{style:'display:flex;gap:12px;flex-wrap:wrap;align-items:end'},shopField('Значок',icon),el('div',{style:'flex:1;min-width:220px'},shopField('Название',name)),shopField('Цена, токенов',price)),
-      shopField('Описание',descr),
+      hint,shopField('Описание',descr),
       el('div',{style:'display:flex;gap:12px;flex-wrap:wrap;align-items:end'},shopField('Купить можно с ранга',rank,'даже если баллов хватает'),shopField('Обработка',auto,'автоматически — без запроса команде'),
         el('label',{style:'display:flex;gap:8px;align-items:center;cursor:pointer;padding-bottom:10px'},active,'Показывать клиентам')),
       el('div',{style:'display:flex;gap:8px'},el('button',{class:'btn',type:'button',onclick:save},'Сохранить'),el('button',{class:'btn o',type:'button',onclick:()=>{shopEdit=null;render({soft:true})}},'Отмена')));
@@ -2177,15 +2188,15 @@ async function shopItems(){
   const rows=items.map((it,i)=>[
     el('td',{style:'white-space:nowrap'},el('button',{class:'btn o s',type:'button',disabled:i?null:'',title:'Выше',onclick:()=>mv(it,'up')},'↑'),' ',el('button',{class:'btn o s',type:'button',disabled:i<items.length-1?null:'',title:'Ниже',onclick:()=>mv(it,'down')},'↓')),
     el('td',{style:'text-align:left'},el('b',{},it.icon+' '+it.name),it.descr?el('div',{class:'mut sm'},it.descr):null),
-    td(hpF(it.price)+' ток.','n'),td(rkName(it.rank)),
+    td(hpF(it.price)+' ток.','n'),commCell(it),td(rkName(it.rank)),
     el('td',{},el('span',{class:'pill '+(it.auto?'p-ok':'p-warn')},it.auto?'автоматически':'подтверждение')),
     el('td',{},el('span',{class:'pill '+(it.active?'p-pur':'p-bad')},it.active?'видно':'скрыт')),
     td(String(it.sold),'n'),
     el('td',{style:'white-space:nowrap'},el('button',{class:'btn o s',type:'button',onclick:()=>{shopEdit=it.id;render({soft:true})}},'Изменить'),' ',
       el('button',{class:'btn o s',type:'button',style:'color:var(--bad)',onclick:async()=>{if(!await askC('Удалить «'+it.name+'»?'))return;try{await api('/points/items/'+it.id,{method:'DELETE'});render({soft:true})}catch(x){toast(x.message)}}},'Удалить'))]);
   const ed=shopEdit==='new'?form({}):shopEdit?form(items.find(x=>x.id===shopEdit)||{}):null;
-  return[el('div',{class:'head'},el('div',{class:'mut sm'},'Порядок в таблице = порядок в Mini App. «Подтверждение» — покупка попадает во вкладку «Запросы».'),el('button',{class:'btn s',type:'button',onclick:()=>{shopEdit='new';render({soft:true})}},'+ Добавить продукт')),
-    ed,table(['','Продукт',['Цена','n'],'С ранга','Обработка','Статус',['Куплено','n'],''],rows,'Продуктов пока нет')].filter(Boolean);
+  return[el('div',{class:'head'},el('div',{class:'mut sm'},'Порядок = порядок в Mini App. «Комиссии накопить» — сколько комиссии $ клиент принесёт, пока накопит цену: на первом доступном ранге … на высшем (наведите — все ранги).'),el('button',{class:'btn s',type:'button',onclick:()=>{shopEdit='new';render({soft:true})}},'+ Добавить продукт')),
+    ed,table(['','Продукт',['Цена','n'],'Комиссии накопить','С ранга','Обработка','Статус',['Куплено','n'],''],rows,'Продуктов пока нет')].filter(Boolean);
 }
 async function shopRequests(){
   const rows=await api('/points/orders?status='+shopReqSt);
