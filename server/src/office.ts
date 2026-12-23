@@ -2824,6 +2824,22 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
     if (st) await leadLog(tgId, 'pocket', `Статус по Pocket ID ${trader}: ${st}`, req.staff!.id);
     return { ok: true, applied: rp.applied, status: st };
   });
+  // Удалить лишний (не основной) Pocket ID лида вместе с его событиями (рег, депозиты, комиссии) — только админ.
+  // Журнал постбеков не трогается; статус и доступ пересчитываются по основному Pocket ID
+  app.delete<{ Params: { tgId: string; trader: string } }>('/leads/:tgId/pockets/:trader', { preHandler: need('admin') }, async (req, reply) => {
+    const tgId = Number(req.params.tgId);
+    const trader = str(req.params.trader, 40);
+    const L = (await db.query('SELECT trader_id FROM leads WHERE tg_id = $1', [tgId])).rows[0];
+    if (!L) return reply.code(404).send({ error: 'Лид не найден' });
+    if (L.trader_id === trader) return reply.code(400).send({ error: 'Основной Pocket ID удалить нельзя — сначала сделайте основным другой' });
+    if (!(await db.query('SELECT 1 FROM lead_pockets WHERE trader_id = $1 AND tg_id = $2', [trader, tgId])).rowCount) return reply.code(400).send({ error: 'Такого Pocket ID у лида нет' });
+    const ev = await db.query(`DELETE FROM events WHERE tg_id = $1 AND pocket = $2 AND type <> 'start' RETURNING type, amount`, [tgId, trader]);
+    await db.query('DELETE FROM lead_pockets WHERE trader_id = $1 AND tg_id = $2', [trader, tgId]);
+    const sum = ev.rows.reduce((a: number, x: any) => a + (x.type === 'ftd' || x.type === 'dep' ? Number(x.amount) || 0 : 0), 0);
+    await leadLog(tgId, 'pocket', `${req.staff!.name} удалил Pocket ID ${trader}` + (ev.rowCount ? ` и его события (${ev.rowCount}${sum ? `, депозиты $${sum}` : ''})` : ''), req.staff!.id);
+    const st = await recalcByMainPocket(tgId);
+    return { ok: true, events: ev.rowCount, status: st };
+  });
   app.delete<{ Params: { tgId: string } }>('/leads/:tgId/ban', { preHandler: need('admin', 'teamlead') }, async (req, reply) => {
     if (!(await banAllowed(req.staff!, Number(req.params.tgId)))) return reply.code(403).send({ error: 'Это лид не вашей команды' });
     const ub = await db.query('UPDATE leads SET banned_at = NULL, ban_reason = NULL, banned_by = NULL, ban_full = FALSE WHERE tg_id = $1 AND banned_at IS NOT NULL', [Number(req.params.tgId)]);
