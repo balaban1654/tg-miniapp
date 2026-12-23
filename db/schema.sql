@@ -1049,6 +1049,8 @@ CREATE INDEX IF NOT EXISTS points_adj_tg ON points_adj (tg_id);
 -- Схема токенов (23.12): unit — tok (токены) | pts (поинты); NULL — прежние HP, не учитываются (кроме обмена рефералки — пересчитывается)
 ALTER TABLE points_adj ADD COLUMN IF NOT EXISTS unit TEXT;
 ALTER TABLE points_orders ADD COLUMN IF NOT EXISTS unit TEXT;
+-- Несколько цен у продукта (24.12): [{label, price, rank}]; пусто — одна цена price/rank. price/rank продукта = наименьшие из вариантов
+ALTER TABLE points_items ADD COLUMN IF NOT EXISTS opts JSONB NOT NULL DEFAULT '[]';
 -- Ставки реферальной программы (Подключение → Рефералы): сколько пригласившему и сколько трейдеру за друга с первым депозитом
 ALTER TABLE connect_settings ADD COLUMN IF NOT EXISTS ref_lead NUMERIC(12,2) NOT NULL DEFAULT 5;
 ALTER TABLE connect_settings ADD COLUMN IF NOT EXISTS ref_staff NUMERIC(12,2) NOT NULL DEFAULT 3;

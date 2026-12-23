@@ -164,7 +164,7 @@ export async function pointsOf(tgId: number) {
   const s = await pointsSettings();
   const list = (await ledgers([tgId], s)).get(String(tgId)) ?? [];
   const { pts, balance, rank } = sumUp(list, s);
-  const items = (await db.query(`SELECT id, icon, name, descr, price, rank FROM points_items WHERE active ORDER BY sort, id`)).rows;
+  const items = (await db.query(`SELECT id, icon, name, descr, price, rank, opts FROM points_items WHERE active ORDER BY sort, id`)).rows;
   const ref = s.refOn ? await refBalance(tgId) : 0;
   const hist = list.filter((x) => x.n !== 0 || x.kind === 'ret').sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 60).map(({ at, n, unit, text }) => ({ at, n, unit, text }));
   return {
@@ -196,11 +196,18 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
     if ((await db.query(`SELECT 1 FROM leads WHERE tg_id = $1 AND banned_at IS NOT NULL`, [tgId])).rowCount) return reply.code(403).send({ error: 'Покупки недоступны' });
     const s = await pointsSettings();
     const p = await pointsOf(tgId);
-    if (p.rank < it.rank) return reply.code(400).send({ error: `Откроется с ранга «${s.ranks[Math.min(it.rank, s.ranks.length - 1)].name}»` });
-    if (p.balance < it.price) return reply.code(400).send({ error: `Не хватает ${it.price - p.balance} ${tokW(it.price - p.balance)}` });
+    // вариант цены (если у продукта их несколько)
+    const opts: any[] = Array.isArray(it.opts) ? it.opts : [];
+    const oi = Number((req.body ?? {}).opt);
+    const o = opts.length ? opts[Number.isInteger(oi) && oi >= 0 && oi < opts.length ? oi : -1] : { label: '', price: it.price, rank: it.rank };
+    if (!o) return reply.code(400).send({ error: 'Выберите вариант' });
+    const price = Number(o.price), rank = Number(o.rank) || 0;
+    if (p.rank < rank) return reply.code(400).send({ error: `Откроется с ранга «${s.ranks[Math.min(rank, s.ranks.length - 1)].name}»` });
+    if (p.balance < price) return reply.code(400).send({ error: `Не хватает ${price - p.balance} ${tokW(price - p.balance)}` });
+    const title = it.name + (opts.length ? ' — ' + (String(o.label || '').trim() || price + ' ' + tokW(price)) : '');
     await db.query(
       `INSERT INTO points_orders (tg_id, item_key, item_id, title, price, status, done_at, unit) VALUES ($1, $2, $3, $4, $5, $6, $7, 'tok')`,
-      [tgId, 'item' + it.id, it.id, it.name, it.price, it.auto ? 'done' : 'new', it.auto ? new Date() : null],
+      [tgId, 'item' + it.id, it.id, title, price, it.auto ? 'done' : 'new', it.auto ? new Date() : null],
     );
     return { ...(await pointsOf(tgId)), auto: !!it.auto };
   });
@@ -277,15 +284,21 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
 
   app.get('/points/items', { preHandler: admin }, async () =>
     (await db.query(`SELECT i.*, (SELECT count(*)::int FROM points_orders o WHERE o.item_id = i.id AND o.status <> 'rejected') AS sold FROM points_items i ORDER BY i.sort, i.id`)).rows);
-  const itemBody = (b: Record<string, any>) => ({
-    icon: h.str(b.icon, 8).trim() || '🎁', name: h.str(b.name, 80).trim(), descr: h.str(b.descr, 300).trim(),
-    price: Math.round(Number(b.price)), rank: Math.max(0, Math.round(Number(b.rank) || 0)), auto: !!b.auto, active: b.active !== false,
-  });
+  const itemBody = (b: Record<string, any>) => {
+    // несколько цен: [{label, price, rank}] — от 2 вариантов; цена и ранг продукта = наименьшие из них
+    let opts = (Array.isArray(b.opts) ? b.opts : []).slice(0, 10).map((o: any) => ({
+      label: h.str(o?.label, 60).trim(), price: Math.round(Number(o?.price)), rank: Math.max(0, Math.round(Number(o?.rank) || 0)),
+    })).filter((o: any) => o.price > 0);
+    let price = Math.round(Number(b.price)), rank = Math.max(0, Math.round(Number(b.rank) || 0));
+    if (opts.length < 2) { if (opts.length === 1) { price = opts[0].price; rank = opts[0].rank; } opts = []; }
+    else { price = Math.min(...opts.map((o: any) => o.price)); rank = Math.min(...opts.map((o: any) => o.rank)); }
+    return { icon: h.str(b.icon, 8).trim() || '🎁', name: h.str(b.name, 80).trim(), descr: h.str(b.descr, 300).trim(), price, rank, auto: !!b.auto, active: b.active !== false, opts: JSON.stringify(opts) };
+  };
   app.post('/points/items', { preHandler: admin }, async (req, reply) => {
     const x = itemBody((req.body ?? {}) as Record<string, any>);
     if (!x.name || !(x.price > 0)) return reply.code(400).send({ error: 'Нужны название и цена больше 0' });
-    const r = await db.query(`INSERT INTO points_items (icon, name, descr, price, rank, auto, active, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,(SELECT coalesce(max(sort), 0) + 1 FROM points_items)) RETURNING id`,
-      [x.icon, x.name, x.descr, x.price, x.rank, x.auto, x.active]);
+    const r = await db.query(`INSERT INTO points_items (icon, name, descr, price, rank, auto, active, opts, sort) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,(SELECT coalesce(max(sort), 0) + 1 FROM points_items)) RETURNING id`,
+      [x.icon, x.name, x.descr, x.price, x.rank, x.auto, x.active, x.opts]);
     return { id: r.rows[0].id };
   });
   app.patch<{ Params: { id: string } }>('/points/items/:id', { preHandler: admin }, async (req, reply) => {
@@ -300,7 +313,7 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     }
     const x = itemBody(b);
     if (!x.name || !(x.price > 0)) return reply.code(400).send({ error: 'Нужны название и цена больше 0' });
-    await db.query(`UPDATE points_items SET icon=$2, name=$3, descr=$4, price=$5, rank=$6, auto=$7, active=$8 WHERE id=$1`, [Number(req.params.id), x.icon, x.name, x.descr, x.price, x.rank, x.auto, x.active]);
+    await db.query(`UPDATE points_items SET icon=$2, name=$3, descr=$4, price=$5, rank=$6, auto=$7, active=$8, opts=$9 WHERE id=$1`, [Number(req.params.id), x.icon, x.name, x.descr, x.price, x.rank, x.auto, x.active, x.opts]);
     return { ok: true };
   });
   app.delete<{ Params: { id: string } }>('/points/items/:id', { preHandler: admin }, async (req, reply) => {

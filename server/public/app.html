@@ -340,6 +340,9 @@ svg{max-width:100%}
 .hp-buy{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;border:0;border-radius:12px;background:var(--acc);color:#fff;font:600 13px var(--fb);padding:9px 6px;cursor:pointer;white-space:nowrap}
 .hp-buy .dot{opacity:.7}.hp-buy b{font-size:14px}.hp-it.lk .hp-buy{background:var(--card2);color:var(--mut)}
 .tok-ico{display:inline-flex;flex:none}
+.hp-top{display:flex;align-items:center;gap:8px;padding-right:30px}.hp-pr{display:inline-flex;align-items:center;gap:4px;font-family:var(--fm);color:var(--acc2)}.hp-pr b{font-size:15px}.hp-pr .ot{font-size:11px;color:var(--mut)}
+.hp-opts{display:grid;gap:8px;text-align:left}.hp-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;cursor:pointer}
+.hp-opt .l{display:grid;gap:2px;text-align:left}.hp-opt.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset;background:var(--card2)}.hp-opt.off{opacity:.5;cursor:default}
 .hp-info{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:5px}.hp-info b{font-size:14px}.hp-info .sm{line-height:1.45}
 .hp-rt{display:grid;border:1px solid var(--line);border-radius:14px;overflow:hidden}.hp-rr{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .8fr .9fr;gap:6px;padding:10px 12px;border-top:1px solid var(--line);font-size:13px;align-items:center}.hp-rr:first-child{border-top:0}.hp-rr.hp-rh{font-size:11px;color:var(--mut);background:var(--bg2)}.hp-rr.on{background:var(--card2);box-shadow:inset 3px 0 0 var(--acc)}.hp-rr>span:not(:first-child){text-align:right}
 .hp-h{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.hp-h:first-of-type{border-top:0}.hp-h .p{font-family:var(--fm);font-weight:700;color:var(--ok);flex:none}.hp-h .m{color:var(--bad)}
@@ -739,9 +742,10 @@ async function viewShop(){
     const desc=it.descr?el('div',{class:'hp-desc',hidden:''},el('span',{},it.descr)):null;
     const info=it.descr?el('button',{type:'button',class:'hp-i','aria-label':'Описание',onclick:()=>{const o=desc.hidden;desc.hidden=!o;info.classList.toggle('on',o)}},'i'):null;
     if(desc)desc.addEventListener('click',()=>{desc.hidden=true;info.classList.remove('on')});
-    card.append(info||'',el('span',{class:'e'},lock?'🔒':it.icon),el('b',{},it.name),
-      lock?el('span',{class:'lkt'},'С ранга «'+rk(it.rank).name+'»'):el('span'),
-      el('button',{type:'button',class:'hp-buy',onclick:()=>shopBuy(it,d)},el('span',{},'Обменять'),el('span',{class:'dot'},'·'),el('b',{},hpN(it.price)),tokIco()),
+    const many=it.opts&&it.opts.length>1;
+    card.append(info||'',el('div',{class:'hp-top'},el('span',{class:'e'},lock?'🔒':it.icon),el('span',{class:'hp-pr'},many?el('span',{class:'ot'},'от'):'',el('b',{},hpN(it.price)),tokIco())),el('b',{},it.name),
+      lock?el('span',{class:'lkt'},'С ранга «'+rk(it.rank).name+'»'):many?el('span',{class:'sm'},it.opts.length+' '+(it.opts.length<5?'варианта':'вариантов')):el('span'),
+      el('button',{type:'button',class:'hp-buy',onclick:()=>shopBuy(it,d)},'Обменять'),
       desc||'');
     return card;
   }));
@@ -781,20 +785,30 @@ function shopInfo(d){
 // Значок токена: фиолетовая монета
 function tokIco(){const x=document.createElement('span');x.className='tok-ico';x.innerHTML='<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><defs><linearGradient id="tkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2ccff"/><stop offset="1" stop-color="#8b4dff"/></linearGradient></defs><circle cx="10" cy="10" r="9" fill="url(#tkg)"/><circle cx="10" cy="10" r="6.6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.2"/><path d="M6.6 7h6.8M10 7v6.4" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>';return x}
 function shopBuy(it,d){
-  const R=d.ranks,lock=d.rank<it.rank,short=it.price-d.balance,rk=R[Math.min(it.rank,R.length-1)];
+  const R=d.ranks,rkN=i=>R[Math.min(i,R.length-1)].name;
+  // варианты цены: несколько — клиент выбирает; закрытые по рангу или токенам видны, но выбрать нельзя
+  const many=it.opts&&it.opts.length>1;
+  const vs=(many?it.opts:[{label:'',price:it.price,rank:it.rank}]).map((o,i)=>({...o,i,why:d.rank<o.rank?'с ранга «'+rkN(o.rank)+'»':o.price>d.balance?'не хватает '+tokS(o.price-d.balance):''}));
+  let sel=vs.find(v=>!v.why)||vs[0];
   const close=()=>sh.remove();
   const err=el('div',{class:'rv-err'});
   let busy=false;
-  const buy=el('button',{class:'btn',type:'button',disabled:lock||short>0||VIEW_AS?'':null,onclick:async()=>{
-    if(busy)return;busy=true;buy.disabled=true;buy.textContent='Оформляем…';
-    try{const r=await api('/points/buy',{method:'POST',body:{id:it.id}});close();toast(r.auto?'Готово! Покупка уже в истории':'Заказ принят — команда свяжется с вами');render()}
-    catch(x){err.textContent=x.message;busy=false;buy.disabled=false;buy.textContent='Купить за '+tokS(it.price)}
-  }},lock?'Откроется с ранга «'+rk.name+'»':short>0?'Не хватает '+tokS(short):'Купить за '+tokS(it.price));
+  const buy=el('button',{class:'btn',type:'button',onclick:async()=>{
+    if(busy||sel.why||VIEW_AS)return;busy=true;buy.disabled=true;buy.textContent='Оформляем…';
+    try{const r=await api('/points/buy',{method:'POST',body:{id:it.id,opt:many?sel.i:undefined}});close();toast(r.auto?'Готово! Покупка уже в истории':'Заказ принят — команда свяжется с вами');render()}
+    catch(x){err.textContent=x.message;busy=false;drawBuy()}
+  }});
+  const drawBuy=()=>{buy.disabled=!!sel.why||!!VIEW_AS;buy.textContent=sel.why?(d.rank<sel.rank?'Откроется с ранга «'+rkN(sel.rank)+'»':'Не хватает '+tokS(sel.price-d.balance)):'Обменять за '+tokS(sel.price)};
+  const list=many?el('div',{class:'hp-opts'},...vs.map(v=>{
+    const b=el('button',{type:'button',class:'hp-opt'+(v.why?' off':'')+(v===sel?' on':''),onclick:()=>{if(v.why)return;sel=v;list.querySelectorAll('.hp-opt').forEach(x=>x.classList.remove('on'));b.classList.add('on');err.textContent='';drawBuy()}},
+      el('span',{class:'l'},el('b',{},v.label),v.why?el('span',{class:'sm'},(d.rank<v.rank?'🔒 ':'')+v.why):null),el('span',{class:'hp-pr'},el('b',{},hpN(v.price)),tokIco()));
+    return b})):null;
+  drawBuy();
   const sh=el('div',{class:'rv-sheet',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===sh)close()}},
     el('div',{class:'rv-form',style:'text-align:center'},el('div',{style:'font-size:44px'},it.icon),el('h3',{},it.name),
       it.descr?el('div',{class:'sm'},it.descr):null,
-      el('div',{class:'sm'},'Цена: '+tokS(it.price)+' · у вас '+tokS(d.balance)),
-      err,buy,el('button',{class:'btn o',type:'button',onclick:close},'Закрыть')));
+      many?el('div',{class:'sm'},'Выберите вариант · у вас '+tokS(d.balance)):el('div',{class:'sm'},'Цена: '+tokS(it.price)+' · у вас '+tokS(d.balance)),
+      list,err,buy,el('button',{class:'btn o',type:'button',onclick:close},'Закрыть')));
   document.body.append(sh);
 }
 
