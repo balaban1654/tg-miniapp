@@ -1803,7 +1803,9 @@ function pfCell(ring,label,value,goal,note,cls,title){
 /** Часы команды за месяц (стримеры дашборда тимлида) и сколько из них выполнили оба плана (часы и FTD) */
 function dxTeamHours(d){
   const pl=d.plan,act=(d.streamers||[]).filter(s=>s.active&&s.role==='streamer');
-  return{n:act.length,min:act.reduce((a,s)=>a+(s.month.hoursMin||0),0),goal:act.length*pl.planMin,done:act.filter(s=>(s.month.hoursMin||0)>=pl.planMin&&(s.month.ftd||0)>=pl.leads).length};
+  // С учётом индивидуальных планов стримеров (month.ind)
+  const pm=s=>s.month.ind&&s.month.ind.hours!=null?Math.round(s.month.ind.hours*60):pl.planMin,pf=s=>s.month.ind&&s.month.ind.ftd!=null?s.month.ind.ftd:pl.leads;
+  return{n:act.length,min:act.reduce((a,s)=>a+(s.month.hoursMin||0),0),goal:act.reduce((a,s)=>a+pm(s),0),done:act.filter(s=>(s.month.hoursMin||0)>=pm(s)&&(s.month.ftd||0)>=pf(s)).length};
 }
 /** «Статусы лидов» кольцевой диаграммой (админ - все лиды, тимлид - его команда) */
 function dxStatusCard(d){
@@ -3338,7 +3340,9 @@ async function teamStatsBlock(redraw,withFields,dash){
   const ss=(d.streamers||[]).filter(x=>!x.noCard&&(x.role==='streamer'||x.month&&x.month.hoursMin||x.range.ftd));
   if(!ss.length)return[head,el('div',{class:'card empty'},'За этот месяц данных нет.')];
   const cur=P===tdy.slice(0,7),planMin=d.plan.planMin,paceMin=cur?d.plan.paceMin:planMin,planF=d.plan.leads,paceF=planF*(planMin?paceMin/planMin:1);
-  const R=ss.map(x=>{const m=x.month||{},r=x.range,ftd=r.ftd,regs=r.regs;return{x,name:x.name,hours:m.hoursMin||0,shifts:m.shifts||0,clicks:r.clicks||0,regs,ftd,small:m.smallN||0,ftdMin:m.ftdMin||45,ftdSum:r.ftdSum||0,avg:ftd?r.ftdSum/ftd:0,rtd:regs?ftd/regs*100:0,pay:m.total??m.totalMin??0,hDone:!!m.hoursDone,fDone:!!m.leadsDone}});
+  const R=ss.map(x=>{const m=x.month||{},r=x.range,ftd=r.ftd,regs=r.regs;return{x,name:x.name,hours:m.hoursMin||0,shifts:m.shifts||0,clicks:r.clicks||0,regs,ftd,small:m.smallN||0,ftdMin:m.ftdMin||45,ftdSum:r.ftdSum||0,avg:ftd?r.ftdSum/ftd:0,rtd:regs?ftd/regs*100:0,pay:m.total??m.totalMin??0,hDone:!!m.hoursDone,fDone:!!m.leadsDone,
+    // Индивидуальный план (Планы → «Индивидуальный план»): свои часы/FTD к плану, по ним «выполнен» для бонуса тимлида
+    pm:m.ind&&m.ind.hours!=null?Math.round(m.ind.hours*60):planMin,pf:m.ind&&m.ind.ftd!=null?m.ind.ftd:planF,ind:!!m.ind}}).map(o=>{if(o.ind){o.hDone=o.hours>=o.pm;o.fDone=o.ftd>=o.pf}return o});
   const S=teamStatsSort;R.sort((a,b)=>S.k==='name'?S.dir*a.name.localeCompare(b.name,'ru'):S.dir*((a[S.k]||0)-(b[S.k]||0))||a.name.localeCompare(b.name,'ru'));
   const pct=v=>v.toFixed(1).replace('.',',')+'%',hh=m=>{m=Math.round(m);const h=Math.floor(m/60),mm=m%60;return h?h+' ч'+(mm?' '+mm+' мин':''):mm+' мин'};
   // В эфире: сколько идёт и под этим — сколько осталось до конца смены
@@ -3358,11 +3362,12 @@ async function teamStatsBlock(redraw,withFields,dash){
     const lk=links.length?el('span',{style:'display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle'},...links.map(([t,u])=>el('a',{href:u,target:'_blank',rel:'noopener',title:'Открыть эфир',onclick:e=>e.stopPropagation(),
       style:'font:700 10px var(--fb);letter-spacing:.02em;color:#fff;background:var(--live);border-radius:6px;padding:2px 7px;text-decoration:none;white-space:nowrap'},t))):null;
     return el('td',{style:'text-align:left'},el('div',{style:'white-space:nowrap'},b,lk),ago(o.x))};
-  const rows=R.map(o=>[nameCell(o),el('td',{},hh(o.hours)+' / '+Math.round(planMin/60)+' ч',bar(o.hours,planMin,paceMin,o.hours>=planMin?'✓ план закрыт':'до закрытия: '+hh(planMin-o.hours)),
-    o.hours>planMin?el('div',{class:'sm',style:'margin-top:3px;color:var(--ok)'},'сверх '+hh(o.hours-planMin)):null),td(o.shifts,'n'),td(o.clicks,'n'),td(o.regs,'n'),
-    el('td',{},el('b',{},String(o.ftd)),el('span',{class:'sm mut'},' из '+planF),o.small?el('div',{class:'sm',style:'color:var(--warn)'},'< $'+o.ftdMin+': '+o.small):null),
+  const indTag=()=>el('span',{class:'pill p-pur',style:'margin-left:6px;font-size:10px;padding:1px 6px',title:'Индивидуальный план на месяц'},'личный');
+  const rows=R.map(o=>{const pm=o.pm,pmp=planMin?paceMin*pm/planMin:pm,pf=o.pf,pfp=planF?paceF*pf/planF:pf;return[nameCell(o),el('td',{},hh(o.hours)+' / '+fmtH(pm)+' ч',pm!==planMin?indTag():null,bar(o.hours,pm,pmp,o.hours>=pm?'✓ план закрыт':'до закрытия: '+hh(pm-o.hours)),
+    o.hours>pm?el('div',{class:'sm',style:'margin-top:3px;color:var(--ok)'},'сверх '+hh(o.hours-pm)):null),td(o.shifts,'n'),td(o.clicks,'n'),td(o.regs,'n'),
+    el('td',{},el('b',{},String(o.ftd)),el('span',{class:'sm mut'},' из '+pf),pf!==planF?indTag():null,o.small?el('div',{class:'sm',style:'color:var(--warn)'},'< $'+o.ftdMin+': '+o.small):null),
     td(usd0(o.ftdSum),'n'),td(o.ftd?usd0(o.avg):'—','n'),td(o.regs?pct(o.rtd):'—','n'),el('td',{class:'n'},el('b',{},usd0(o.pay))),
-    el('td',{},pill(o.hDone,o.hours>=paceMin,'часы'),pill(o.fDone,o.ftd>=paceF,'FTD'))]);
+    el('td',{},pill(o.hDone,o.hours>=pmp,'часы'),pill(o.fDone,o.ftd>=pfp,'FTD'))]});
   const sum=k=>R.reduce((a,o)=>a+o[k],0),T={h:sum('hours'),sh:sum('shifts'),c:sum('clicks'),r:sum('regs'),f:sum('ftd'),sm:sum('small'),fs:sum('ftdSum'),p:sum('pay')};
   const B=v=>el('b',{},v);
   rows.push([el('td',{style:'text-align:left'},B('Команда')),el('td',{},B(hh(T.h))),el('td',{class:'n'},B(T.sh)),el('td',{class:'n'},B(T.c)),el('td',{class:'n'},B(T.r)),

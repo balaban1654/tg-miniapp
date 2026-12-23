@@ -1923,6 +1923,8 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
       return v;
     };
     const paceMin = plan.hours * 60 * (refMonth === today.slice(0, 7) ? Number(today.slice(8, 10)) / monthLen(refMonth) : 1);
+    // Индивидуальные планы стримеров (Планы → «Индивидуальный план»): показываем в «Статистике стримеров» тимлиду и админу
+    const indGoals = new Map(((await db.query(`SELECT staff_id, hours::float AS hours, ftd FROM streamer_goals WHERE period = $1 AND (hours IS NOT NULL OR ftd IS NOT NULL)`, [refMonth])).rows as { staff_id: number; hours: number | null; ftd: number | null }[]).map((r) => [r.staff_id, { hours: r.hours, ftd: r.ftd }]));
 
     const out: any[] = [];
     let salaries = 0;
@@ -1975,6 +1977,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
           smallN: k.smallN ?? 0,
           ftdMin: k.ftdMin ?? 0,
           adapt: k.adapt ?? null,
+          ind: indGoals.get(s.id) ?? null,
           leadsMin: k.min.leadsPay,
           leadsFull: k.full.leadsPay,
           ftdBonus: k.ftdBonus,
