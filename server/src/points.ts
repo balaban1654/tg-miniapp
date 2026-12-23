@@ -4,116 +4,139 @@ import { deliver } from './push.js';
 import type { Role } from './auth.js';
 
 /**
- * Hunter Points — программа лояльности (вариант «Ранги охотника»).
- * Настройки (Office → Магазин → Настройка, app_settings.points_settings): HP за $1 депозита, за регистрацию, за первый депозит,
- * курс обмена реферального баланса на HP, ранги; «Открыт всем» — иначе магазин видят только админы Mini App.
- * Баллы: депозиты (FTD и додепы с суммой, только основной Pocket ID) × множитель ранга на момент пополнения; бонусы за регистрацию
- * и первый депозит — без множителя; обмен реферальных $ и ручные начисления.
- * Ранг (с 23.12, решение владельца) — по сумме депозитов в $ (FTD и додепы основного Pocket ID), как градации в KPI: Rank.from — $.
- * Клиенту суммы не показываем: прогресс ранга — в «очках ранга» = $ × rankPts (rankPts клиенту не сообщается), HP — только на покупки.
+ * Hunter Points — программа лояльности (схема с 23.12, решение владельца). Две отдельные величины:
+ *  • Поинты — за депозиты клиента (FTD и додепы основного Pocket ID): ptsUsd поинтов за $1 + бонусы за регистрацию и первый депозит
+ *    (+ ручные). Не тратятся, только двигают ранг: Rank.from — порог в поинтах (по умолчанию $ KPI × 4: Бронза 2000 = $500).
+ *  • Токены — валюта магазина: с каждой комиссии (постбек comm основного Pocket ID) комиссия × кешбэк % ранга × множитель ранга
+ *    (ранг на момент комиссии). Копятся дробью, клиенту — целое по правилам округления; + обмен реферального баланса (refRate за $1),
+ *    + ручные; покупки списывают.
+ * Клиенту суммы в $ (депозиты, комиссия, курс поинтов) не показываем.
+ * Начисления, сделанные до этой схемы (HP: ручные, покупки), не учитываются — unit IS NULL; обмен рефералки пересчитан по курсу.
  */
 type Need = (...roles: Role[]) => (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
-export type Rank = { key: string; icon: string; name: string; from: number; mult: number; perk: string };
-export type PointsSettings = { open: boolean; perUsd: number; reg: number; ftd: number; refOn: boolean; refRate: number; rankPts: number; rankUsd?: boolean; ranks: Rank[] };
+export type Rank = { key: string; icon: string; name: string; from: number; mult: number; cash: number; perk: string };
+export type PointsSettings = { v: number; open: boolean; ptsUsd: number; reg: number; ftd: number; refOn: boolean; refRate: number; ranks: Rank[] };
+const CASH = [16, 18, 20, 22, 25];
 const DEFAULTS: PointsSettings = {
+  v: 2,
   open: false,
-  perUsd: 10,
+  ptsUsd: 4,
   reg: 100,
   ftd: 300,
   refOn: true,
-  refRate: 100,
-  rankPts: 10,
-  rankUsd: true,
+  refRate: 1,
   ranks: [
-    { key: 'novice', icon: '🌱', name: 'Новичок', from: 0, mult: 1, perk: '' },
-    { key: 'bronze', icon: '🥉', name: 'Бронза', from: 500, mult: 1.2, perk: '' },
-    { key: 'silver', icon: '🥈', name: 'Серебро', from: 1000, mult: 1.5, perk: '' },
-    { key: 'gold', icon: '🥇', name: 'Золото', from: 3000, mult: 2, perk: 'разбор с трейдером раз в месяц' },
-    { key: 'diamond', icon: '💎', name: 'Диамант', from: 5000, mult: 3, perk: 'VIP-чат и худи' },
+    { key: 'novice', icon: '🌱', name: 'Новичок', from: 0, mult: 1.5, cash: 16, perk: '' },
+    { key: 'bronze', icon: '🥉', name: 'Бронза', from: 2000, mult: 2, cash: 18, perk: '' },
+    { key: 'silver', icon: '🥈', name: 'Серебро', from: 4000, mult: 2.5, cash: 20, perk: '' },
+    { key: 'gold', icon: '🥇', name: 'Золото', from: 12000, mult: 3, cash: 22, perk: 'разбор с трейдером раз в месяц' },
+    { key: 'diamond', icon: '💎', name: 'Диамант', from: 20000, mult: 5, cash: 25, perk: 'VIP-чат и худи' },
   ],
 };
-// Первые продукты (разово в points_items, дальше — только из Office)
+// Первые продукты (разово в points_items, дальше — только из Office). Цены — в токенах (1 токен ≈ $1 кешбэка)
 const SEED = [
-  { icon: '⚡', name: 'Анализ без паузы на 24 ч', price: 300, rank: 0, auto: false },
-  { icon: '🎟', name: 'Билет в розыгрыш $500', price: 200, rank: 0, auto: true },
-  { icon: '🎯', name: 'Разбор сделок с трейдером, 15 мин', price: 800, rank: 0, auto: false },
-  { icon: '💸', name: 'Кешбэк $25 на счёт', price: 3000, rank: 2, auto: false },
-  { icon: '👑', name: 'VIP-чат на месяц', price: 2500, rank: 3, auto: false },
-  { icon: '🧥', name: 'Худи Hunter AI', price: 15000, rank: 4, auto: false },
+  { icon: '⚡', name: 'Анализ без паузы на 24 ч', price: 5, rank: 0, auto: false },
+  { icon: '🎟', name: 'Билет в розыгрыш $500', price: 3, rank: 0, auto: true },
+  { icon: '🎯', name: 'Разбор сделок с трейдером, 15 мин', price: 15, rank: 0, auto: false },
+  { icon: '💸', name: 'Кешбэк $25 на счёт', price: 25, rank: 2, auto: false },
+  { icon: '👑', name: 'VIP-чат на месяц', price: 30, rank: 3, auto: false },
+  { icon: '🧥', name: 'Худи Hunter AI', price: 60, rank: 4, auto: false },
 ];
 
 export async function pointsSettings(): Promise<PointsSettings> {
   const v = (await db.query(`SELECT value FROM app_settings WHERE key = 'points_settings'`)).rows[0]?.value;
-  let s: Partial<PointsSettings> = {};
+  let s: any = {};
   try { s = v ? JSON.parse(v) : {}; } catch { s = {}; }
-  const r = { ...DEFAULTS, ...s };
+  const r: PointsSettings = { ...DEFAULTS, ...s };
   if (!Array.isArray(r.ranks) || !r.ranks.length) r.ranks = DEFAULTS.ranks;
   r.ranks = [...r.ranks].sort((a, b) => a.from - b.from);
-  // Прежние настройки — пороги в HP: переводим в $ депозитов. Пять рангов — как градации KPI ($500/$1000/$3000/$5000), иначе HP ÷ HP за $1
-  if (!s.rankUsd) {
+  // Настройки прежних схем (HP): пороги → поинты ($ KPI × 4 для пяти рангов), кешбэк по умолчанию, курс рефералки 1 токен за $1
+  if (!(s.v >= 2)) {
     const kpi = [0, 500, 1000, 3000, 5000];
-    r.ranks = r.ranks.map((x, i) => ({ ...x, from: r.ranks.length === 5 ? kpi[i] : Math.round(x.from / (r.perUsd || 10)) }));
-    r.rankUsd = true;
+    const usd = (x: Rank, i: number) => (r.ranks.length === 5 ? kpi[i] : s.rankUsd ? x.from : x.from / (Number(s.perUsd) || 10));
+    r.ranks = r.ranks.map((x, i) => ({ ...x, from: Math.round(usd(x, i) * DEFAULTS.ptsUsd), cash: CASH[Math.min(i, CASH.length - 1)] }));
+    r.ptsUsd = DEFAULTS.ptsUsd;
+    r.refRate = DEFAULTS.refRate;
+    r.v = 2;
+    delete (r as any).perUsd; delete (r as any).rankPts; delete (r as any).rankUsd;
   }
-  if (!(r.rankPts > 0)) r.rankPts = DEFAULTS.rankPts;
+  r.ranks = r.ranks.map((x, i) => ({ ...x, cash: Number(x.cash) >= 0 ? Number(x.cash) : CASH[Math.min(i, CASH.length - 1)] }));
   r.ranks[0].from = 0;
   return r;
 }
-const rankAt = (ranks: Rank[], xp: number) => ranks.reduce((r, x, i) => (xp >= x.from ? i : r), 0);
+const rankAt = (ranks: Rank[], pts: number) => ranks.reduce((r, x, i) => (pts >= x.from ? i : r), 0);
 const r2 = (n: number) => Math.round(n * 100) / 100;
+const kyivMonth = (at: string) => new Date(at).toLocaleDateString('sv-SE', { timeZone: 'Europe/Kyiv' }).slice(0, 7);
+const plural = (n: number, a: string, b: string, c: string) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c; };
+export const tokW = (n: number) => plural(n, 'токен', 'токена', 'токенов');
+const ptsW = (n: number) => plural(n, 'поинт', 'поинта', 'поинтов');
 
-type Entry = { at: string; hp: number; text: string; xp: boolean; kind: string; usd?: number };
+/** unit: pts — поинты (ранг), tok — токены (магазин). usd — депозит, comm — комиссия (только для Office) */
+type Entry = { at: string; n: number; unit: 'pts' | 'tok'; text: string; kind: string; usd?: number; comm?: number; earn: boolean };
+type Raw = { at: string; kind: string; amount?: number; n?: number; unit?: 'pts' | 'tok'; text?: string };
 /** Все начисления и траты по клиентам (одним проходом). tgIds = null — по всем клиентам */
 async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<string, Entry[]>> {
   const ids = tgIds ? tgIds.map(String) : null;
   const ev = (await db.query(
     `SELECT e.tg_id::text AS tg, e.type, coalesce(e.amount, 0)::float AS amount, e.created_at
        FROM events e JOIN leads d ON d.tg_id = e.tg_id
-      WHERE e.type IN ('reg','ftd','dep') AND e.pocket IS NOT DISTINCT FROM d.trader_id AND d.trader_id IS NOT NULL
+      WHERE e.type IN ('reg','ftd','dep','comm') AND e.pocket IS NOT DISTINCT FROM d.trader_id AND d.trader_id IS NOT NULL
         AND ($1::text[] IS NULL OR e.tg_id::text = ANY($1))
       ORDER BY e.tg_id, e.created_at, e.id`, [ids])).rows as { tg: string; type: string; amount: number; created_at: string }[];
   const adj = (await db.query(
-    `SELECT tg_id::text AS tg, hp, kind, comment, usd::float AS usd, created_at FROM points_adj WHERE ($1::text[] IS NULL OR tg_id::text = ANY($1))`, [ids])).rows;
+    `SELECT tg_id::text AS tg, hp, kind, unit, comment, usd::float AS usd, created_at FROM points_adj
+      WHERE ($1::text[] IS NULL OR tg_id::text = ANY($1)) AND (unit IS NOT NULL OR kind = 'ref')`, [ids])).rows;
   const ord = (await db.query(
-    `SELECT tg_id::text AS tg, title, price, status, answer, created_at FROM points_orders WHERE ($1::text[] IS NULL OR tg_id::text = ANY($1))`, [ids])).rows;
-  const raw = new Map<string, { at: string; kind: string; amount?: number; hp?: number; text?: string }[]>();
-  const add = (tg: string, x: { at: string; kind: string; amount?: number; hp?: number; text?: string }) => {
+    `SELECT tg_id::text AS tg, title, price, status, answer, created_at FROM points_orders
+      WHERE ($1::text[] IS NULL OR tg_id::text = ANY($1)) AND unit = 'tok'`, [ids])).rows;
+  const raw = new Map<string, Raw[]>();
+  const add = (tg: string, x: Raw) => {
     if (!raw.has(tg)) raw.set(tg, []);
     raw.get(tg)!.push(x);
   };
   const seen = new Set<string>();
   for (const e of ev) {
     if (e.type === 'reg') {
-      if (!seen.has(e.tg + 'r') && s.reg > 0) add(e.tg, { at: e.created_at, kind: 'reg', hp: s.reg, text: 'Регистрация на Pocket Option' });
+      if (!seen.has(e.tg + 'r') && s.reg > 0) add(e.tg, { at: e.created_at, kind: 'reg', n: s.reg, unit: 'pts', text: 'Регистрация на Pocket Option' });
       seen.add(e.tg + 'r');
       continue;
     }
     if (!(e.amount > 0)) continue;
+    if (e.type === 'comm') { add(e.tg, { at: e.created_at, kind: 'comm', amount: e.amount }); continue; }
     const first = e.type === 'ftd' && !seen.has(e.tg + 'f');
     if (e.type === 'ftd') seen.add(e.tg + 'f');
     add(e.tg, { at: e.created_at, kind: first ? 'ftd' : 'dep', amount: e.amount });
   }
-  for (const a of adj) add(a.tg, { at: a.created_at, kind: a.kind === 'ref' ? 'ref' : 'adj', hp: a.hp, text: a.kind === 'ref' ? `Обмен реферального баланса` : a.comment || (a.hp >= 0 ? 'Начисление от команды' : 'Списание') });
+  for (const a of adj) {
+    if (a.kind === 'ref') add(a.tg, { at: a.created_at, kind: 'ref', n: a.unit ? a.hp : Math.floor((a.usd ?? 0) * s.refRate), unit: 'tok', text: 'Обмен реферального баланса' });
+    else add(a.tg, { at: a.created_at, kind: 'adj', n: a.hp, unit: a.unit, text: a.comment || (a.hp >= 0 ? 'Начисление от команды' : 'Списание') });
+  }
   for (const o of ord) {
-    const st = o.status === 'new' ? ' · в обработке' : o.status === 'rejected' ? ' · отклонён, баллы возвращены' : '';
-    add(o.tg, { at: o.created_at, kind: o.status === 'rejected' ? 'ret' : 'buy', hp: o.status === 'rejected' ? 0 : -o.price, text: o.title + st + (o.answer ? ' — ' + o.answer : '') });
+    const st = o.status === 'new' ? ' · в обработке' : o.status === 'rejected' ? ' · отклонён, токены возвращены' : '';
+    add(o.tg, { at: o.created_at, kind: o.status === 'rejected' ? 'ret' : 'buy', n: o.status === 'rejected' ? 0 : -o.price, unit: 'tok', text: o.title + st + (o.answer ? ' — ' + o.answer : '') });
   }
   const out = new Map<string, Entry[]>();
   for (const [tg, list] of raw) {
     list.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
-    let usd = 0; // депозиты до этого пополнения: по ним ранг и множитель
+    let pts = 0; // поинты до события: по ним ранг (кешбэк и множитель комиссии)
+    let acc = 0; // токены с комиссии — дробью; клиенту начисляется разница округлённых
     const res: Entry[] = [];
     for (const x of list) {
       if (x.kind === 'ftd' || x.kind === 'dep') {
-        const mult = s.ranks[rankAt(s.ranks, usd)].mult;
-        const hp = Math.round((x.amount ?? 0) * s.perUsd * mult);
-        usd += x.amount ?? 0;
-        res.push({ at: x.at, hp, xp: true, kind: x.kind, usd: x.amount ?? 0, text: x.kind === 'ftd' ? 'Первое пополнение' : 'Пополнение счёта' });
-        if (x.kind === 'ftd' && s.ftd > 0) res.push({ at: x.at, hp: s.ftd, xp: true, kind: 'ftdb', text: 'Бонус за первое пополнение' });
+        const n = Math.round((x.amount ?? 0) * s.ptsUsd);
+        pts += n;
+        res.push({ at: x.at, n, unit: 'pts', earn: true, kind: x.kind, usd: x.amount ?? 0, text: x.kind === 'ftd' ? 'Первое пополнение' : 'Пополнение счёта' });
+        if (x.kind === 'ftd' && s.ftd > 0) { pts += s.ftd; res.push({ at: x.at, n: s.ftd, unit: 'pts', earn: true, kind: 'ftdb', text: 'Бонус за первое пополнение' }); }
+      } else if (x.kind === 'comm') {
+        const r = s.ranks[rankAt(s.ranks, pts)];
+        const before = Math.round(acc);
+        acc += (x.amount ?? 0) * (r.cash / 100) * r.mult;
+        res.push({ at: x.at, n: Math.round(acc) - before, unit: 'tok', earn: true, kind: 'comm', comm: x.amount ?? 0, text: 'Начисление за торговлю' });
       } else {
-        const earn = (x.hp ?? 0) > 0 && x.kind !== 'buy';
-        res.push({ at: x.at, hp: x.hp ?? 0, xp: earn, kind: x.kind, text: x.text ?? '' });
+        const n = x.n ?? 0;
+        if (x.unit === 'pts') pts += n;
+        res.push({ at: x.at, n, unit: x.unit ?? 'tok', earn: n > 0 && x.kind !== 'buy', kind: x.kind, text: x.text ?? '' });
       }
     }
     out.set(tg, res);
@@ -121,10 +144,13 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   return out;
 }
 const sumUp = (list: Entry[], s: PointsSettings) => {
-  const xp = list.filter((x) => x.xp).reduce((a, x) => a + x.hp, 0); // все заработанные HP
-  const balance = list.reduce((a, x) => a + x.hp, 0);
-  const usd = r2(list.reduce((a, x) => a + (x.usd ?? 0), 0)); // сумма депозитов — по ней ранг
-  return { xp, balance, usd, rank: rankAt(s.ranks, usd) };
+  const pts = list.filter((x) => x.unit === 'pts').reduce((a, x) => a + x.n, 0);
+  const tok = list.filter((x) => x.unit === 'tok');
+  const earned = tok.filter((x) => x.earn).reduce((a, x) => a + x.n, 0);
+  const balance = tok.reduce((a, x) => a + x.n, 0);
+  const usd = r2(list.reduce((a, x) => a + (x.usd ?? 0), 0));
+  const comm = r2(list.reduce((a, x) => a + (x.comm ?? 0), 0));
+  return { pts, earned, balance, usd, comm, rank: rankAt(s.ranks, pts) };
 };
 
 async function refBalance(tgId: number): Promise<number> {
@@ -133,17 +159,19 @@ async function refBalance(tgId: number): Promise<number> {
   return r2(e - p);
 }
 
-/** Баллы клиента для Mini App */
+/** Магазин клиента для Mini App: суммы в $ не уходят */
 export async function pointsOf(tgId: number) {
   const s = await pointsSettings();
   const list = (await ledgers([tgId], s)).get(String(tgId)) ?? [];
-  const { balance, usd, rank } = sumUp(list, s);
+  const { pts, balance, rank } = sumUp(list, s);
   const items = (await db.query(`SELECT id, icon, name, descr, price, rank FROM points_items WHERE active ORDER BY sort, id`)).rows;
   const ref = s.refOn ? await refBalance(tgId) : 0;
-  const hist = [...list].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 60).map(({ at, hp, text }) => ({ at, hp, text }));
-  // Клиенту — «очки ранга» ($ × rankPts) и пороги в них же; суммы в $ и курс не уходят
-  const pts = (v: number) => Math.floor(v * s.rankPts);
-  return { xp: pts(usd), balance, rank, reg: s.reg, ftd: s.ftd, ranks: s.ranks.map((r) => ({ ...r, from: pts(r.from) })), items, history: hist, ref: s.refOn && ref > 0 ? { usd: ref, hp: Math.floor(ref * s.refRate), rate: s.refRate } : null };
+  const hist = list.filter((x) => x.n !== 0 || x.kind === 'ret').sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 60).map(({ at, n, unit, text }) => ({ at, n, unit, text }));
+  return {
+    pts, balance, rank, reg: s.reg, ftd: s.ftd, items, history: hist,
+    ranks: s.ranks.map(({ icon, name, from, mult, cash, perk }) => ({ icon, name, from, mult, cash, perk })),
+    ref: s.refOn && ref > 0 ? { usd: ref, tok: Math.floor(ref * s.refRate), rate: s.refRate } : null,
+  };
 }
 export async function pointsOpen(): Promise<boolean> {
   return (await pointsSettings()).open;
@@ -169,14 +197,14 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
     const s = await pointsSettings();
     const p = await pointsOf(tgId);
     if (p.rank < it.rank) return reply.code(400).send({ error: `Откроется с ранга «${s.ranks[Math.min(it.rank, s.ranks.length - 1)].name}»` });
-    if (p.balance < it.price) return reply.code(400).send({ error: `Не хватает ${it.price - p.balance} HP` });
+    if (p.balance < it.price) return reply.code(400).send({ error: `Не хватает ${it.price - p.balance} ${tokW(it.price - p.balance)}` });
     await db.query(
-      `INSERT INTO points_orders (tg_id, item_key, item_id, title, price, status, done_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      `INSERT INTO points_orders (tg_id, item_key, item_id, title, price, status, done_at, unit) VALUES ($1, $2, $3, $4, $5, $6, $7, 'tok')`,
       [tgId, 'item' + it.id, it.id, it.name, it.price, it.auto ? 'done' : 'new', it.auto ? new Date() : null],
     );
     return { ...(await pointsOf(tgId)), auto: !!it.auto };
   });
-  // Обмен реферального баланса на HP по курсу из настроек (весь баланс или часть)
+  // Обмен реферального баланса на токены по курсу из настроек (весь баланс или часть)
   app.post('/points/exchange', { preHandler: auth }, async (req: any, reply) => {
     if (!(await allowed(req))) return reply.code(403).send({ error: 'Магазин пока недоступен' });
     const tgId = req.tg!.id;
@@ -188,14 +216,15 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
     if (!(bal > 0)) return reply.code(400).send({ error: 'Реферальный баланс пуст' });
     if (!(want > 0) || want > bal) return reply.code(400).send({ error: 'Сумма больше баланса' });
     const hp = Math.floor(want * s.refRate);
+    if (!(hp > 0)) return reply.code(400).send({ error: 'Слишком маленькая сумма для обмена' });
     const c = await db.connect();
     try {
       await c.query('BEGIN');
       const p = await c.query(
         `INSERT INTO referral_payouts (tg_id, amount, method, wallet, status, decided_at) VALUES ($1, $2, 'points', $3, 'paid', now()) RETURNING id`,
-        [tgId, want, hp + ' HP'],
+        [tgId, want, hp + ' ' + tokW(hp)],
       );
-      await c.query(`INSERT INTO points_adj (tg_id, hp, kind, usd, payout_id, comment) VALUES ($1, $2, 'ref', $3, $4, $5)`, [tgId, hp, want, p.rows[0].id, `Обмен $${want} по курсу ${s.refRate} HP за $1`]);
+      await c.query(`INSERT INTO points_adj (tg_id, hp, kind, unit, usd, payout_id, comment) VALUES ($1, $2, 'ref', 'tok', $3, $4, $5)`, [tgId, hp, want, p.rows[0].id, `Обмен $${want} по курсу ${s.refRate} за $1`]);
       await c.query('COMMIT');
     } catch (e) {
       await c.query('ROLLBACK');
@@ -216,20 +245,30 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
       for (const [i, x] of SEED.entries()) await db.query(`INSERT INTO points_items (icon, name, price, rank, auto, sort) VALUES ($1,$2,$3,$4,$5,$6)`, [x.icon, x.name, x.price, x.rank, x.auto, i]);
     await db.query(`INSERT INTO app_settings (key, value) VALUES ('points_items_seed_1', '1') ON CONFLICT (key) DO NOTHING`);
   }
+  // Разово: цены продуктов из HP в токены (1 токен ≈ $1 кешбэка). Первые продукты — по таблице, остальные — HP ÷ 250
+  if (!(await db.query(`SELECT 1 FROM app_settings WHERE key = 'points_tokens_1'`)).rowCount) {
+    const tbl: Record<string, number> = { 300: 5, 200: 3, 800: 15, 3000: 25, 2500: 30, 15000: 60 };
+    const its = (await db.query(`SELECT id, name, price FROM points_items`)).rows;
+    for (const it of its) {
+      const seed = SEED.find((x) => x.name === it.name);
+      const np = seed && tbl[it.price] !== undefined ? tbl[it.price] : Math.max(1, Math.round(it.price / 250));
+      await db.query(`UPDATE points_items SET price = $2 WHERE id = $1`, [it.id, np]);
+    }
+    await db.query(`INSERT INTO app_settings (key, value) VALUES ('points_tokens_1', $1) ON CONFLICT (key) DO NOTHING`, [String(its.length)]);
+  }
 
   app.get('/points/settings', { preHandler: admin }, async () => pointsSettings());
   app.put('/points/settings', { preHandler: admin }, async (req, reply) => {
     const b = (req.body ?? {}) as Record<string, any>;
     const num = (v: unknown, max: number) => { const n = Number(v); return n >= 0 && n <= max ? r2(n) : NaN; };
     const s: PointsSettings = {
-      open: !!b.open, perUsd: num(b.perUsd, 10000), reg: num(b.reg, 1e6), ftd: num(b.ftd, 1e6), refOn: !!b.refOn, refRate: num(b.refRate, 1e6),
-      rankPts: num(b.rankPts, 1e6), rankUsd: true,
+      v: 2, open: !!b.open, ptsUsd: num(b.ptsUsd, 1e4), reg: num(b.reg, 1e6), ftd: num(b.ftd, 1e6), refOn: !!b.refOn, refRate: num(b.refRate, 1e4),
       ranks: Array.isArray(b.ranks) ? b.ranks.slice(0, 12).map((r: any, i: number) => ({
-        key: h.str(r.key, 30) || 'r' + i, icon: h.str(r.icon, 8), name: h.str(r.name, 30).trim(), from: Math.round(Number(r.from)), mult: r2(Number(r.mult)), perk: h.str(r.perk, 120).trim(),
+        key: h.str(r.key, 30) || 'r' + i, icon: h.str(r.icon, 8), name: h.str(r.name, 30).trim(), from: Math.round(Number(r.from)), mult: r2(Number(r.mult)), cash: r2(Number(r.cash)), perk: h.str(r.perk, 120).trim(),
       })) : [],
     };
-    if ([s.perUsd, s.reg, s.ftd, s.refRate, s.rankPts].some((x) => Number.isNaN(x)) || !(s.rankPts > 0)) return reply.code(400).send({ error: 'Проверьте числа: от 0' });
-    if (!s.ranks.length || s.ranks.some((r) => !r.name || !(r.from >= 0) || !(r.mult > 0 && r.mult <= 20))) return reply.code(400).send({ error: 'У ранга нужны название, порог от 0 и множитель больше 0' });
+    if ([s.ptsUsd, s.reg, s.ftd, s.refRate].some((x) => Number.isNaN(x)) || !(s.ptsUsd > 0)) return reply.code(400).send({ error: 'Проверьте числа: от 0, поинтов за $1 — больше 0' });
+    if (!s.ranks.length || s.ranks.some((r) => !r.name || !(r.from >= 0) || !(r.mult > 0 && r.mult <= 20) || !(r.cash >= 0 && r.cash <= 100))) return reply.code(400).send({ error: 'У ранга нужны название, порог от 0, кешбэк 0–100 % и множитель больше 0' });
     s.ranks.sort((a, b) => a.from - b.from);
     s.ranks[0].from = 0;
     await db.query(`INSERT INTO app_settings (key, value) VALUES ('points_settings', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = now()`, [JSON.stringify(s)]);
@@ -295,12 +334,12 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     const en = (await db.query('SELECT lang FROM leads WHERE tg_id = $1', [r.tg_id])).rows[0]?.lang === 'en';
     const text = action === 'done'
       ? (en ? `🎁 Your Hunter Points order «${r.title}» is done.` : `🎁 Ваш заказ «${r.title}» в магазине Hunter Points выполнен.`) + (answer ? '\n\n' + answer : '')
-      : en ? `Your Hunter Points order «${r.title}» was rejected: ${answer}. ${r.price} HP are back on your balance.` : `Заказ «${r.title}» в магазине Hunter Points отклонён: ${answer}. ${r.price} HP вернулись на баланс.`;
+      : en ? `Your Hunter Points order «${r.title}» was rejected: ${answer}. ${r.price} tokens are back on your balance.` : `Заказ «${r.title}» в магазине Hunter Points отклонён: ${answer}. ${r.price} ${tokW(r.price)} вернулись на баланс.`;
     await deliver(String(r.tg_id), text).catch(() => {});
     return { ok: true };
   });
 
-  // Рейтинг: клиенты (без сотрудников и тестовых) по HP, заработанным за период (месяц YYYY-MM или всё время)
+  // Рейтинг: клиенты (без сотрудников и тестовых) по токенам, заработанным за период (месяц YYYY-MM или всё время)
   app.get<{ Querystring: { period?: string } }>('/points/rating', { preHandler: admin }, async (req) => {
     const s = await pointsSettings();
     const period = /^\d{4}-\d{2}$/.test(String(req.query.period ?? '')) ? String(req.query.period) : null;
@@ -309,32 +348,50 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
       `SELECT d.tg_id::text AS tg, ${name('d')} AS lead_name, d.username, d.trader_id, s.name AS owner_name
          FROM leads d LEFT JOIN staff s ON s.id = d.owner_id
         WHERE coalesce(d.lead_role, 'lead') = 'lead' AND d.removed_at IS NULL AND d.tg_id::text = ANY($1)`, [[...all.keys()]])).rows.map((x: any) => [x.tg, x]));
-    const kyivMonth = (at: string) => new Date(at).toLocaleDateString('sv-SE', { timeZone: 'Europe/Kyiv' }).slice(0, 7);
     const rows = [];
     for (const [tg, list] of all) {
       const l = leads.get(tg);
       if (!l) continue;
       const t = sumUp(list, s);
-      const per = list.filter((x) => x.xp && (!period || kyivMonth(x.at) === period)).reduce((a, x) => a + x.hp, 0);
-      const spent = -list.filter((x) => x.kind === 'buy' && (!period || kyivMonth(x.at) === period)).reduce((a, x) => a + x.hp, 0);
-      if (!per && !t.xp) continue;
-      rows.push({ tg_id: tg, lead_name: l.lead_name, username: l.username, trader_id: l.trader_id, owner_name: l.owner_name, period: per, spent, xp: t.xp, balance: t.balance, rank: t.rank, usd: t.usd });
+      const inP = (x: Entry) => !period || kyivMonth(x.at) === period;
+      const pl = list.filter(inP);
+      const tokP = pl.filter((x) => x.unit === 'tok' && x.earn).reduce((a, x) => a + x.n, 0);
+      const ptsP = pl.filter((x) => x.unit === 'pts' && x.earn).reduce((a, x) => a + x.n, 0);
+      const spent = -pl.filter((x) => x.kind === 'buy').reduce((a, x) => a + x.n, 0);
+      const commP = r2(pl.reduce((a, x) => a + (x.comm ?? 0), 0));
+      if (!tokP && !ptsP && !t.pts && !t.balance) continue;
+      const r = s.ranks[t.rank];
+      rows.push({ tg_id: tg, lead_name: l.lead_name, username: l.username, trader_id: l.trader_id, owner_name: l.owner_name,
+        pts: t.pts, ptsP, tokP, spent, earned: t.earned, balance: t.balance, rank: t.rank, cash: r.cash, mult: r.mult, usd: t.usd, comm: t.comm, commP });
     }
-    rows.sort((a, b) => b.period - a.period || b.xp - a.xp);
+    rows.sort((a, b) => b.tokP - a.tokP || b.pts - a.pts);
     return { ranks: s.ranks, rows };
   });
-  // Ручное начисление / списание HP (приз, компенсация, штраф)
+  // Вся история клиента для Office (с суммами депозитов и комиссии)
+  app.get<{ Params: { tg: string } }>('/points/client/:tg', { preHandler: admin }, async (req) => {
+    const s = await pointsSettings();
+    const tg = String(Number(req.params.tg));
+    const list = (await ledgers([Number(tg)], s)).get(tg) ?? [];
+    let pts = 0;
+    const rows = list.map((x) => {
+      if (x.unit === 'pts') pts += x.n;
+      return { ...x, pts, rank: rankAt(s.ranks, pts) };
+    });
+    return { ranks: s.ranks, rows: rows.reverse() };
+  });
+  // Ручное начисление / списание токенов или поинтов (приз, компенсация, штраф)
   app.post('/points/adjust', { preHandler: admin }, async (req, reply) => {
     const me = (req as any).staff as { id: number };
     const b = (req.body ?? {}) as Record<string, unknown>;
-    const hp = Math.round(Number(b.hp));
+    const n = Math.round(Number(b.n));
+    const unit = b.unit === 'pts' ? 'pts' : 'tok';
     const comment = h.str(b.comment, 200).trim();
-    if (!hp || Math.abs(hp) > 1e7) return reply.code(400).send({ error: 'Укажите число HP (минус — списать)' });
+    if (!n || Math.abs(n) > 1e7) return reply.code(400).send({ error: 'Укажите число (минус — списать)' });
     if (!comment) return reply.code(400).send({ error: 'Напишите за что — это увидит клиент' });
     const tg = Number(b.tg_id);
     if (!(await db.query(`SELECT 1 FROM leads WHERE tg_id = $1`, [tg])).rowCount) return reply.code(404).send({ error: 'Клиент не найден' });
-    await db.query(`INSERT INTO points_adj (tg_id, hp, kind, comment, created_by) VALUES ($1, $2, 'manual', $3, $4)`, [tg, hp, comment, me.id]);
-    if (hp > 0) await deliver(String(tg), `🎁 Вам начислено ${hp} HP: ${comment}`).catch(() => {});
+    await db.query(`INSERT INTO points_adj (tg_id, hp, kind, unit, comment, created_by) VALUES ($1, $2, 'manual', $3, $4, $5)`, [tg, n, unit, comment, me.id]);
+    if (n > 0) await deliver(String(tg), `🎁 Вам начислено ${n} ${unit === 'pts' ? ptsW(n) : tokW(n)}: ${comment}`).catch(() => {});
     return { ok: true };
   });
 }

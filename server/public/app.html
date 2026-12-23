@@ -328,6 +328,9 @@ svg{max-width:100%}
 .hp-rk .e{font-size:20px;display:block}.hp-rk b{display:block;color:var(--fg);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hp-rk.on{border-color:var(--acc);background:var(--card2)}.hp-rk.lk{opacity:.55}
 .hp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hp-it{display:grid;gap:6px;align-content:start;text-align:left;cursor:pointer;color:var(--fg);font:inherit}.hp-it .e{font-size:26px}.hp-it b{font-size:13px;line-height:1.3}
 .hp-it .pr{font-family:var(--fm);font-weight:700;color:var(--acc2);font-size:14px}.hp-it.lk{opacity:.6}.hp-it .lkt{font-size:11px;color:var(--warn)}
+.hp-rk .c{display:block;color:var(--acc2);font-weight:700;font-size:12px}.hp-rk .f{display:block;font-size:10px;margin-top:2px;font-family:var(--fm)}
+.hp-how{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hp-how>div{align-content:start;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;display:grid;gap:3px}.hp-how b{font-size:13px}.hp-how .sm{font-size:11px;line-height:1.35}
+.hp-h .pt{color:var(--acc2)}
 .hp-h{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.hp-h:first-of-type{border-top:0}.hp-h .p{font-family:var(--fm);font-weight:700;color:var(--ok);flex:none}.hp-h .m{color:var(--bad)}
 .rv-sheet{position:fixed;inset:0;z-index:80;background:rgba(5,3,10,.7);display:flex;align-items:flex-end;justify-content:center}
 .rv-form{width:min(520px,100%);background:var(--bg2);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;max-height:92vh;overflow:auto}
@@ -693,28 +696,34 @@ function go(t){tab=t;render()}
 // Подсказка у аватарки: один раз, через секунду после первого показа экрана
 let phTimer=null;
 
-/* ===== Магазин: Hunter Points (ранги охотника). Сервер: points.ts. Суммы пополнений клиенту не показываем — только HP ===== */
+/* ===== Магазин: Hunter Points. Сервер: points.ts. Поинты — за пополнения, двигают ранг; токены — с торговли (кешбэк % × множитель ранга), на них покупки. Суммы в $ клиенту не показываем ===== */
 const hpN=n=>Math.round(n).toLocaleString('ru-RU');
+const plW=(n,a,b,c)=>{const m=Math.abs(n)%100,k=m%10;return m>10&&m<20?c:k===1?a:k>=2&&k<=4?b:c};
+const tokW=n=>plW(n,'токен','токена','токенов'),ptsW=n=>plW(n,'поинт','поинта','поинтов');
+const tokS=n=>hpN(n)+' '+tokW(n),ptsS=n=>hpN(n)+' '+ptsW(n);
+const multS=m=>'×'+String(m).replace('.',',');
 async function viewShop(){
   const d=await api('/points');
   const R=d.ranks,cur=R[d.rank],nx=R[d.rank+1];
-  const pct=nx?Math.max(2,Math.min(100,(d.xp-cur.from)/(nx.from-cur.from)*100)):100;
+  const pct=nx?Math.max(2,Math.min(100,(d.pts-cur.from)/(nx.from-cur.from)*100)):100;
   const hero=el('div',{class:'card hp-hero'},
     el('div',{class:'hp-top'},el('div',{class:'hp-ico'},cur.icon),
-      el('div',{},el('span',{class:'sm'},'Ваш ранг'),el('b',{},cur.name),el('span',{class:'sm'},'×'+String(cur.mult).replace('.',',')+' к баллам')),
-      el('div',{class:'hp-chip'},el('b',{},hpN(d.balance)),el('span',{},'HP на счёте'))),
-    el('div',{class:'row sm'},el('span',{},nx?'До ранга «'+nx.name+'»':'Максимальный ранг'),el('span',{class:'mono'},hpN(d.xp)+(nx?' / '+hpN(nx.from):'')+' очков ранга')),
+      el('div',{},el('span',{class:'sm'},'Ваш ранг'),el('b',{},cur.name),el('span',{class:'sm'},'Кешбэк '+String(cur.cash).replace('.',',')+'% · '+multS(cur.mult))),
+      el('div',{class:'hp-chip'},el('b',{},hpN(d.balance)),el('span',{},tokW(d.balance)))),
+    el('div',{class:'row sm'},el('span',{},nx?'До ранга «'+nx.name+'»':'Максимальный ранг'),el('span',{class:'mono'},hpN(d.pts)+(nx?' / '+hpN(nx.from):'')+' '+ptsW(nx?nx.from:d.pts))),
     el('div',{class:'hp-bar'},el('i',{style:'width:'+pct+'%'})),
-    el('div',{class:'sm'},nx?'Ещё '+hpN(nx.from-d.xp)+' очков ранга. Очки ранга растут с каждым пополнением счёта Pocket Option и не тратятся.':'Вы на вершине — все бонусы открыты.'),
-    el('div',{class:'sm'},'HP начисляются за каждое пополнение счёта Pocket Option × множитель ранга'+(d.reg?' · +'+hpN(d.reg)+' HP за регистрацию':'')+(d.ftd?' · +'+hpN(d.ftd)+' HP за первое пополнение':'')+'. HP тратятся в магазине.'));
-  // Реферальный баланс можно обменять на HP по курсу из Office
+    el('div',{class:'sm'},nx?'Ещё '+ptsS(nx.from-d.pts)+' до ранга «'+nx.name+'»: кешбэк '+String(nx.cash).replace('.',',')+'% и '+multS(nx.mult)+'.':'Вы на вершине — все бонусы открыты.'),
+    el('div',{class:'hp-how'},
+      el('div',{},el('b',{},'Поинты'),el('span',{class:'sm'},'за каждое пополнение счёта Pocket Option'+(d.reg?', +'+hpN(d.reg)+' за регистрацию':'')+(d.ftd?', +'+hpN(d.ftd)+' за первое пополнение':'')+'. Поднимают ранг, не тратятся.')),
+      el('div',{},el('b',{},'Токены'),el('span',{class:'sm'},'кешбэк с вашей торговли: '+String(cur.cash).replace('.',',')+'% '+multS(cur.mult)+' на вашем ранге. На них — покупки в магазине.'))));
+  // Реферальный баланс можно обменять на токены по курсу из Office
   const ex=d.ref?el('div',{class:'card',style:'display:grid;gap:10px'},
-    el('div',{class:'row'},el('div',{},el('b',{},'Реферальный баланс → HP'),el('div',{class:'sm'},'Курс: 1 $ = '+hpN(d.ref.rate)+' HP')),el('b',{class:'mono',style:'color:var(--acc2)'},'$'+String(d.ref.usd).replace('.',','))),
-    el('button',{class:'btn o',type:'button',disabled:VIEW_AS?'':null,onclick:async()=>{
-      if(!confirm('Обменять $'+d.ref.usd+' реферального баланса на '+hpN(d.ref.hp)+' HP? Вывести эти деньги потом будет нельзя.'))return;
-      try{await api('/points/exchange',{method:'POST',body:{usd:d.ref.usd}});toast('Готово: +'+hpN(d.ref.hp)+' HP');render()}catch(x){toast(x.message)}}},'Обменять на '+hpN(d.ref.hp)+' HP')):null;
+    el('div',{class:'row'},el('div',{},el('b',{},'Реферальный баланс → токены'),el('div',{class:'sm'},'Курс: 1 $ = '+String(d.ref.rate).replace('.',',')+' '+tokW(d.ref.rate))),el('b',{class:'mono',style:'color:var(--acc2)'},'$'+String(d.ref.usd).replace('.',','))),
+    el('button',{class:'btn o',type:'button',disabled:VIEW_AS||!d.ref.tok?'':null,onclick:async()=>{
+      if(!confirm('Обменять $'+d.ref.usd+' реферального баланса на '+tokS(d.ref.tok)+'? Вывести эти деньги потом будет нельзя.'))return;
+      try{await api('/points/exchange',{method:'POST',body:{usd:d.ref.usd}});toast('Готово: +'+tokS(d.ref.tok));render()}catch(x){toast(x.message)}}},'Обменять на '+tokS(d.ref.tok))):null;
   const ranks=el('div',{class:'hp-ranks'},...R.map((r,i)=>el('div',{class:'hp-rk'+(i===d.rank?' on':'')+(i>d.rank?' lk':''),title:r.perk?'Бонус: '+r.perk:''},
-    el('span',{class:'e'},r.icon),el('b',{},r.name),'×'+String(r.mult).replace('.',','))));
+    el('span',{class:'e'},r.icon),el('b',{},r.name),el('span',{class:'c'},String(r.cash).replace('.',',')+'%'),multS(r.mult),el('span',{class:'f'},i?hpN(r.from):'старт'))));
   const perks=R.filter(r=>r.perk).map(r=>el('div',{class:'sm'},r.icon+' '+r.name+': '+r.perk));
   const rk=i=>R[Math.min(i,R.length-1)];
   const items=el('div',{class:'hp-grid'},...d.items.map(it=>{
@@ -723,13 +732,14 @@ async function viewShop(){
       el('span',{class:'e'},lock?'🔒':it.icon),el('b',{},it.name),
       it.descr?el('span',{class:'sm'},it.descr):null,
       lock?el('span',{class:'lkt'},'С ранга «'+rk(it.rank).name+'»'):null,
-      el('span',{class:'pr'},hpN(it.price)+' HP'));
+      el('span',{class:'pr'},tokS(it.price)));
   }));
-  const hist=d.history.length?el('div',{class:'card'},...d.history.map(h=>el('div',{class:'hp-h'},el('span',{},el('span',{'data-raw':''},h.text),el('span',{class:'sm',style:'display:block'},dmy(h.at))),el('span',{class:'p'+(h.hp<0?' m':'')},h.hp?(h.hp>0?'+':'−')+hpN(Math.abs(h.hp))+' HP':'0 HP'))))
-    :el('div',{class:'card sm',style:'text-align:center'},'Пока пусто. Баллы появятся после пополнения счёта.');
+  const hist=d.history.length?el('div',{class:'card'},...d.history.map(h=>el('div',{class:'hp-h'},el('span',{},el('span',{'data-raw':''},h.text),el('span',{class:'sm',style:'display:block'},dmy(h.at))),
+    el('span',{class:'p'+(h.n<0?' m':'')+(h.unit==='pts'?' pt':'')},(h.n>0?'+':h.n<0?'−':'')+hpN(Math.abs(h.n))+' '+(h.unit==='pts'?ptsW(h.n):tokW(h.n))))))
+    :el('div',{class:'card sm',style:'text-align:center'},'Пока пусто. Поинты появятся после пополнения счёта, токены — после торговли.');
   shell('Магазин',el('div',{class:'stack',style:'display:grid;gap:12px'},
     me.points?null:el('div',{class:'card sm',style:'border-color:var(--warn)'},'Видно только админам — клиенты магазин пока не видят.'),
-    hero,ex,el('h3',{style:'font-size:15px'},'Ранги'),ranks,...perks,
+    hero,ex,el('h3',{style:'font-size:15px'},'Ранги'),ranks,el('div',{class:'sm'},'Под рангом: кешбэк, множитель токенов и сколько поинтов нужно.'),...perks,
     el('h3',{style:'font-size:15px'},'Магазин'),items,
     el('h3',{style:'font-size:15px'},'История'),hist));
 }
@@ -741,12 +751,12 @@ function shopBuy(it,d){
   const buy=el('button',{class:'btn',type:'button',disabled:lock||short>0||VIEW_AS?'':null,onclick:async()=>{
     if(busy)return;busy=true;buy.disabled=true;buy.textContent='Оформляем…';
     try{const r=await api('/points/buy',{method:'POST',body:{id:it.id}});close();toast(r.auto?'Готово! Покупка уже в истории':'Заказ принят — команда свяжется с вами');render()}
-    catch(x){err.textContent=x.message;busy=false;buy.disabled=false;buy.textContent='Купить за '+hpN(it.price)+' HP'}
-  }},lock?'Откроется с ранга «'+rk.name+'»':short>0?'Не хватает '+hpN(short)+' HP':'Купить за '+hpN(it.price)+' HP');
+    catch(x){err.textContent=x.message;busy=false;buy.disabled=false;buy.textContent='Купить за '+tokS(it.price)}
+  }},lock?'Откроется с ранга «'+rk.name+'»':short>0?'Не хватает '+tokS(short):'Купить за '+tokS(it.price));
   const sh=el('div',{class:'rv-sheet',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===sh)close()}},
     el('div',{class:'rv-form',style:'text-align:center'},el('div',{style:'font-size:44px'},it.icon),el('h3',{},it.name),
       it.descr?el('div',{class:'sm'},it.descr):null,
-      el('div',{class:'sm'},'Цена: '+hpN(it.price)+' HP · на счёте '+hpN(d.balance)+' HP'),
+      el('div',{class:'sm'},'Цена: '+tokS(it.price)+' · у вас '+tokS(d.balance)),
       err,buy,el('button',{class:'btn o',type:'button',onclick:close},'Закрыть')));
   document.body.append(sh);
 }

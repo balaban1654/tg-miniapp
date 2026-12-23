@@ -1046,6 +1046,9 @@ CREATE TABLE IF NOT EXISTS points_adj (
   id SERIAL PRIMARY KEY, tg_id BIGINT NOT NULL, hp INT NOT NULL, kind TEXT NOT NULL DEFAULT 'manual', -- manual | ref
   comment TEXT, usd NUMERIC(12,2), payout_id INT, created_by INT, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS points_adj_tg ON points_adj (tg_id);
+-- Схема токенов (23.12): unit — tok (токены) | pts (поинты); NULL — прежние HP, не учитываются (кроме обмена рефералки — пересчитывается)
+ALTER TABLE points_adj ADD COLUMN IF NOT EXISTS unit TEXT;
+ALTER TABLE points_orders ADD COLUMN IF NOT EXISTS unit TEXT;
 -- Ставки реферальной программы (Подключение → Рефералы): сколько пригласившему и сколько трейдеру за друга с первым депозитом
 ALTER TABLE connect_settings ADD COLUMN IF NOT EXISTS ref_lead NUMERIC(12,2) NOT NULL DEFAULT 5;
 ALTER TABLE connect_settings ADD COLUMN IF NOT EXISTS ref_staff NUMERIC(12,2) NOT NULL DEFAULT 3;
