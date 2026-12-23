@@ -24,6 +24,9 @@ export interface KpiPlan {
   tiers: { from: number; price: number }[]; // повышенные цены за всех лидов месяца
   ftd: { over: number; bonus: number }[]; // бонус за FTD по сумме первого депозита
   day: { count: number; min: number; bonus: number; cutoffH: number }; // дневной бонус
+  // Недельный и месячный бонус: столько FTD (от day.min, как в дневном) за неделю пн–вс / за месяц, день до cutoffH утра; from — с какой недели (пн) / месяца
+  week?: { count: number; bonus: number; from: string };
+  month?: { count: number; bonus: number; from: string };
   tol: number; // запас на курс брокера
   shiftTol: number; // прежний допуск долей нормы (до перехода на минуты)
   shiftTolMin?: number; // допуск по дневной смене в минутах: недобор в пределах не считается невыполненным днём
@@ -71,6 +74,8 @@ export const DEFAULT_PLAN: KpiPlan = {
     { over: 100, bonus: 5 },
   ],
   day: { count: 4, min: 50, bonus: 50, cutoffH: 3 },
+  week: { count: 10, bonus: 100, from: '2026-12-21' },
+  month: { count: 30, bonus: 200, from: '2026-12' },
   tol: 0.1,
   shiftTol: 0.15,
   advance: 200,
@@ -113,7 +118,7 @@ export const shiftTolMin = (p: KpiPlan): number => p.shiftTolMin ?? Math.round(p
 export async function getPlan(): Promise<KpiPlan> {
   const row = (await db.query('SELECT data FROM kpi_settings WHERE id = 1')).rows[0];
   const d = (row?.data ?? {}) as Partial<KpiPlan>;
-  return { ...DEFAULT_PLAN, ...d, depTiers: normTiers(d.depTiers), depStart: d.depStart ?? null, day: { ...DEFAULT_PLAN.day, ...(d.day ?? {}) }, goals: { ...DEFAULT_PLAN.goals, ...(d.goals ?? {}) } };
+  return { ...DEFAULT_PLAN, ...d, depTiers: normTiers(d.depTiers), depStart: d.depStart ?? null, day: { ...DEFAULT_PLAN.day, ...(d.day ?? {}) }, week: { ...DEFAULT_PLAN.week!, ...(d.week ?? {}) }, month: { ...DEFAULT_PLAN.month!, ...(d.month ?? {}) }, goals: { ...DEFAULT_PLAN.goals, ...(d.goals ?? {}) } };
 }
 
 export async function currentPeriod(): Promise<string> {
@@ -144,6 +149,10 @@ export interface KpiResult {
   min: { base: number; baseRate: number; price: number; leadsPay: number };
   ftdBonus: number;
   dayBonus: number;
+  weekBonus?: number;
+  monthBonus?: number;
+  weekRows?: { from: string; to: string; n: number; hit: boolean }[];
+  monthN?: number;
   depBonus: number; // принятые бонусы за додепы лидов
   adjBonus: number;
   refBonus?: number; // часть adjBonus: бонусы за рефералов
@@ -261,11 +270,13 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
            FROM events e JOIN leads d ON d.tg_id = e.tg_id
            LEFT JOIN LATERAL (SELECT min(c.connected_at) AS at FROM connect_sends c WHERE c.tg_id = e.tg_id AND c.connected_at IS NOT NULL AND c.reverted_at IS NULL) cs ON TRUE
           WHERE d.owner_id = $1 AND d.lead_role = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
-            AND e.created_at < ((to_date($2, 'YYYY-MM') + interval '1 month')::timestamp AT TIME ZONE '${TZ}'))
+            AND e.created_at < ((to_date($2, 'YYYY-MM') + interval '1 month' + interval '1 day')::timestamp AT TIME ZONE '${TZ}'))
        SELECT amount, ref, fm, to_char(qat AT TIME ZONE '${TZ}', 'YYYY-MM') AS qm,
               EXISTS (SELECT 1 FROM erp_pairs p WHERE p.newbie_id = $1 AND f.created_at >= p.start_at AND (p.adapt_done_at IS NULL OR f.created_at < p.adapt_done_at)) AS adapt,
               to_char((qat AT TIME ZONE '${TZ}') - ($3 || ' hours')::interval, 'YYYY-MM-DD') AS dkey
-         FROM f WHERE fm = $2 OR to_char(qat AT TIME ZONE '${TZ}', 'YYYY-MM') = $2`,
+         FROM f WHERE (fm = $2 AND created_at < ((to_date($2, 'YYYY-MM') + interval '1 month')::timestamp AT TIME ZONE '${TZ}')) OR to_char(qat AT TIME ZONE '${TZ}', 'YYYY-MM') = $2
+            -- для недельного и месячного бонуса: FTD, оплаченные за 8 дней до месяца и в первые часы следующего (день — до cutoffH утра)
+            OR (qat >= ((to_date($2, 'YYYY-MM') - interval '8 days')::timestamp AT TIME ZONE '${TZ}') AND qat < ((to_date($2, 'YYYY-MM') + interval '1 month' + interval '1 day')::timestamp AT TIME ZONE '${TZ}'))`,
       [staffId, period, String(plan.day.cutoffH), ftdMin, plan.ftdMinFrom || '2000-01-01'],
     )
   ).rows as { amount: number; ref: boolean; fm: string; qm: string | null; dkey: string | null; adapt: boolean }[];
@@ -339,7 +350,26 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
   }
   const dayRows = [...days.entries()].sort().map(([d, v]) => ({ d, n: v.n, all: v.all, hit: v.n >= plan.day.count }));
   const dayBonus = dayRows.filter((x) => x.hit).length * plan.day.bonus;
-  const extra = ftdBonus + dayBonus + depBonusRaw + adjBonus - adjPenalty;
+  // Недельный бонус: неделя пн–вс (день до cutoffH утра, как в дневном), идёт в месяц, где воскресенье; месячный — по дням этого месяца.
+  // Считаются FTD, оплачиваемые стримеру (депозиты дошли до ftdMin, не адаптация), от суммы дневного бонуса
+  const pool = ftdRows.filter((f) => !f.adapt && f.dkey && f.amount >= plan.day.min * k).map((f) => f.dkey as string);
+  const wk = plan.week ?? DEFAULT_PLAN.week!, mo = plan.month ?? DEFAULT_PLAN.month!;
+  const weekRows: { from: string; to: string; n: number; hit: boolean }[] = [];
+  {
+    const dim = new Date(Date.UTC(+period.slice(0, 4), +period.slice(5, 7), 0)).getUTCDate();
+    for (let d = 1; d <= dim; d++) {
+      const dt = new Date(Date.UTC(+period.slice(0, 4), +period.slice(5, 7) - 1, d));
+      if (dt.getUTCDay() !== 0) continue; // воскресенье
+      const to = dt.toISOString().slice(0, 10), from = new Date(dt.getTime() - 6 * 86400000).toISOString().slice(0, 10);
+      if (from < wk.from) continue;
+      const cnt = pool.filter((x) => x >= from && x <= to).length;
+      weekRows.push({ from, to, n: cnt, hit: wk.bonus > 0 && cnt >= wk.count });
+    }
+  }
+  const weekBonus = weekRows.filter((x) => x.hit).length * wk.bonus;
+  const monthN = pool.filter((x) => x.slice(0, 7) === period).length;
+  const monthBonus = period >= mo.from && mo.bonus > 0 && monthN >= mo.count ? mo.bonus : 0;
+  const extra = ftdBonus + dayBonus + weekBonus + monthBonus + depBonusRaw + adjBonus - adjPenalty;
   // Админу, который стримит, зарплата не начисляется: его FTD, депозиты и комиссия остаются в общем пуле
   const noPay = (await db.query(`SELECT role FROM staff WHERE id = $1`, [staffId])).rows[0]?.role === 'admin';
   if (noPay) {
@@ -373,6 +403,10 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
     min,
     ftdBonus,
     dayBonus: dayBonusPaid,
+    weekBonus: noPay ? 0 : weekBonus,
+    monthBonus: noPay ? 0 : monthBonus,
+    weekRows,
+    monthN,
     depBonus: noPay ? 0 : depBonusRaw,
     adjBonus: noPay ? 0 : adjBonus,
     refBonus: noPay ? 0 : Number(refRow.s),
@@ -404,7 +438,7 @@ export async function planFor(period: string): Promise<KpiPlan> {
   if (!row) return getPlan();
   const d = row.plan as Partial<KpiPlan>;
   // Закрытые месяцы до появления условия по FTD и бонуса тимлиду за всю команду считаются без них
-  return { ...DEFAULT_PLAN, baseMinFtd: 0, leadAll: 0, ...d, depTiers: normTiers(d.depTiers), depStart: d.depStart ?? null, day: { ...DEFAULT_PLAN.day, ...(d.day ?? {}) }, goals: { ...DEFAULT_PLAN.goals, ...(d.goals ?? {}) } };
+  return { ...DEFAULT_PLAN, baseMinFtd: 0, leadAll: 0, ...d, depTiers: normTiers(d.depTiers), depStart: d.depStart ?? null, day: { ...DEFAULT_PLAN.day, ...(d.day ?? {}) }, week: { ...DEFAULT_PLAN.week!, ...(d.week ?? {}) }, month: { ...DEFAULT_PLAN.month!, ...(d.month ?? {}) }, goals: { ...DEFAULT_PLAN.goals, ...(d.goals ?? {}) } };
 }
 
 export const prevPeriod = (p: string): string => {
@@ -650,6 +684,8 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
       tiers: Array.isArray(b.tiers) ? b.tiers.map((t: any) => ({ from: n(t.from, 0), price: n(t.price, 0) })).filter((t: any) => t.from > 0) : cur.tiers,
       ftd: Array.isArray(b.ftd) ? b.ftd.map((t: any) => ({ over: n(t.over, 0), bonus: n(t.bonus, 0) })).filter((t: any) => t.over > 0) : cur.ftd,
       day: { count: n(b.day?.count, cur.day.count, 1, 100), min: n(b.day?.min, cur.day.min), bonus: n(b.day?.bonus, cur.day.bonus), cutoffH: n(b.day?.cutoffH, cur.day.cutoffH, 0, 12) },
+      week: { count: n(b.week?.count, cur.week?.count ?? 10, 1, 1000), bonus: n(b.week?.bonus, cur.week?.bonus ?? 100), from: cur.week?.from ?? '2026-12-21' },
+      month: { count: n(b.month?.count, cur.month?.count ?? 30, 1, 10000), bonus: n(b.month?.bonus, cur.month?.bonus ?? 200), from: cur.month?.from ?? '2026-12' },
       tol: n(b.tol, cur.tol, 0, 0.5),
       shiftTol: n(b.shiftTol, cur.shiftTol, 0, 0.5),
       shiftTolMin: n(b.shiftTolMin, shiftTolMin(cur), 0, 720),
@@ -1982,6 +2018,8 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
           leadsFull: k.full.leadsPay,
           ftdBonus: k.ftdBonus,
           dayBonus: k.dayBonus,
+          weekBonus: k.weekBonus ?? 0,
+          monthBonus: k.monthBonus ?? 0,
           depBonus: k.depBonus ?? 0,
           bonus: k.adjBonus,
           refBonus: k.refBonus ?? 0,
@@ -2077,7 +2115,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
       now: nowIso,
       today,
       range: { from, to, days: rangeDays, all: allTime, ref, refMonth, whole: months.length === 1 && months[0].w === 1 },
-      plan: { hours: plan.hours, shiftH: plan.shiftH, leads: plan.leads, paceMin, planMin: plan.hours * 60, dayCount: plan.day.count },
+      plan: { hours: plan.hours, shiftH: plan.shiftH, leads: plan.leads, paceMin, planMin: plan.hours * 60, dayCount: plan.day.count, weekCount: plan.week?.count ?? 10, monthCount: plan.month?.count ?? 30 },
       pace,
       goals,
       goalsMonthly: g,
@@ -2314,7 +2352,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
       now: new Date().toISOString(),
       today,
       range: { from, to, ref, refMonth, whole: from.endsWith('-01') && to === lastOfMonth(from.slice(0, 7)) },
-      plan: { hours: plan.hours, shiftH: plan.shiftH, leads: plan.leads, planMin, paceMin, pace, dayCount: plan.day.count, advance: plan.advance },
+      plan: { hours: plan.hours, shiftH: plan.shiftH, leads: plan.leads, planMin, paceMin, pace, dayCount: plan.day.count, weekCount: plan.week?.count ?? 10, monthCount: plan.month?.count ?? 30, advance: plan.advance },
       me: { id: me.id, name: me.name },
       month: { period: refMonth, hoursMin: k.hoursMin, totalMin: k.hoursMin + (refMonth === today.slice(0, 7) ? t.pendingToday + elapsed : 0), shifts: k.shifts, planShifts: plan.hours / plan.shiftH, ftd: k.ftdCount },
       today_: { minutes: todayMin, shiftMin, minLeft: Math.max(0, shiftMin - todayMin), live },
@@ -2347,6 +2385,8 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
         shifts: k.shifts,
         ftdBonus: k.ftdBonus,
         dayBonus: k.dayBonus,
+        weekBonus: k.weekBonus ?? 0,
+        monthBonus: k.monthBonus ?? 0,
         depBonus: k.depBonus ?? 0,
         bonus: k.adjBonus,
         refBonus: k.refBonus ?? 0,

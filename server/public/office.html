@@ -1505,7 +1505,7 @@ function dxModal(btn,s,d,skew,mode){
   const m=s.month,plan=d.plan,pace=plan.paceMin,hrs=m.hoursMin;
   const col=({ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)'})[dxLvl(hrs,pace)];
   const pct=Math.round(hrs/plan.planMin*100),pp=Math.round(pace/plan.planMin*100);
-  const tot=i=>[m.baseMin,m.baseFull][i]+[m.leadsMin,m.leadsFull][i]+m.ftdBonus+m.dayBonus+(m.depBonus||0)+m.bonus-m.penalty;
+  const tot=i=>[m.baseMin,m.baseFull][i]+[m.leadsMin,m.leadsFull][i]+m.ftdBonus+m.dayBonus+(m.weekBonus||0)+(m.monthBonus||0)+(m.depBonus||0)+m.bonus-m.penalty;
   const pay=[Math.max(0,tot(0)-m.paid),Math.max(0,tot(1)-m.paid)];
   const comm=m.commissionCard??m.commission;
   const cost=tot(1),profit=comm-cost,ratio=cost>0?comm/cost:99;
@@ -1545,7 +1545,7 @@ function dxModal(btn,s,d,skew,mode){
       el('div',{class:'dx-sal'},
         el('div',{class:'dx-scol'},el('div',{class:'dx-sh'},'База'),row('Ставка ('+m.shifts+' смен)',hv(dxPair([m.baseMin,m.baseFull]))),row('Лиды ('+(m.leadsPaid??m.ftd)+')',hv(dxPair([m.leadsMin,m.leadsFull]))),m.smallN?row('FTD < $'+m.ftdMin+' ('+m.smallN+')',el('span',{class:'mut sm',title:'Депозиты лида ещё меньше $'+m.ftdMin+': в количество FTD уже вошёл, оплата за лида — когда додепнёт'},'ждут додепа')):null),
         el('div',{class:'dx-scol'},el('div',{class:'dx-sh'},'Удержания'),row('Штрафы',hv(m.penalty?sgn0(-m.penalty):'$0',m.penalty?'dx-neg':'')),row('Выплачено (аванс)',hv(m.paid?sgn0(-m.paid):'$0'))),
-        el('div',{class:'dx-scol'},el('div',{class:'dx-sh'},'Бонусы'),row('FTD (суммы больше)',hv(m.ftdBonus?sgn0(m.ftdBonus):'$0')),row('Дневной ('+(d.plan.dayCount||4)+' FTD)',hv(m.dayBonus?sgn0(m.dayBonus):'$0')),row('Додепы (градации)',hv(m.depBonus?sgn0(m.depBonus):'$0')),m.adapt?el('div',{class:'dx-row',title:adaptTitle},el('span',{title:adaptLabel(m.adapt)},'Адаптация '+m.adapt.since+'–'+(m.adapt.until||'…')),hv(m.adapt.pay?sgn0(m.adapt.pay):'$0')):null,row('Премии',hv(m.bonus-(m.refBonus||0)-(m.adapt?m.adapt.pay:0)?sgn0(m.bonus-(m.refBonus||0)-(m.adapt?m.adapt.pay:0)):'$0'))),
+        el('div',{class:'dx-scol'},el('div',{class:'dx-sh'},'Бонусы'),row('FTD (суммы больше)',hv(m.ftdBonus?sgn0(m.ftdBonus):'$0')),row('Дневной ('+(d.plan.dayCount||4)+' FTD)',hv(m.dayBonus?sgn0(m.dayBonus):'$0')),row('Недельный ('+(d.plan.weekCount||10)+' FTD)',hv(m.weekBonus?sgn0(m.weekBonus):'$0')),row('Месячный ('+(d.plan.monthCount||30)+' FTD)',hv(m.monthBonus?sgn0(m.monthBonus):'$0')),row('Додепы (градации)',hv(m.depBonus?sgn0(m.depBonus):'$0')),m.adapt?el('div',{class:'dx-row',title:adaptTitle},el('span',{title:adaptLabel(m.adapt)},'Адаптация '+m.adapt.since+'–'+(m.adapt.until||'…')),hv(m.adapt.pay?sgn0(m.adapt.pay):'$0')):null,row('Премии',hv(m.bonus-(m.refBonus||0)-(m.adapt?m.adapt.pay:0)?sgn0(m.bonus-(m.refBonus||0)-(m.adapt?m.adapt.pay:0)):'$0'))),
         // Бонусы за рефералов (друг клиента сделал первый депозит): отдельной строкой над «К выплате», из «Премий» вычтены
         el('div',{class:'dx-scol'},el('div',{style:'flex:1'}),row('Рефералы'+(m.refN?' ('+m.refN+')':''),hv(m.refBonus?sgn0(m.refBonus):'$0')),
         el('div',{class:'dx-topay'},el('span',{},'К выплате'),el('b',{},el('span',{class:'dx-dm'},usd0(pay[0])),el('span',{class:'dx-sl'},'/'),el('span',{},usd0(pay[1]))))))),
@@ -2570,7 +2570,7 @@ function smAdapt(a){
 }
 function smSalary(d){
   if(d.adapt)return smAdapt(d.adapt);
-  const s=d.salary,tot=i=>s.base[i]+s.leads[i]+s.ftdBonus+s.dayBonus+(s.depBonus||0)+s.bonus-s.penalty,pay=[Math.max(0,tot(0)-s.paid),Math.max(0,tot(1)-s.paid)]; // выплатили больше начисленного — это не долг стримера, «к выплате» не уходит в минус
+  const s=d.salary,tot=i=>s.base[i]+s.leads[i]+s.ftdBonus+s.dayBonus+(s.weekBonus||0)+(s.monthBonus||0)+(s.depBonus||0)+s.bonus-s.penalty,pay=[Math.max(0,tot(0)-s.paid),Math.max(0,tot(1)-s.paid)]; // выплатили больше начисленного — это не долг стримера, «к выплате» не уходит в минус
   const pr=(a,b)=>el('span',{},el('span',{class:'dx-dm'},usd0(a)),el('span',{class:'dx-sl'},'/'),el('span',{},usd0(b)));
   const row=(a,v)=>el('div',{class:'dx-row'},el('span',{},a),v);
   const sg=n=>n?sgn0(n):'$0';
@@ -2582,7 +2582,7 @@ function smSalary(d){
   return el('div',{class:'card sm-pay'},el('div',{class:'dx-lbl'},'Моя зарплата за месяц'),
     el('div',{style:'margin-top:8px'},el('div',{class:'big2'},pr(pay[0],pay[1])),el('div',{class:'cap'},'К выплате: план не выполнен / выполнен')),
     el('div',{class:'cols'},
-      el('div',{class:'col2'},el('div',{class:'h'},'База'),row('Ставка ('+s.shifts+' смен)',el('b',{},pr(s.base[0],s.base[1]))),row('Лиды ('+s.leadsN+')',el('b',{},pr(s.leads[0],s.leads[1]))),s.smallN?row('FTD < $'+s.ftdMin+' ('+s.smallN+')',el('span',{class:'mut sm',title:'Депозиты клиента ещё меньше $'+s.ftdMin+': в количество FTD уже вошёл, оплата за лида — когда он додепнёт'},'ждут додепа')):null,el('div',{class:'h'},'Бонусы'),row('FTD (суммы больше)',el('b',{},sg(s.ftdBonus))),row('Дневной ('+d.plan.dayCount+' FTD)',el('b',{},sg(s.dayBonus))),row('Додепы (градации)',el('b',{},sg(s.depBonus||0))),s.adapt?el('div',{class:'dx-row',title:adaptTitle},el('span',{title:adaptLabel(s.adapt)},'Адаптация '+s.adapt.since+'–'+(s.adapt.until||'…')),el('b',{},sg(s.adapt.pay))):null,row('Премии',el('b',{},sg(s.bonus-(s.refBonus||0)-(s.adapt?s.adapt.pay:0)))),row('Рефералы'+(s.refN?' ('+s.refN+')':''),el('b',{},sg(s.refBonus||0)))),
+      el('div',{class:'col2'},el('div',{class:'h'},'База'),row('Ставка ('+s.shifts+' смен)',el('b',{},pr(s.base[0],s.base[1]))),row('Лиды ('+s.leadsN+')',el('b',{},pr(s.leads[0],s.leads[1]))),s.smallN?row('FTD < $'+s.ftdMin+' ('+s.smallN+')',el('span',{class:'mut sm',title:'Депозиты клиента ещё меньше $'+s.ftdMin+': в количество FTD уже вошёл, оплата за лида — когда он додепнёт'},'ждут додепа')):null,el('div',{class:'h'},'Бонусы'),row('FTD (суммы больше)',el('b',{},sg(s.ftdBonus))),row('Дневной ('+d.plan.dayCount+' FTD)',el('b',{},sg(s.dayBonus))),row('Недельный ('+(d.plan.weekCount||10)+' FTD)',el('b',{},sg(s.weekBonus||0))),row('Месячный ('+(d.plan.monthCount||30)+' FTD)',el('b',{},sg(s.monthBonus||0))),row('Додепы (градации)',el('b',{},sg(s.depBonus||0))),s.adapt?el('div',{class:'dx-row',title:adaptTitle},el('span',{title:adaptLabel(s.adapt)},'Адаптация '+s.adapt.since+'–'+(s.adapt.until||'…')),el('b',{},sg(s.adapt.pay))):null,row('Премии',el('b',{},sg(s.bonus-(s.refBonus||0)-(s.adapt?s.adapt.pay:0)))),row('Рефералы'+(s.refN?' ('+s.refN+')':''),el('b',{},sg(s.refBonus||0)))),
       el('div',{class:'col2'},el('div',{class:'h'},'Итого начислено'),row('По минимальным',el('b',{},usd0(tot(0)))),row('По полным',el('b',{},usd0(tot(1)))),el('div',{class:'h push'},'Удержания'),row('Штрафы',el('b',{class:s.penalty?'dx-neg':''},s.penalty?sgn0(-s.penalty):'$0')),row('Выплачено (аванс)',el('b',{},s.paid?sgn0(-s.paid):'$0')))),
     adv);
 }
@@ -4273,7 +4273,7 @@ async function kpiCardBlock(){
     el('div',{class:'two-sums'},
       el('div',{class:'sumbox'},el('span',{class:'sm mut'},'По полным ставкам'),el('span',{class:'v ok2'},usd2(k.fullTotal)),el('span',{class:'sm mut'},'если выполнишь оба плана')),
       el('div',{class:'sumbox'},el('span',{class:'sm mut'},'По минимальным ставкам'),el('span',{class:'v'},usd2(k.minTotal)),el('span',{class:'sm mut'},'если планы не выполнены'))),
-    el('div',{class:'sm mut'},'В суммы входят бонусы за FTD ('+usd2(k.ftdBonus)+'), дневные бонусы ('+usd2(k.dayBonus)+'), бонусы за додепы ('+usd2(k.depBonus||0)+'), доп. бонусы ('+usd2(k.adjBonus)+') и штрафы (−'+usd2(k.adjPenalty).replace('$','$')+').'),
+    el('div',{class:'sm mut'},'В суммы входят бонусы за FTD ('+usd2(k.ftdBonus)+'), дневные бонусы ('+usd2(k.dayBonus)+'), недельные ('+usd2(k.weekBonus||0)+'), месячный ('+usd2(k.monthBonus||0)+'), бонусы за додепы ('+usd2(k.depBonus||0)+'), доп. бонусы ('+usd2(k.adjBonus)+') и штрафы (−'+usd2(k.adjPenalty).replace('$','$')+').'),
     advNode);
 }
 
@@ -4589,7 +4589,7 @@ async function accSum(){
       td(k.ftdCount,'n'),el('td',{},planPill(k.leadsDone)),
       el('td',{class:'n'},usd2(k.act.base),el('div',{class:'sm mut'},'ставка $'+k.act.baseRate)),
       el('td',{class:'n'},usd2(k.act.leadsPay),el('div',{class:'sm mut'},(k.payCount??k.ftdCount)+'×$'+k.act.price)),
-      td(usd2(k.ftdBonus),'n'),td(usd2(k.dayBonus),'n'),td(usd2(k.depBonus||0),'n'),
+      td(usd2(k.ftdBonus),'n'),td(usd2(k.dayBonus+(k.weekBonus||0)+(k.monthBonus||0)),'n'),td(usd2(k.depBonus||0),'n'),
       td(k.adjBonus||k.adjPenalty?usd2(k.adjBonus-k.adjPenalty):'—','n'),
       k.team?el('td',{class:'n'},usd2(k.team.accrued),el('div',{class:'sm mut'},k.team.mode==='shift'?k.team.shifts+'×$'+k.team.amount:'фикс'+(k.team.bonus?' + команда':''))):td('—','n'),
       el('td',{class:'n'},el('b',{},usd2(k.total))),td(k.paid?usd2(-k.paid):'—','n'),el('td',{class:'n'},el('b',{},usd2(k.due))));
@@ -4597,7 +4597,7 @@ async function accSum(){
     tr.addEventListener('click',open);tr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
     if(accState.sel===r.staff.id)setTimeout(()=>{tr.classList.add('on');accDetail(detail,r.staff.id)},0);
     return tr});
-  const SUMH=['Сотрудник','Часы','Смены','План смен','Лиды (FTD)','План лидов','За смены','За лидов','Бонусы FTD','Дневные','Додепы','Доп.','Ставка (команда)','Итого','Выплачено','К выплате'];
+  const SUMH=['Сотрудник','Часы','Смены','План смен','Лиды (FTD)','План лидов','За смены','За лидов','Бонусы FTD','Дн./нед./мес.','Додепы','Доп.','Ставка (команда)','Итого','Выплачено','К выплате'];
   rows.forEach(tr=>[...tr.children].forEach((c,i)=>c.setAttribute('data-l',SUMH[i]||'')));
   const grpRow=t=>el('tr',{class:'grp'},el('td',{colspan:String(SUMH.length)},t));
   const firstTeam=R.findIndex(r=>!isStr(r));
@@ -4623,6 +4623,8 @@ async function accSum(){
       row('За лидов ('+(k.payCount??k.ftdCount)+' × $'+k.act.price+((k.refCount??(k.ftdCount-(k.payCount??k.ftdCount)))?', рефералы '+(k.refCount??(k.ftdCount-k.payCount))+' — отдельной ставкой':'')+')',usd2(k.act.leadsPay)),
       row('Бонусы за FTD',usd2(k.ftdBonus)),
       row('Дневные бонусы',usd2(k.dayBonus)),
+      row('Недельные бонусы',usd2(k.weekBonus||0)),
+      row('Месячный бонус',usd2(k.monthBonus||0)),
       row('Бонусы за додепы',usd2(k.depBonus||0)),
       k.adapt?row(adaptLabel(k.adapt),usd2(k.adapt.pay)):null,
       row('Премии',usd2(k.adjBonus-(k.adapt?k.adapt.pay:0))),
@@ -4655,6 +4657,8 @@ async function accDetail(box,id){
     step('Лиды',(k.payCount??n)+' FTD × $'+k.act.price+tierNote+(k.smallN?'. Ещё '+k.smallN+' FTD с депозитами меньше $'+k.ftdMin+' — в количество FTD уже вошли, оплатятся, когда лид додепнёт':'')+((k.refCount??(n-(k.payCount??n)))?'. Рефералы ('+(k.refCount??(n-k.payCount))+') идут в план, но оплачиваются отдельной ставкой в «Доп.»':''),usd2(k.act.leadsPay)),
     step('Бонусы за FTD','Один уровень по сумме первого депозита, с запасом '+Math.round(plan.tol*100)+'% на курс',usd2(k.ftdBonus),'pos2'),
     step('Дневные бонусы',k.dayRows.filter(x=>x.hit).length+' дн. по $'+plan.day.bonus,usd2(k.dayBonus),'pos2'),
+    plan.week?step('Недельные бонусы',(k.weekRows||[]).filter(x=>x.hit).length+' нед. по $'+plan.week.bonus+' (от '+plan.week.count+' FTD за пн–вс)',usd2(k.weekBonus||0),'pos2'):null,
+    plan.month?step('Месячный бонус',(k.monthN||0)+' FTD из '+plan.month.count+' за месяц',usd2(k.monthBonus||0),'pos2'):null,
     step('Бонусы за додепы','Принятые запросы за градации лидов',usd2(k.depBonus||0),'pos2'),
     k.team?step('Ставка из «ЗП (команда)»',(k.team.mode==='shift'?k.team.shifts+' принятых смен × $'+k.team.amount:'фиксированная за месяц $'+k.team.amount)+(k.team.bonus?' + бонус за команду '+usd2(k.team.bonus):''),usd2(k.team.accrued),'pos2'):null,
     ...d.adjustments.map(a=>step(a.kind==='bonus'?'Доп. бонус':'Штраф',(a.comment||'без комментария')+' · '+(a.by||'')+' (комментарий видите только вы)',usd2(a.kind==='bonus'?a.amount:-a.amount),a.kind==='bonus'?'pos2':'neg2'))
@@ -4667,7 +4671,8 @@ async function accDetail(box,id){
     el('div',{class:'steps2'},steps),
     el('div',{class:'totalc'},el('span',{class:'mut'},'Итого начислено'),el('b',{class:'mono',style:'font-size:24px;color:var(--acc2)'},usd2(k.total))),
     el('div',{class:'totalc',style:'border:0;padding:0'},el('span',{class:'mut'},'Выплачено '+usd2(k.paid)),el('b',{class:'mono'},'К выплате '+usd2(k.due))),
-    el('div',{class:'two2c'},el('div',{style:'display:grid;gap:8px'},el('h4',{},'Бонусы за FTD по уровням'),tierTbl),el('div',{style:'display:grid;gap:8px'},el('h4',{},'Дневной бонус'),dayTbl)),
+    el('div',{class:'two2c'},el('div',{style:'display:grid;gap:8px'},el('h4',{},'Бонусы за FTD по уровням'),tierTbl),el('div',{style:'display:grid;gap:8px'},el('h4',{},'Дневной бонус'),dayTbl,
+      (k.weekRows||[]).length?el('h4',{},'Недельный бонус'):null,(k.weekRows||[]).length?ctrT(table(['Неделя (пн–вс, до 03:00)','FTD от $'+plan.day.min,'Бонус'],k.weekRows.map(x=>{const f=z=>new Date(z+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'});return[td(f(x.from)+' – '+f(x.to)),td(x.n+' из '+plan.week.count,'n'),td(x.hit?'+$'+plan.week.bonus:'—','n')]}),'')):null)),
     pays?el('div',{style:'display:grid;gap:8px'},el('h4',{},'Выплаты за месяц'),pays):null));
 }
 
@@ -5098,14 +5103,14 @@ async function accPlan(){
   const p=await api('/kpi/settings');
   const num=(v,min)=>el('input',{type:'number',min:min??'0',step:'any',value:String(v)});
   const f={base:num(p.base),baseLow:num(p.baseLow),bmf:num(p.baseMinFtd??15),blmf:num(p.baseLowMinFtd??0),fmin:num(p.ftdMin??45),price:num(p.price),priceLow:num(p.priceLow),
-    dc:num(p.day.count,1),dm:num(p.day.min),db:num(p.day.bonus),dh:num(p.day.cutoffH),tol:num(Math.round(p.tol*100)),stol:num(p.shiftTolMin??Math.round((p.shiftH||0)*60*(p.shiftTol??.15))),adv:num(p.advance),advh:num(p.advMinHours||0),advf:num(p.advMinFtd||0),bday:num(p.birthday||0),ls:num(p.leadShift??50),ll:num(p.leadLeads??50),la:num(p.leadAll??200)};
+    dc:num(p.day.count,1),dm:num(p.day.min),db:num(p.day.bonus),dh:num(p.day.cutoffH),wc:num((p.week||{}).count??10,1),wb:num((p.week||{}).bonus??100),mc:num((p.month||{}).count??30,1),mb:num((p.month||{}).bonus??200),tol:num(Math.round(p.tol*100)),stol:num(p.shiftTolMin??Math.round((p.shiftH||0)*60*(p.shiftTol??.15))),adv:num(p.advance),advh:num(p.advMinHours||0),advf:num(p.advMinFtd||0),bday:num(p.birthday||0),ls:num(p.leadShift??50),ll:num(p.leadLeads??50),la:num(p.leadAll??200)};
   const tiers=p.tiers.map(t=>({from:num(t.from),price:num(t.price)}));
   const ftd=p.ftd.map(t=>({over:num(t.over),bonus:num(t.bonus)}));
   const dep=(p.depTiers||[]).map(t=>({name:t.name,from:num(t.from),bonus:num(t.bonus)}));
   const err=el('div',{class:'err',role:'alert'});
   const lab=(t,i)=>el('label',{},t,i);
   const save=async()=>{err.textContent='';try{await api('/kpi/settings',{method:'PUT',body:{base:+f.base.value,baseLow:+f.baseLow.value,baseMinFtd:+f.bmf.value,baseLowMinFtd:+f.blmf.value,ftdMin:+f.fmin.value,price:+f.price.value,priceLow:+f.priceLow.value,
-    tiers:tiers.map(t=>({from:+t.from.value,price:+t.price.value})),ftd:ftd.map(t=>({over:+t.over.value,bonus:+t.bonus.value})),depTiers:dep.map(t=>({from:+t.from.value,bonus:+t.bonus.value})),day:{count:+f.dc.value,min:+f.dm.value,bonus:+f.db.value,cutoffH:+f.dh.value},tol:+f.tol.value/100,shiftTolMin:+f.stol.value,advance:+f.adv.value,advMinHours:+f.advh.value,advMinFtd:+f.advf.value,birthday:+f.bday.value,leadShift:+f.ls.value,leadLeads:+f.ll.value,leadAll:+f.la.value}}).then(r=>{const c=r&&r.recalc;toast('План сохранён'+(c&&(c.dep||c.birthday)?'. Пересчитано в открытом месяце: бонусов за додепы '+c.dep+', дней рождения '+c.birthday:''))});accRefresh()}catch(x){err.textContent=x.message}};
+    tiers:tiers.map(t=>({from:+t.from.value,price:+t.price.value})),ftd:ftd.map(t=>({over:+t.over.value,bonus:+t.bonus.value})),depTiers:dep.map(t=>({from:+t.from.value,bonus:+t.bonus.value})),day:{count:+f.dc.value,min:+f.dm.value,bonus:+f.db.value,cutoffH:+f.dh.value},week:{count:+f.wc.value,bonus:+f.wb.value},month:{count:+f.mc.value,bonus:+f.mb.value},tol:+f.tol.value/100,shiftTolMin:+f.stol.value,advance:+f.adv.value,advMinHours:+f.advh.value,advMinFtd:+f.advf.value,birthday:+f.bday.value,leadShift:+f.ls.value,leadLeads:+f.ll.value,leadAll:+f.la.value}}).then(r=>{const c=r&&r.recalc;toast('План сохранён'+(c&&(c.dep||c.birthday)?'. Пересчитано в открытом месяце: бонусов за додепы '+c.dep+', дней рождения '+c.birthday:''))});accRefresh()}catch(x){err.textContent=x.message}};
   return[el('div',{class:'head'},el('h3',{style:'font-size:15px'},'KPI-план стримера: ставки и бонусы')),
     el('div',{class:'card',style:'display:grid;gap:14px'},
       el('h4',{},'Смены'),el('div',{class:'lc-two'},lab('Ставка за смены, $',f.base),lab('Ставка, если смены не выполнены, $',f.baseLow),lab('Полная ставка только при FTD за месяц от (0 — без условия)',f.bmf),lab('Минимальная ставка только при FTD за месяц от (меньше — часы не оплачиваются; 0 — без условия)',f.blmf)),
@@ -5114,6 +5119,7 @@ async function accPlan(){
       el('h4',{},'Бонус за FTD (по сумме первого депозита)'),el('div',{class:'lc-two'},...ftd.map(t=>el('div',{class:'inl'},el('span',{class:'mut sm'},'больше $'),t.over,el('span',{class:'mut sm'},'бонус $'),t.bonus))),
       el('h4',{},'Бонус за додепы (по сумме всех депозитов лида за всё время)'),el('div',{class:'mut sm'},'Лид получает градацию по сумме FTD и додепов. Бонус платится за градации выше той, которую лид взял первым депозитом, и только за одну: высшую из достигнутых. Стример запрашивает бонус со скрином, вы принимаете его во вкладке «Бонусы за додепы». Пока бонус 0, градация ничего не начисляет. Запросить можно и по старым лидам: по каждому платится одна, высшая градация, один раз. Отклонённый запрос закрывает градацию: стример ждёт следующую.'),el('div',{class:'lc-two'},...dep.map(t=>el('div',{class:'inl'},el('b',{style:'min-width:70px'},t.name),el('span',{class:'mut sm'},'от $'),t.from,el('span',{class:'mut sm'},'бонус $'),t.bonus))),
       el('h4',{},'Дневной бонус'),el('div',{class:'lc-two'},lab('FTD в день',f.dc),lab('Минимальный депозит, $',f.dm),lab('Бонус, $',f.db),lab('День закрывается в (Киев), час',f.dh)),
+      el('h4',{},'Недельный и месячный бонус'),el('div',{class:'lc-two'},lab('FTD за неделю (пн–вс)',f.wc),lab('Бонус за неделю, $',f.wb),lab('FTD за месяц',f.mc),lab('Бонус за месяц, $',f.mb)),el('div',{class:'mut sm'},'Считаются FTD от минимального депозита дневного бонуса, день — до часа закрытия (ночь после воскресенья — в своей неделе). Недельный — за каждую неделю, идёт в месяц, где её воскресенье. 0 — бонуса нет.'),
       el('h4',{},'Прочее'),el('div',{class:'lc-two'},lab('Запас на курс брокера, %',f.tol),lab('Допуск по смене, мин (недобор в пределах не считается невыполненным днём)',f.stol),lab('Аванс, $ (фиксированный, раз в месяц)',f.adv),lab('Аванс только от часов в эфире за месяц (0 — без условия)',f.advh),lab('Аванс только от FTD за месяц (0 — без условия)',f.advf)),
       el('h4',{},'Тимлидеру за команду'),el('div',{class:'lc-two'},lab('За каждого, кто выполнил план смен за месяц, $',f.ls),lab('За каждого, кто выполнил план лидов за месяц, $',f.ll),lab('Если вся команда выполнила и часы, и FTD, $',f.la)),
       el('h4',{},'День рождения'),el('div',{class:'lc-two'},lab('Бонус на день рождения, $ (0 — не начислять)',f.bday),el('div',{class:'mut sm',style:'align-self:end'},'Начисляется сам в день рождения сотрудника (дата из его настроек) и попадает в «Бонусы и штрафы» за этот месяц. Один раз в год; если удалить его там, повторно он не появится.')),
