@@ -1,4 +1,4 @@
-import { sendErpPostOnce, sendAdaptPostOnce } from './bot.js';
+import { sendErpPostOnce, sendAdaptPostOnce, sendWeekMonthPostOnce } from './bot.js';
 import { erpTick } from './erp.js';
 import { sendChatRulesOnce } from './chat.js';
 import { chatFinesTick, chatFinesAudit } from './chatfines.js';
@@ -199,6 +199,7 @@ const erpT = () => void erpTick().then((n) => n && app.log.info(`ERP: начис
 setInterval(erpT, 5 * 60_000);
 setTimeout(erpT, 60_000);
 setTimeout(() => void sendAdaptPostOnce().then(() => console.log('Пост ERP (адаптация): проверено/отправлено в «Важное»')).catch((e) => console.log('Пост ERP (адаптация) в «Важное»: не отправлено —', (e as { description?: string }).description ?? String(e))), 30_000);
+setTimeout(() => void sendWeekMonthPostOnce().then(() => console.log('Пост «неделя и месяц»: проверено/отправлено в «Важное»')).catch((e) => console.log('Пост «неделя и месяц» в «Важное»: не отправлено —', (e as { description?: string }).description ?? String(e))), 35_000);
 setTimeout(() => void logActionFtd().catch((e) => console.log('Бонус FTD по акции: ошибка —', String(e))), 20_000);
 setTimeout(() => void chatFinesAudit().then((r) => {
   console.log(`Штраф чат: похожих на ошибочные в открытых месяцах — ${r.length}`);

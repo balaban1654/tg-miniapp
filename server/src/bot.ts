@@ -1,5 +1,7 @@
 import { sendPlanReport, setPlanChat } from './planReport.js';
-import { InlineKeyboard } from 'grammy';
+import { InlineKeyboard, InputFile } from 'grammy';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { config } from './config.js';
 import { attachLead, db } from './db.js';
 import { parseRefPayload } from './referral.js';
@@ -110,6 +112,26 @@ export async function sendAdaptPostOnce(): Promise<void> {
   if ((await db.query(`SELECT 1 FROM app_settings WHERE key = 'adapt_post_1'`)).rowCount) return;
   await bot.api.sendMessage('-1003388644445', ADAPT_POST, { parse_mode: 'HTML' });
   await db.query(`INSERT INTO app_settings (key, value) VALUES ('adapt_post_1', now()::text) ON CONFLICT (key) DO NOTHING`);
+}
+
+export const WEEK_MONTH_POST =
+  '🏆 <b>Новые бонусы за FTD — неделя и месяц</b>\n\n' +
+  'К дневному бонусу (4 FTD за день → <b>$50</b>) добавились ещё два:\n\n' +
+  '📅 <b>Неделя:</b> 10 FTD с понедельника по воскресенье → <b>+$100</b>. Можно забирать каждую неделю.\n' +
+  '🗓 <b>Месяц:</b> 30 FTD с 1-го по последнее число → <b>+$200</b>.\n\n' +
+  'Как считается:\n' +
+  '• засчитываются FTD от <b>$50</b>, как в дневном бонусе;\n' +
+  '• сутки закрываются в <b>03:00 по Киеву</b>, поэтому ночной эфир после воскресенья идёт в эту неделю, а после последнего числа — в этот месяц;\n' +
+  '• все бонусы складываются: за хорошую неделю можно получить и дневные, и недельный.\n\n' +
+  'Работает с этой недели (с 21.12) и уже за декабрь. Всё видно в «Моей зарплате» в Hunter Office.';
+
+/** Разово (владелец одобрил 23.12): пост про недельный и месячный бонус с картинкой KPI в «Важное». Метка week_month_post_1 — только если дошло */
+export async function sendWeekMonthPostOnce(): Promise<void> {
+  if (config.disableBot) return;
+  if ((await db.query(`SELECT 1 FROM app_settings WHERE key = 'week_month_post_1'`)).rowCount) return;
+  const img = readFileSync(resolve(process.cwd(), 'public/img/kpi-bonus-week-month.jpg'));
+  await bot.api.sendPhoto('-1003388644445', new InputFile(img, 'kpi.jpg'), { caption: WEEK_MONTH_POST, parse_mode: 'HTML' });
+  await db.query(`INSERT INTO app_settings (key, value) VALUES ('week_month_post_1', now()::text) ON CONFLICT (key) DO NOTHING`);
 }
 
 /** /erp_post в нужной ветке группы (например, «Важное»): бот публикует туда пост про ERP и убирает саму команду. Только админ группы */
