@@ -364,11 +364,15 @@ html[data-theme=light] .wf{--bg:#0d0817;--bg2:#150d26;--card:#1c1233;--card2:#25
 .wf-spin{justify-self:center;margin-top:8px;width:min(230px,100%);min-height:64px;border:0;border-radius:18px;background:linear-gradient(100deg,#e3a52b,#fff0bd 50%,#e3a52b);color:#2b1700;font-weight:800;font-size:21px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 24px #e3a52b44}.wf-spin:disabled{filter:saturate(.35) brightness(.72);box-shadow:none}.wf-pr{display:inline-flex;gap:5px;align-items:center;background:#2b170022;border-radius:11px;padding:4px 10px;font-size:18px}
 .wf-rest{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font-size:14px;color:#c9bde8}.wf-rest b{color:#ffd268;font-size:16px}
 .wf-demo{justify-self:center;border:1px solid #6a4bc0;background:#251847;color:#f1ebff;border-radius:20px;padding:8px 10px 8px 15px;font-weight:700;font-size:13px}.wf-demo:disabled{opacity:.5}.wf-demo span{background:#ffd268;color:#2b1700;font-size:10.5px;border-radius:10px;padding:4px 9px;margin-left:8px}
-.wf-pop{position:fixed;inset:0;z-index:2;background:#07040fa8;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));overflow:hidden}.wf-win{position:relative;width:min(388px,100%);max-height:88vh;overflow:auto;box-sizing:border-box;background:#1c1233;border:1px solid #e9b949;border-radius:26px;padding:20px 20px 16px;text-align:center;box-shadow:0 0 50px #ff6f8f33;display:grid;gap:8px}
+.wf-pop{position:fixed;inset:0;z-index:90;background:#07040fa8;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));overflow:hidden}.wf-win{position:relative;width:min(388px,100%);max-height:88vh;overflow:auto;box-sizing:border-box;background:#1c1233;border:1px solid #e9b949;border-radius:26px;padding:20px 20px 16px;text-align:center;box-shadow:0 0 50px #ff6f8f33;display:grid;gap:8px}
 .wf-win h3{font:800 22px/1.25 var(--fd)}.wf-win p{margin:0;font-size:13.5px;line-height:1.45;color:#a89cc8}.wf-wi{font-size:52px;line-height:1.1}.wf-wi svg{width:60px;height:60px}.wf-wt{color:#c9a6ff;font-weight:600;font-size:14px}.wf-lnk{background:none;border:0;padding:10px;font-weight:700;font-size:14px;color:#c9a6ff}
 .wf-win .wf-spin{width:100%;min-height:52px;font-size:17px}.wf-win .wf-pr{font-size:15px}.wf-sb{display:grid;justify-items:center;gap:2px}.wf-sb.lg>span{font-size:16.5px;white-space:nowrap;line-height:1.4}.wf-sb>span{display:flex;align-items:center;gap:10px}.wf-sb small{font:700 11.5px var(--fb);opacity:.75;font-variant-numeric:tabular-nums}
-.wf-ru{text-align:left;gap:12px;padding-bottom:16px}.wf-ru h3{text-align:center}.wf-ru h4{font:800 15px var(--fd);margin:4px 0 0;color:#ffd268}.wf-r{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;font-size:13.5px;line-height:1.45;color:#c9bde8}.wf-r>i{width:28px;height:28px;border-radius:50%;background:#2c1a5a;border:1px solid #6a4bc0;display:grid;place-items:center;font:800 13px var(--fd);color:#ffd268}.wf-r>div{display:grid;gap:8px;align-content:start}.wf-r b{color:#f1ebff}.wf-r .card{margin:0}.wf-soon{justify-self:start;background:#ffb84d22;color:#ffb84d;border-radius:20px;padding:3px 10px;font-size:11.5px;font-weight:700}.wf-r .wf-lnk{justify-self:start;padding:0;text-align:left;font-size:13.5px}
-.wf-pz{display:flex;flex-wrap:wrap;gap:7px}.wf-pz span{display:inline-flex;align-items:center;gap:6px;background:#2c1a5a;border:1px solid #5a3fa5;border-radius:12px;padding:7px 10px;font-size:13px;font-weight:600;color:#f1ebff}.wf-pz .tok-ico{padding:0;border:0;background:none}.wf-pz svg{width:16px;height:16px}.wf-ru p{text-align:left}
+.wf.wf-ru{z-index:90;overflow:hidden;display:flex;flex-direction:column;text-align:left;overscroll-behavior:contain}
+.wf-ruh{flex:none;display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #34255c}.wf-ruh h3{flex:1;min-width:0;font:800 20px/1.25 var(--fd)}.wf-ruh button{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid #6a4bc0;background:#2c1a5a;color:#f1ebff;font-size:16px;padding:0;cursor:pointer}
+.wf-rub{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:16px}.wf-rub>div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.wf-ruf{flex:none;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid #34255c;background:#0d0817}.wf-ruf .wf-spin{display:block;width:100%;max-width:560px;margin:0 auto}
+.wf-ru h4{font:800 15px var(--fd);margin:4px 0 0;color:#ffd268}.wf-r{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;font-size:13.5px;line-height:1.45;color:#c9bde8}.wf-r>i{width:28px;height:28px;border-radius:50%;background:#2c1a5a;border:1px solid #6a4bc0;display:grid;place-items:center;font:800 13px var(--fd);color:#ffd268}.wf-r>div{display:grid;gap:8px;align-content:start}.wf-r b{color:#f1ebff}.wf-r .card{margin:0}.wf-soon{justify-self:start;background:#ffb84d22;color:#ffb84d;border-radius:20px;padding:3px 10px;font-size:11.5px;font-weight:700}.wf-r .wf-lnk{justify-self:start;padding:0;text-align:left;font-size:13.5px}
+.wf-pz{display:flex;flex-wrap:wrap;gap:7px}.wf-pz span{display:inline-flex;align-items:center;gap:6px;background:#2c1a5a;border:1px solid #5a3fa5;border-radius:12px;padding:7px 10px;font-size:13px;font-weight:600;color:#f1ebff}.wf-pz .tok-ico{padding:0;border:0;background:none}.wf-pz svg{width:16px;height:16px}.wf-ru p{margin:0;font-size:13.5px;line-height:1.45;color:#a89cc8}
 .pb-box{margin-left:auto;flex:none;display:grid;gap:3px;justify-items:end;text-align:right;background:none;border:0;padding:0;color:var(--fg);font:inherit;cursor:pointer}.pb-box>span{display:inline-flex;align-items:center;gap:6px;font:800 16px var(--fd);font-variant-numeric:tabular-nums}.pb-box .u{color:var(--ok);font-size:23px;line-height:1.1}.pb-box .t{font-size:14px}.pb-box .t svg{width:15px;height:15px}.pb-box em{font:600 12px var(--fb);color:var(--acc2);white-space:nowrap}
 .pf-pref{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px;margin-top:2px}.pf-pref>div{display:flex;align-items:center;gap:8px}
 .bl-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.bl-two .btn:disabled{opacity:.5}
@@ -895,7 +899,10 @@ async function openWheel(id){
     return svgEl(o+'</svg>')};
   const rim=()=>{let o='<svg viewBox="0 0 340 340" class="wf-rim" aria-hidden="true"><defs><linearGradient id="wf-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0bd"/><stop offset=".5" stop-color="#c98a1c"/><stop offset="1" stop-color="#ffe7a0"/></linearGradient></defs><circle cx="170" cy="170" r="165.5" fill="none" stroke="url(#wf-rim)" stroke-width="4"/><circle cx="170" cy="170" r="157.5" fill="none" stroke="#150a30" stroke-width="13"/><circle cx="170" cy="170" r="151" fill="none" stroke="url(#wf-rim)" stroke-width="2.5"/>';
     for(let b=0;b<30;b++){const[x,y]=pt(b*12,157.5).split(' ');o+='<circle cx="'+x+'" cy="'+y+'" r="2.7" class="wf-b'+(b%2)+'"/>'}return svgEl(o+'</svg>')};
-  const close=next=>{if(closed)return;closed=true;wfClose=null;clearInterval(poll);clearInterval(tick);clearTimeout(timer);try{tg.BackButton.hide();tg.BackButton.offClick(close)}catch{}ov.remove();if(pending)toast(pending);if(typeof next==='string')tab=next;render()};
+  // Окно поверх колеса (правила, выигрыш); «Назад» Telegram закрывает сначала его
+  let pop=null;const showPop=n=>{if(pop)pop.remove();if(closed)return;pop=n;document.body.append(n)};
+  const back=()=>{if(pop){pop.remove();pop=null}else close()};
+  const close=next=>{if(closed)return;closed=true;if(pop){pop.remove();pop=null}wfClose=null;clearInterval(poll);clearInterval(tick);clearTimeout(timer);try{tg.BackButton.hide();tg.BackButton.offClick(back)}catch{}ov.remove();if(pending)toast(pending);if(typeof next==='string')tab=next;render()};
   const live=el('div'),stage=el('div',{class:'wf-wr'}),spinB=el('button',{type:'button',class:'wf-spin',onclick:()=>spin(false)}),rest=el('div',{class:'wf-rest'}),
     demoB=el('button',{type:'button',class:'wf-demo',onclick:()=>spin(true)},'▶ ',T('Попробовать демо','Try the demo'),el('span',{},T('ДЕМО','DEMO')));
   let disc=null;
@@ -915,12 +922,13 @@ async function openWheel(id){
     stage.replaceChildren(el('div',{class:'wf-glow'}),disc,rim(),svgEl('<svg class="wf-ptr" viewBox="0 0 38 42" aria-hidden="true"><path d="M19 40L4 13Q3 3 19 3T34 13Z" fill="#ffd45e" stroke="#7a4a05" stroke-width="1.5"/><circle cx="19" cy="14" r="5" fill="#8d5cff" stroke="#fff3c9" stroke-width="1.5"/></svg>'),el('div',{class:'wf-hub'},el('img',{src:'/img/logo-256.webp',alt:''})));
     drawLive();drawBtn()};
   // «i» — правила: как получить ещё прокруты и какие призы (без процентов — решение владельца)
-  const info=()=>{const x=()=>sh.remove();
+  const info=()=>{const x=()=>{if(pop===sh)pop=null;sh.remove()};
     const row=(n,...b)=>el('div',{class:'wf-r'},el('i',{},String(n)),el('div',{},...b));
     const worth=p=>p.type==='usd'?1e6+p.n:p.type==='item'?1e3:p.n,seen=new Set();
     const list=[...d.prizes].filter(p=>p.type!=='none'&&!seen.has(nm(p))&&seen.add(nm(p))).sort((a,b)=>worth(b)-worth(a));
-    const sh=el('div',{class:'wf-pop',role:'dialog','aria-modal':'true','aria-label':T('Правила колеса фортуны','Wheel of Fortune rules'),onclick:e=>{if(e.target===sh)x()}},el('div',{class:'wf-win wf-ru'},
-      el('h3',{},T('Правила колеса фортуны','Wheel of Fortune rules')),
+    const sh=el('div',{class:'wf wf-ru',role:'dialog','aria-modal':'true','aria-label':T('Правила колеса фортуны','Wheel of Fortune rules')},
+      el('div',{class:'wf-ruh'},el('h3',{},T('Правила колеса фортуны','Wheel of Fortune rules')),el('button',{type:'button','aria-label':T('Закрыть','Close'),onclick:x},'✕')),
+      el('div',{class:'wf-rub'},el('div',{},
       el('h4',{},T('Как получить дополнительные прокруты?','How to get more spins?')),
       row(1,el('b',{},T('Пригласите друга','Invite a friend')),refTile()),
       row(2,el('b',{},T('Выполняйте задания','Complete tasks')),el('span',{},T('За каждое задание — токены.','Tokens for every task.')),el('span',{class:'wf-soon'},T('Скоро','Coming soon'))),
@@ -931,8 +939,8 @@ async function openWheel(id){
       el('div',{class:'wf-pz'},list.map(p=>el('span',{'data-raw':''},p.type==='tok'?tokIco():el('i',{style:'font-style:normal'},p.icon),nm(p)))),
       list.some(p=>p.type==='usd')?el('p',{},T('Денежные призы копятся на балансе в профиле. Вывести их на счёт Pocket Option можно от ','Cash prizes add up on the balance in your profile. You can withdraw them to your Pocket Option account from ')+usdS(d.minPayout)+'.'):null,
       el('p',{},T('Токены начисляются сразу','Tokens are credited at once')+(list.some(p=>p.type==='item')?T(', остальные призы выдаёт команда Hunter Team',', other prizes are handed out by the Hunter Team'):'')+T('. Один прокрут — ','. One spin costs ')+tk(d.price)+T('. На колесе есть и секторы без выигрыша. В демо токены не списываются и призы не выдаются.','. The wheel also has sectors with no prize. In the demo no tokens are spent and no prizes are given.')),
-      el('button',{type:'button',class:'wf-spin',onclick:x},T('Понятно','Got it'))));ov.append(sh)};
-  const result=(p,demo,auto)=>{const x=()=>sh.remove(),no=p.type==='none';
+      )),el('div',{class:'wf-ruf'},el('button',{type:'button',class:'wf-spin',onclick:x},T('Понятно','Got it'))));showPop(sh)};
+  const result=(p,demo,auto)=>{const x=()=>{if(pop===sh)pop=null;sh.remove()},no=p.type==='none';
     const again=demo||isFree()||(!d.lock&&d.balance>=d.price);
     const conf=no||demo||calm?null:el('div',{class:'wt-conf','aria-hidden':'true'},Array.from({length:36},(_,i)=>el('i',{style:'left:'+Math.random()*100+'%;background:'+['#3ddc97','#c9a6ff','#ffc24d','#9b5cff','#ff6f8f'][i%5]+';animation-delay:'+(Math.random()*2).toFixed(2)+'s;animation-duration:'+(2.6+Math.random()*2).toFixed(2)+'s'})));
     const ico=el('div',{class:'wf-wi'},no?'🍀':p.type==='tok'?tokIco():p.icon);
@@ -942,7 +950,7 @@ async function openWheel(id){
       demo||no?null:el('p',{},p.type==='tok'?T('Токены уже на вашем балансе.','The tokens are already on your balance.'):p.type==='usd'?T('Деньги уже на балансе в профиле. Вывести можно от ','The money is already on the balance in your profile. You can withdraw from ')+usdS(d.minPayout)+'.':auto?T('Выигрыш записан в истории магазина.','The prize is in your shop history.'):T('Подарок уже у команды Hunter Team. Напишем вам в бота, как только всё будет готово.','The Hunter Team has your prize request. We will message you in the bot when it is ready.')),
       again?el('button',{type:'button',class:'wf-spin',onclick:()=>{x();spin(demo)}},demo?T('Крутить демо ещё','Spin the demo again'):T('Крутить ещё','Spin again'),demo||isFree()?null:el('span',{class:'wf-pr'},tokIco(),hpN(d.price))):null,
       el('button',{type:'button',class:'wf-lnk',onclick:x},demo||no?T('Закрыть','Close'):T('Забрать и закрыть','Take it and close'))));
-    ov.append(sh)};
+    showPop(sh)};
   const spin=async demo=>{if(busy)return;busy=true;drawBtn();
     let i,r=null;const free=!demo&&isFree();
     if(demo){let v=Math.random()*d.prizes.reduce((a,p)=>a+p.p,0);i=0;while(i<d.prizes.length-1&&v>=d.prizes[i].p)v-=d.prizes[i++].p}
@@ -966,7 +974,7 @@ async function openWheel(id){
   // Нижнее меню остаётся на экране: через него и уходят с колеса (плюс «Назад» в Telegram)
   const nav=document.querySelector('nav.tabs');if(nav)ov.style.bottom=Math.floor(innerHeight-nav.getBoundingClientRect().top)-1+'px';
   document.body.append(ov);drawAll();
-  try{tg.BackButton.show();tg.BackButton.onClick(close)}catch{}
+  try{tg.BackButton.show();tg.BackButton.onClick(back)}catch{}
   wfClose=close;const poll=setInterval(refresh,30000);
   // Таймер бесплатного прокрута на кнопке
   const tick=setInterval(()=>{if(!d.free)return;if(isFree()!==wasFree)return drawBtn();if(left)left.textContent=T('Бесплатно через ','Free in ')+hms()},1000);
