@@ -267,7 +267,7 @@ main{flex:1;padding:6px 16px calc(96px + max(env(safe-area-inset-bottom,0px),var
 .tabs div{max-width:480px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .tabs button{background:none;border:0;display:grid;justify-items:center;gap:2px;font-size:11px;color:var(--mut);padding:4px;cursor:pointer;min-width:0;white-space:nowrap}
 .tabs button.on{color:var(--acc2);font-weight:700} .tabs svg{width:24px;height:24px}
-.tabs div{align-items:end}.tabs .no-shop button:first-child{grid-column:span 2;justify-self:center;width:50%}.tabs button.main{font-size:13.5px;font-weight:700;padding-bottom:3px}.tabs button.main svg{width:34px;height:34px}
+.tabs div{align-items:end}.tabs button.main{font-size:13.5px;font-weight:700;padding-bottom:3px}.tabs button.main svg{width:34px;height:34px}
 .pill{display:inline-block;border-radius:99px;padding:2px 10px;font:600 11px var(--fm)}
 .p-ok{background:#3ddc9722;color:var(--ok)}.p-bad{background:#ff6b8a22;color:var(--bad)}.p-pur{background:#9b5cff33;color:var(--acc2)}.p-warn{background:#ffb84d22;color:var(--warn)}
 .bars{display:flex;gap:6px;align-items:flex-end;height:80px}
@@ -699,7 +699,8 @@ function viewAsBar(){
 }
 async function api(path,opts={}){
   const dg=window.__dg,key=path.split('?')[0];if(dg)dg.pending[key]=1;
-  try{return await apiCall(path,opts)}catch(e){if(dg)dg.err=key+': '+e.message;throw e}finally{if(dg)delete dg.pending[key]}
+  const mut=opts.method&&opts.method!=='GET';if(mut&&path!=='/ping'){HC.clear();mutN++}
+  try{const m0=mutN,v=await apiCall(path,opts);if(!mut&&m0===mutN&&H_ALL.includes(path))HC.set(path,{v:JSON.stringify(v),t:Date.now()});return v}catch(e){if(dg)dg.err=key+': '+e.message;throw e}finally{if(dg)delete dg.pending[key]}
 }
 async function apiCall(path,opts){
   const t0=Date.now();
@@ -748,9 +749,8 @@ function clearTimers(){timers.forEach(clearInterval);timers.forEach(clearTimeout
 
 const ICON={home:'<path d="M19.07 4.93A10 10 0 1 0 22 12"/><path d="M15.6 7.05A6.1 6.1 0 1 0 18.1 12"/><path d="M12 12l7.07-7.07"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/><circle cx="8.6" cy="14.4" r="1.1" fill="currentColor" stroke="none"/>',tasks:'<rect x="4.5" y="4.5" width="15" height="16.5" rx="3"/><path d="M9 4.5V3h6v1.5"/><path d="M8.8 13.2l2.3 2.3 4.3-4.8"/>',deals:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',trainer:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',media:'<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2l5 2.8-5 2.8z"/>',shop:'<path d="M5 8h14l-1.2 12.2H6.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>'};
 const TABS_ALL=[['tasks','Задания'],['shop','Магазин'],['home','Сигнал'],['trainer','Тренажёр'],['media','Медиа']];
-// «Магазин» (Hunter Points) пока только админам Mini App (и в режиме «смотреть как»); me.points — открыт всем
+// «Магазин» (Hunter Points): остальным — экран «в стадии тестирования» (viewShop). Открыт пока только админам Mini App (и в режиме «смотреть как»); me.points — открыт всем
 const shopOn=()=>!!(me&&(me.points||me.leadRole==='admin'||me.leadRole==='streamer'||VIEW_AS));
-const tabsList=()=>TABS_ALL.filter(([k])=>k!=='shop'||shopOn());
 
 const clockNow=()=>new Date(nowMs()).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 setInterval(()=>{const t=clockNow();document.querySelectorAll('.clk').forEach(n=>{if(n.textContent!==t)n.textContent=t})},250);
@@ -767,10 +767,15 @@ function shell(title,body){
     fdBar(),
     (me.profileHint||VIEW_AS||title==='Профиль'?null:(clearTimeout(phTimer),phTimer=setTimeout(profileHint,1000),null)),
     el('main',{},body),
-    el('nav',{class:'tabs'},el('div',{class:shopOn()?'':'no-shop'},tabsList().map(([k,t])=>el('button',{type:'button',class:(k==='home'?'main ':'')+(k===(tab==='deals'?'home':tab)?'on':''),onclick:()=>go(k)},svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg>'),t)))));
+    el('nav',{class:'tabs'},el('div',{},TABS_ALL.map(([k,t])=>el('button',{type:'button',class:(k==='home'?'main ':'')+(k===(tab==='deals'?'home':tab)?'on':''),onclick:()=>go(k)},svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg>'),t)))));
 }
 let wfClose=null; // открыто колесо фортуны — нижнее меню сначала закрывает его
-function go(t){if(wfClose)return wfClose(t);tab=t;render()}
+function go(t){
+  if(wfClose)return wfClose(t);
+  tab=t;
+  const bs=document.querySelectorAll('nav.tabs button');TABS_ALL.forEach(([k],i)=>{if(bs[i])bs[i].classList.toggle('on',k===(t==='deals'?'home':t))});   // сразу, не дожидаясь ответа сервера
+  render();
+}
 // Подсказка у аватарки: один раз, через секунду после первого показа экрана
 let phTimer=null;
 
@@ -790,6 +795,7 @@ const tkL=n=>TL(tokS(n),hpN(n)+(Math.abs(n)===1?' token':' tokens'));
 const usdS=v=>(v<0?'−':'')+'$'+String(Math.round(Math.abs(v)*100)/100).replace('.',TL(',','.'));
 const numS=v=>String(v).replace('.',TL(',','.')),multS=m=>'×'+numS(m);
 async function viewShop(){
+  if(!shopOn())return soonView('Магазин','shop','В стадии тестирования','Скоро магазин откроется для всех.');
   const d=setEn(await api('/points'));
   const R=d.ranks,cur=R[d.rank],nx=R[d.rank+1];
   const pct=nx?Math.max(2,Math.min(100,(d.pts-cur.from)/(nx.from-cur.from)*100)):100;
@@ -1013,16 +1019,46 @@ async function openWheel(id){
   const tick=setInterval(()=>{if(!d.free)return;if(isFree()!==wasFree)return drawBtn();if(left)left.textContent=T('Бесплатно через ','Free in ')+hms()},1000);
 }
 
-// «Задания»: пока заглушка
-function viewTasks(){
-  shell('Задания',[el('div',{class:'card',style:'display:grid;justify-items:center;gap:10px;padding:44px 22px;text-align:center'},
-    svgEl('<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="var(--acc2)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON.tasks+'</svg>'),
-    el('b',{style:'font:700 18px var(--fd)'},'Раздел в разработке'),el('div',{class:'sm',style:'font-size:14px;line-height:20px'},'Скоро здесь появятся задания.'))]);
+// Раздел ещё закрыт: «Задания» — всем, «Магазин» — клиентам
+function soonView(title,ico,head,text){
+  shell(title,[el('div',{class:'card',style:'display:grid;justify-items:center;gap:10px;padding:44px 22px;text-align:center'},
+    svgEl('<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="var(--acc2)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[ico]+'</svg>'),
+    el('b',{style:'font:700 18px var(--fd)'},head),el('div',{class:'sm',style:'font-size:14px;line-height:20px'},text))]);
+}
+const viewTasks=()=>soonView('Задания','tasks','Раздел в разработке','Скоро здесь появятся задания.');
+/* «Сигнал» открывается сразу: ответы его запросов помним (HC) и рисуем из памяти, свежие берём параллельно и перерисовываем, только если что-то изменилось.
+   Любое действие (не GET) память сбрасывает */
+const HC=new Map();let mutN=0,shownTab='',rSeq=0,rDone=0,HP=new Map();
+const H_ALL=['/signals/active','/signals/request','/deals?period=7','/signals/past?limit=20','/signals/stats'];
+const homePaths=()=>{const f=FN();return f?H_ALL.filter(p=>/past|stats/.test(p)||(p==='/signals/active'&&f.stage==='trial'&&!f.demo)):H_ALL};
+const hcGet=p=>{
+  const c=HC.get(p);if(!c)return null;
+  const v=JSON.parse(c.v),dt=Date.now()-c.t;
+  if(p==='/signals/active'){v.now=new Date(Date.parse(v.now)+dt).toISOString();v.signals=v.signals||[]}
+  if(p==='/signals/request'&&v.cooldownLeft)v.cooldownLeft=Math.max(0,Math.ceil(v.cooldownLeft-dt/1000));
+  return v;
+};
+const hget=p=>{const x=HP.get(p);if(x){HP.delete(p);return x}return api(p)};
+const hLoad=ps=>{HP=new Map(ps.map(p=>{const x=api(p);x.catch(()=>{});return[p,x]}))};
+const hState=()=>{const a=hcGet('/signals/active'),q=hcGet('/signals/request'),d=hcGet('/deals?period=7');
+  return JSON.stringify([a&&a.signals.map(x=>[x.id,x.taken]),q&&[q.enabled,q.cooldownLeft>0],d&&d.deals.map(x=>[x.id,x.result]),me.stats,me.access,me.status,me.funnel,me.funnelDemo,me.offer])};
+async function renderHome(cached){
+  if(!me)await refreshMe();
+  const ps=homePaths();
+  if(!(cached&&ps.every(p=>{const c=HC.get(p);return c&&Date.now()-c.t<18e5}))){hLoad(ps);return viewHome()}
+  HP=new Map(ps.map(p=>[p,Promise.resolve(hcGet(p))]));
+  await viewHome();
+  const was=hState(),m0=mutN,node=root.lastElementChild;
+  Promise.all([api('/me'),...ps.filter(p=>!/past|stats/.test(p)).map(p=>api(p))]).then(([m])=>{
+    if(mutN!==m0||tab!=='home'||!node.isConnected)return;   // ушли с экрана или уже что-то нажали
+    me=m;if(hState()!==was)render();
+  }).catch(()=>{});
 }
 async function render(){
   clearTimers();
+  const n=++rSeq,from=shownTab;shownTab=tab;
   try{
-    if(tab==='home')await viewHome();
+    if(tab==='home')await renderHome(from&&from!=='home');
     else if(tab==='deals')await viewDeals();
     else if(tab==='trainer')await viewTrainer();
     else if(tab==='media')await viewMedia();
@@ -1032,6 +1068,8 @@ async function render(){
     else if(tab==='referral')viewReferral();
     else if(tab==='balance')await viewBalance();
   }catch(e){shell('Hunter AI',el('div',{class:'card err'},e.message))}
+  if(rDone>n)return render();   // этот раздел ответил позже, чем открыли следующий: возвращаем открытый
+  rDone=n;
 }
 
 const stats4=s=>el('div',{class:'stats'},
@@ -1183,14 +1221,14 @@ function signalCompact(r){
 }
 /** Все активные сигналы клиента (от аналитика и по запросу) свёрнутыми карточками; полный экран открывается по кнопке */
 async function signalCard(){
-  const r=await api('/signals/active');
+  const r=await hget('/signals/active');
   const list=(r.signals&&r.signals.length)?r.signals:(r.signal?[r.signal]:[]);
   return list.map(sg=>signalCompact({signal:sg,cfg:r.cfg,now:r.now}));
 }
 /** Анализ по запросу клиента: пара, экспирация, «анализ», карточка сигнала с расписанием и оценкой результата */
 const fmtDur=sec=>{const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return[h?h+' ч':'',m?m+' мин':'',s?s+' сек':''].filter(Boolean).join(' ')};
 async function requestCard(){
-  const o=await api('/signals/request');
+  const o=await hget('/signals/request');
   if(!o.enabled)return null;
   const btn=el('button',{class:'btn',type:'button',onclick:()=>signalPairs()},'Получить анализ');
   const hint=el('div',{class:'sm',style:'text-align:center'});
@@ -1625,7 +1663,7 @@ async function viewHome(){
     watchAccess();
     return;
   }
-  const d=await api('/deals?period=7');
+  const d=await hget('/deals?period=7');
   const pending=d.deals.find(x=>!x.result);
   const items=[profileCard(),stats4(me.stats)];
   const sigCards=await signalCard().catch(()=>[]);
@@ -1732,9 +1770,12 @@ async function pastSignals(){
       keys.length?el('div',{class:'pscells',style:'grid-template-columns:repeat('+Math.min(keys.length,4)+',1fr)'},...keys.map(k=>el('div',{class:'pscell'},el('b',{},String(st.wins[k])),el('span',{},k==='0'?'Вход':'Перекр. '+k)))):null,
       el('div',{class:'sm mut'},'Всего оценок: '+st.rated)));
   };
-  const loadStat=async()=>{try{drawStat(await api('/signals/stats'))}catch{}};
-  const fetchRows=async()=>{const rows=await api('/signals/past?limit='+limit);more=rows.length>=limit;return rows};
-  full(await fetchRows());loadStat();
+  const loadStat=async g=>{try{drawStat(await (g||api)('/signals/stats'))}catch{}};
+  const fetchRows=async g=>{const rows=await (g||api)('/signals/past?limit='+limit);more=rows.length>=limit;return rows};
+  full(await fetchRows(hget));loadStat(hget);
+  // Показали из памяти — сразу сверяем с сервером
+  const c0=HC.get('/signals/past?limit=20');
+  if(c0&&Date.now()-c0.t>5000)timers.push(setTimeout(async()=>{if(!wrap.isConnected)return;try{update(await fetchRows());loadStat()}catch{}},50));
   // Каждые 20 секунд сверяем список: новый сигнал появляется сверху, подгруженные остаются
   timers.push(setInterval(async()=>{if(!wrap.isConnected)return;try{update(await fetchRows());loadStat()}catch{}},20000));
   return[wrap,statBox];

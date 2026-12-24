@@ -134,6 +134,8 @@ window.HUNTER_EN = {
   'Не пытайтесь отыграться и торгуйте только той суммой, которую готовы потерять.': 'Do not try to win it back, and trade only with money you are ready to lose.',
   'К сигналу': 'To signal',
   'Задания': 'Tasks',
+  'В стадии тестирования': 'In testing',
+  'Скоро магазин откроется для всех.': 'The shop will open for everyone soon.',
   'Раздел в разработке': 'Coming soon',
   'Скоро здесь появятся задания.': 'Tasks will appear here soon.',
   'Это мнение аналитика, а не гарантия результата. Торгуйте только той суммой, которую готовы потерять.': 'This is the analyst’s opinion, not a guaranteed result. Trade only with money you are ready to lose.',
