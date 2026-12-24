@@ -347,24 +347,24 @@ svg{max-width:100%}
 .hp-rt{display:grid;border:1px solid var(--line);border-radius:14px;overflow:hidden}.hp-rr{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .8fr .9fr;gap:6px;padding:10px 12px;border-top:1px solid var(--line);font-size:13px;align-items:center}.hp-rr:first-child{border-top:0}.hp-rr.hp-rh{font-size:11px;color:var(--mut);background:var(--bg2)}.hp-rr.on{background:var(--card2);box-shadow:inset 3px 0 0 var(--acc)}.hp-rr>span:not(:first-child){text-align:right}
 .hp-h{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.hp-h:first-of-type{border-top:0}.hp-h .p{font-family:var(--fm);font-weight:700;color:var(--ok);flex:none}.hp-h .m{color:var(--bad)}
 /* Колесо фортуны — всегда тёмное, в любой теме */
-.wf{position:fixed;inset:0;z-index:70;overflow:auto;color:#f1ebff;background:radial-gradient(90% 55% at 50% 46%,#3a1d86 0,#1a0d3a 55%,#0d0817 100%) #0d0817;-webkit-overflow-scrolling:touch}
-.wf-in{width:min(420px,100%);margin:0 auto;padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow:hidden}
+.wf{padding-top:env(safe-area-inset-top,0px);position:fixed;inset:0;z-index:70;overflow:auto;color:#f1ebff;background:radial-gradient(90% 55% at 50% 46%,#3a1d86 0,#1a0d3a 55%,#0d0817 100%) #0d0817}
+.wf-in{width:min(420px,100%);margin:0 auto;padding:10px 12px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow:hidden}
 .wf button{font-family:var(--fb);cursor:pointer}.wf button:disabled{cursor:default}
-.wf-hd{display:flex;align-items:center;justify-content:space-between}.wf-hd b{font:800 19px var(--fd)}.wf-bk{width:38px;height:38px;border-radius:12px;background:#251847;border:1px solid #34255c;color:#c9a6ff;font-size:22px;line-height:1;padding:0}.wf-bk.i{border-radius:50%;font:italic 700 18px Georgia,serif}
-.wf-live{height:40px;display:flex;align-items:center;gap:8px;padding-left:6px;border:1px solid #e9b94988;border-radius:22px;background:#150d26cc;overflow:hidden}.wf-lb{flex:none;background:linear-gradient(#ffe08a,#e3a52b);color:#2b1700;font-weight:800;font-size:11.5px;border-radius:16px;padding:6px 10px;display:flex;gap:6px;align-items:center}.wf-lb i{width:7px;height:7px;border-radius:50%;background:#d3103f}
-.wf-lr{flex:1;min-width:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8px,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8px,#000 88%,transparent)}.wf-l0{font-size:12px;color:#c9bde8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:12px}.wf-tr{display:flex;width:max-content}.wf-lp{flex:none;margin-right:7px;border:1px solid #5a3fa5;background:#2c1a5a;border-radius:16px;padding:6px 10px;font-size:11.5px;white-space:nowrap;display:flex;gap:6px}.wf-lp span{color:#ffd98a;font-weight:600}
+.wf-bk{position:absolute;right:0;top:0;pointer-events:auto;width:38px;height:38px;border-radius:50%;background:#251847;border:1px solid #6a4bc0;color:#c9a6ff;font:italic 700 18px/1 Georgia,serif!important;padding:0}
+.wf-live{height:54px;display:flex;align-items:stretch;border-bottom:1px solid #e9b94966;background:#150d26e6;overflow:hidden}.wf-lb{flex:none;background:linear-gradient(#ffe08a,#e3a52b);color:#2b1700;font-weight:800;font-size:12.5px;padding:0 13px;display:flex;gap:6px;align-items:center}.wf-lb i{width:7px;height:7px;border-radius:50%;background:#d3103f}
+.wf-lr{flex:1;min-width:0;overflow:hidden}.wf-l0{align-self:center;font-size:13px;color:#c9bde8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 12px}.wf-tr{display:flex;width:max-content;height:100%}.wf-lp{flex:none;border-right:1px solid #43307a;padding:0 14px;white-space:nowrap;display:flex;gap:9px;align-items:center}.wf-lp .e{font-size:22px;line-height:1;display:inline-flex}.wf-lp .e svg{width:24px;height:24px}.wf-lp b,.wf-lp div>span{display:block;line-height:1.3}.wf-lp b{font-size:13px}.wf-lp div>span{color:#ffd98a;font-weight:600;font-size:11.5px}
 @keyframes wfRun{to{transform:translateX(-50%)}}
-.wf-slog{text-align:center;font:800 18px var(--fd);margin:2px 0 6px}.wf-slog em{font-style:normal;color:#ffd268}
-.wf-wr{position:relative;width:min(290px,86%);aspect-ratio:1;margin:0 auto}.wf-wr{pointer-events:none}.wf-wr>svg{display:block}.wf-disc,.wf-rim{position:absolute;inset:0;width:100%;height:100%;font-family:var(--fd)}.wf-disc{will-change:transform}.wf-wr.run .wf-disc{transition:transform 5.1s cubic-bezier(.12,.72,.08,1)}
+.wf-slog{text-align:center;font:800 18px var(--fd);margin:6px 0 8px}.wf-slog em{font-style:normal;color:#ffd268}
+.wf-wr{position:relative;width:max(250px,min(360px,100%,100vh - 340px));aspect-ratio:1;margin:0 auto}.wf-wr{pointer-events:none}.wf-wr>svg{display:block}.wf-disc,.wf-rim{position:absolute;inset:0;width:100%;height:100%;font-family:var(--fd)}.wf-disc{will-change:transform}.wf-wr.run .wf-disc{transition:transform 5.1s cubic-bezier(.12,.72,.08,1)}
 .wf-glow{position:absolute;inset:-6px;border-radius:50%;box-shadow:0 0 46px 14px #9b5cff66}.wf-ptr{position:absolute;left:44.4%;top:-4.4%;width:11.2%;filter:drop-shadow(0 3px 4px #0009)}
 .wf-hub{position:absolute;left:37.4%;top:37.4%;width:25.2%;height:25.2%;box-sizing:border-box;border-radius:50%;background:#150a30;border:4px solid #e9b949;box-shadow:0 0 18px #000a;overflow:hidden}.wf-hub img{width:100%;height:100%;display:block;border-radius:50%}
 .wf-b0{fill:#ffc94d}.wf-b1{fill:#fff6d2}.wf-wr.run .wf-b0{animation:wfBl .5s steps(1) infinite}.wf-wr.run .wf-b1{animation:wfBl .5s steps(1) -.25s infinite}@keyframes wfBl{50%{opacity:.25}}
-.wf-spin{justify-self:center;margin-top:8px;width:min(290px,100%);min-height:48px;border:0;border-radius:15px;background:linear-gradient(100deg,#e3a52b,#fff0bd 50%,#e3a52b);color:#2b1700;font-weight:800;font-size:16.5px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 24px #e3a52b44}.wf-spin:disabled{filter:saturate(.35) brightness(.72);box-shadow:none}.wf-pr{display:inline-flex;gap:5px;align-items:center;background:#2b170022;border-radius:10px;padding:3px 9px;font-size:15px}
+.wf-spin{justify-self:center;margin-top:8px;width:min(230px,100%);min-height:64px;border:0;border-radius:18px;background:linear-gradient(100deg,#e3a52b,#fff0bd 50%,#e3a52b);color:#2b1700;font-weight:800;font-size:21px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 24px #e3a52b44}.wf-spin:disabled{filter:saturate(.35) brightness(.72);box-shadow:none}.wf-pr{display:inline-flex;gap:5px;align-items:center;background:#2b170022;border-radius:11px;padding:4px 10px;font-size:18px}
 .wf-rest{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font-size:14px;color:#c9bde8}.wf-rest b{color:#ffd268;font-size:16px}
 .wf-demo{justify-self:center;border:1px solid #6a4bc0;background:#251847;color:#f1ebff;border-radius:20px;padding:8px 10px 8px 15px;font-weight:700;font-size:13px}.wf-demo:disabled{opacity:.5}.wf-demo span{background:#ffd268;color:#2b1700;font-size:10.5px;border-radius:10px;padding:4px 9px;margin-left:8px}
 .wf-pop{position:fixed;inset:0;z-index:2;background:#07040fa8;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));overflow:hidden}.wf-win{position:relative;width:min(388px,100%);max-height:88vh;overflow:auto;box-sizing:border-box;background:#1c1233;border:1px solid #e9b949;border-radius:26px;padding:20px 20px 16px;text-align:center;box-shadow:0 0 50px #ff6f8f33;display:grid;gap:8px}
 .wf-win h3{font:800 22px/1.25 var(--fd)}.wf-win p{margin:0;font-size:13.5px;line-height:1.45;color:#a89cc8}.wf-wi{font-size:52px;line-height:1.1}.wf-wi svg{width:60px;height:60px}.wf-wt{color:#c9a6ff;font-weight:600;font-size:14px}.wf-lnk{background:none;border:0;padding:10px;font-weight:700;font-size:14px;color:#c9a6ff}
-.wf-odds{display:grid;text-align:left;font-size:13.5px}.wf-odds>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #34255c}.wf-odds>div:first-child{border-top:0}.wf-odds b{color:#ffd268;flex:none}
+.wf-win .wf-spin{width:100%;min-height:52px;font-size:17px}.wf-win .wf-pr{font-size:15px}.wf-odds{display:grid;text-align:left;font-size:13.5px}.wf-odds>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #34255c}.wf-odds>div:first-child{border-top:0}.wf-odds b{color:#ffd268;flex:none}
 .rv-sheet{position:fixed;inset:0;z-index:80;background:rgba(5,3,10,.7);display:flex;align-items:flex-end;justify-content:center}
 .rv-form{width:min(520px,100%);background:var(--bg2);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;max-height:92vh;overflow:auto}
 .rv-form h3{font-size:17px}
@@ -725,7 +725,8 @@ function shell(title,body){
     el('main',{},body),
     el('nav',{class:'tabs'},el('div',{},tabsList().map(([k,t])=>el('button',{type:'button',class:k===tab?'on':'',onclick:()=>go(k)},svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg>'),t)))));
 }
-function go(t){tab=t;render()}
+let wfClose=null; // открыто колесо фортуны — нижнее меню сначала закрывает его
+function go(t){if(wfClose)return wfClose(t);tab=t;render()}
 // Подсказка у аватарки: один раз, через секунду после первого показа экрана
 let phTimer=null;
 
@@ -870,12 +871,12 @@ async function openWheel(id){
     return svgEl(o+'</svg>')};
   const rim=()=>{let o='<svg viewBox="0 0 340 340" class="wf-rim" aria-hidden="true"><defs><linearGradient id="wf-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0bd"/><stop offset=".5" stop-color="#c98a1c"/><stop offset="1" stop-color="#ffe7a0"/></linearGradient></defs><circle cx="170" cy="170" r="165.5" fill="none" stroke="url(#wf-rim)" stroke-width="4"/><circle cx="170" cy="170" r="157.5" fill="none" stroke="#150a30" stroke-width="13"/><circle cx="170" cy="170" r="151" fill="none" stroke="url(#wf-rim)" stroke-width="2.5"/>';
     for(let b=0;b<30;b++){const[x,y]=pt(b*12,157.5).split(' ');o+='<circle cx="'+x+'" cy="'+y+'" r="2.7" class="wf-b'+(b%2)+'"/>'}return svgEl(o+'</svg>')};
-  const close=()=>{if(closed)return;closed=true;clearInterval(poll);clearTimeout(timer);try{tg.BackButton.hide();tg.BackButton.offClick(close)}catch{}ov.remove();if(pending)toast(pending);render()};
+  const close=next=>{if(closed)return;closed=true;wfClose=null;clearInterval(poll);clearTimeout(timer);try{tg.BackButton.hide();tg.BackButton.offClick(close)}catch{}ov.remove();if(pending)toast(pending);if(typeof next==='string')tab=next;render()};
   const live=el('div'),stage=el('div',{class:'wf-wr'}),spinB=el('button',{type:'button',class:'wf-spin',onclick:()=>spin(false)}),rest=el('div',{class:'wf-rest'}),
     demoB=el('button',{type:'button',class:'wf-demo',onclick:()=>spin(true)},'▶ ',T('Попробовать демо','Try the demo'),el('span',{},T('ДЕМО','DEMO')));
   let disc=null;
   const drawLive=()=>{live.replaceChildren();if(!d.live.length){live.append(el('div',{class:'wf-live'},el('span',{class:'wf-lb'},el('i'),'LIVE'),el('span',{class:'wf-l0'},T('Станьте первым, кто заберёт подарок','Be the first to win a prize'))));return}
-    const one=()=>d.live.map(x=>el('div',{class:'wf-lp'},el('b',{'data-raw':''},x.name),el('span',{},x.n?'+'+tk(x.n):x.icon+' '+x.prize)));
+    const one=()=>d.live.map(x=>el('div',{class:'wf-lp'},el('span',{class:'e'},x.n?tokIco():x.icon),el('div',{},el('b',{'data-raw':''},x.name),el('span',{},x.n?'+'+tk(x.n):x.prize))));
     const tr=el('div',{class:'wf-tr'},one()),box=el('div',{class:'wf-lr'},tr);
     live.append(el('div',{class:'wf-live'},el('span',{class:'wf-lb'},el('i'),'LIVE'),box));
     if(!calm&&tr.scrollWidth>box.clientWidth+4){tr.append(...one());tr.style.animation='wfRun '+Math.max(12,d.live.length*3.5)+'s linear infinite'}};
@@ -885,7 +886,7 @@ async function openWheel(id){
     const k=Math.max(0,Math.floor(d.balance/d.price));
     rest.replaceChildren(T('Остаток:','Balance:'),tokIco(),el('b',{},hpN(d.balance)),T(tokW(d.balance),d.balance===1?'token':'tokens')+(d.lock?'':' · '+hpN(k)+' '+T(plW(k,'прокрут','прокрута','прокрутов'),k===1?'spin':'spins')))};
   const drawAll=()=>{arrange();disc=discSvg();rot=0;
-    stage.replaceChildren(el('div',{class:'wf-glow'}),disc,rim(),svgEl('<svg class="wf-ptr" viewBox="0 0 38 42" aria-hidden="true"><path d="M19 40L4 13Q3 3 19 3T34 13Z" fill="#ffd45e" stroke="#7a4a05" stroke-width="1.5"/><circle cx="19" cy="14" r="5" fill="#8d5cff" stroke="#fff3c9" stroke-width="1.5"/></svg>'),el('div',{class:'wf-hub'},el('img',{src:'/img/logo-256.webp',alt:''})));
+    stage.replaceChildren(el('div',{class:'wf-glow'}),disc,rim(),svgEl('<svg class="wf-ptr" viewBox="0 0 38 42" aria-hidden="true"><path d="M19 40L4 13Q3 3 19 3T34 13Z" fill="#ffd45e" stroke="#7a4a05" stroke-width="1.5"/><circle cx="19" cy="14" r="5" fill="#8d5cff" stroke="#fff3c9" stroke-width="1.5"/></svg>'),el('div',{class:'wf-hub'},el('img',{src:'/img/logo-256.webp',alt:''})),infoB);
     drawLive();drawBtn()};
   const info=()=>{const x=()=>sh.remove();const sh=el('div',{class:'wf-pop',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===sh)x()}},el('div',{class:'wf-win'},el('h3',{},T('Подарки и шансы','Prizes and odds')),
     el('div',{class:'wf-odds'},[...d.prizes].sort((a,b)=>a.p-b.p).map(p=>el('div',{},el('span',{},(p.icon?p.icon+' ':'')+nm(p)),el('b',{},pct(p.p))))),
@@ -919,12 +920,14 @@ async function openWheel(id){
       try{if(p.type!=='none')tg.HapticFeedback.notificationOccurred('success')}catch{}if(r)refresh()},calm?300:5300);
   };
   const refresh=async()=>{try{const f=await api('/points/wheel/'+id);if(closed||busy)return;if(f.ver!==d.ver||f.lock!==d.lock){d=f;drawAll()}else{const l=JSON.stringify(f.live)!==JSON.stringify(d.live);d=f;if(l)drawLive();drawBtn()}}catch{}};
-  const ov=el('div',{class:'wf',role:'dialog','aria-modal':'true','aria-label':d.name},el('div',{class:'wf-in'},
-    el('div',{class:'wf-hd'},el('button',{type:'button',class:'wf-bk','aria-label':T('Назад','Back'),onclick:close},'‹'),el('b',{},T(d.name,d.name==='Колесо фортуны'?'Wheel of Fortune':d.name)),el('button',{type:'button',class:'wf-bk i','aria-label':T('Подарки и шансы','Prizes and odds'),onclick:info},'i')),
-    live,el('div',{class:'wf-slog'},T('Крути и забирай ','Spin and win '),el('em',{},T('подарки','prizes'))),stage,spinB,rest,demoB));
+  const infoB=el('button',{type:'button',class:'wf-bk','aria-label':T('Подарки и шансы','Prizes and odds'),onclick:info},'i');
+  const ov=el('div',{class:'wf',role:'dialog','aria-modal':'true','aria-label':d.name},live,el('div',{class:'wf-in'},
+    el('div',{class:'wf-slog'},T('Крути и забирай ','Spin and win '),el('em',{},T('подарки','prizes'))),stage,spinB,rest,demoB));
+  // Нижнее меню остаётся на экране: через него и уходят с колеса (плюс «Назад» в Telegram)
+  const nav=document.querySelector('nav.tabs');if(nav)ov.style.bottom=Math.floor(innerHeight-nav.getBoundingClientRect().top)-1+'px';
   document.body.append(ov);drawAll();
   try{tg.BackButton.show();tg.BackButton.onClick(close)}catch{}
-  const poll=setInterval(refresh,30000);
+  wfClose=close;const poll=setInterval(refresh,30000);
 }
 
 async function render(){
