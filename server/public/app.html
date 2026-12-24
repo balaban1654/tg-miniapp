@@ -355,7 +355,6 @@ html[data-theme=light] .wf{--bg:#0d0817;--bg2:#150d26;--card:#1c1233;--card2:#25
 .wf-bk{position:relative;flex:none;margin-left:9px;width:28px;height:28px;border-radius:50%;background:#251847;border:1px solid #6a4bc0;color:#c9a6ff;font:italic 700 15px/1 Georgia,serif!important;padding:0}.wf-bk:after{content:'';position:absolute;inset:-9px}
 .wf-live{height:54px;display:flex;align-items:stretch;border-bottom:1px solid #e9b94966;background:#150d26e6;overflow:hidden}.wf-lb{flex:none;background:linear-gradient(#ffe08a,#e3a52b);color:#2b1700;font-weight:800;font-size:12.5px;padding:0 13px;display:flex;gap:6px;align-items:center}.wf-lb i{width:7px;height:7px;border-radius:50%;background:#d3103f}
 .wf-lr{flex:1;min-width:0;overflow:hidden}.wf-l0{align-self:center;font-size:13px;color:#c9bde8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 12px}.wf-tr{display:flex;width:max-content;height:100%}.wf-lp{flex:none;border-right:1px solid #43307a;padding:0 14px;white-space:nowrap;display:flex;gap:9px;align-items:center}.wf-lp .e{font-size:22px;line-height:1;display:inline-flex}.wf-lp .e svg{width:24px;height:24px}.wf-lp b,.wf-lp div>span{display:block;line-height:1.3}.wf-lp b{font-size:13px}.wf-lp div>span{color:#ffd98a;font-weight:600;font-size:11.5px}
-@keyframes wfRun{to{transform:translateX(-50%)}}
 .wf-slog{display:flex;align-items:center;justify-content:center;white-space:pre;font:800 18px var(--fd);margin:0 0 4px}.wf-slog em{font-style:normal;color:#ffd268}
 .wf-wr{position:relative;width:max(250px,min(360px,100%,100vh - 340px));aspect-ratio:1;margin:0 auto}.wf-wr{pointer-events:none}.wf-wr>svg{display:block}.wf-disc,.wf-rim{position:absolute;inset:0;width:100%;height:100%;font-family:var(--fd)}.wf-disc{will-change:transform}.wf-wr.run .wf-disc{transition:transform 5.1s cubic-bezier(.12,.72,.08,1)}
 .wf-glow{position:absolute;inset:-6px;border-radius:50%;box-shadow:0 0 46px 14px #9b5cff66}.wf-ptr{position:absolute;left:44.4%;top:-4.4%;width:11.2%;filter:drop-shadow(0 3px 4px #0009)}
@@ -906,11 +905,13 @@ async function openWheel(id){
   const live=el('div'),stage=el('div',{class:'wf-wr'}),spinB=el('button',{type:'button',class:'wf-spin',onclick:()=>spin(false)}),rest=el('div',{class:'wf-rest'}),
     demoB=el('button',{type:'button',class:'wf-demo',onclick:()=>spin(true)},'▶ ',T('Попробовать демо','Try the demo'),el('span',{},T('ДЕМО','DEMO')));
   let disc=null;
+  let liveTop=d.live.length?0:-1;
   const drawLive=()=>{live.replaceChildren();if(!d.live.length){live.append(el('div',{class:'wf-live'},el('span',{class:'wf-lb'},el('i'),'LIVE'),el('span',{class:'wf-l0'},T('Станьте первым, кто заберёт подарок','Be the first to win a prize'))));return}
-    const one=()=>d.live.map(x=>el('div',{class:'wf-lp'},el('span',{class:'e'},x.n?tokIco():x.icon),el('div',{},el('b',{'data-raw':''},x.name),el('span',{},x.n?'+'+tk(x.n):shE(x.prize)))));
-    const tr=el('div',{class:'wf-tr'},one()),box=el('div',{class:'wf-lr'},tr);
+    const tr=el('div',{class:'wf-tr'},d.live.map(x=>el('div',{class:'wf-lp'},el('span',{class:'e'},x.n?tokIco():x.icon),el('div',{},el('b',{'data-raw':''},x.name),el('span',{},x.n?'+'+tk(x.n):shE(x.prize)))))),box=el('div',{class:'wf-lr'},tr);
     live.append(el('div',{class:'wf-live'},el('span',{class:'wf-lb'},el('i'),'LIVE'),box));
-    if(!calm&&tr.scrollWidth>box.clientWidth+4){tr.append(...one());tr.style.animation='wfRun '+Math.max(12,d.live.length*3.5)+'s linear infinite'}};
+    // Лента стоит на месте; появился новый выигрыш — он въезжает слева и сдвигает остальные вправо
+    const fresh=liveTop?d.live.filter(x=>x.id>liveTop).length:0;liveTop=d.live[0].id;
+    if(fresh&&!calm&&tr.animate){const w=[...tr.children].slice(0,fresh).reduce((a,x)=>a+x.getBoundingClientRect().width,0);tr.animate([{transform:'translateX(-'+w+'px)'},{transform:'none'}],{duration:800,easing:'cubic-bezier(.2,.8,.2,1)'})}};
   let left=null,wasFree=false;
   const drawBtn=()=>{const miss=d.price-d.balance,free=isFree();wasFree=free;
     spinB.disabled=busy||!!VIEW_AS||(!free&&(!!d.lock||miss>0));demoB.disabled=busy;
