@@ -1449,3 +1449,19 @@ CREATE TABLE IF NOT EXISTS streamer_goals (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (staff_id, period)
 );
+
+-- «Аккаунты ТТ» (24.12, только владелец): аккаунты TikTok; пароли и ref token зашифрованы (CODES_KEY), код входа — из почты Outlook
+CREATE TABLE IF NOT EXISTS tt_accounts (
+  id          SERIAL PRIMARY KEY,
+  email       TEXT NOT NULL,
+  email_pass  TEXT,
+  login       TEXT,
+  pass        TEXT,
+  refresh     TEXT,
+  client_id   TEXT,
+  sort        INT NOT NULL DEFAULT 0,
+  last_code   TEXT,
+  last_code_at TIMESTAMPTZ,
+  created_by  INT,
+  created_at  TIMESTAMPTZ DEFAULT now()
+);

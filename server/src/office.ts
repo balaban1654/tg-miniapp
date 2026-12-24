@@ -1,5 +1,6 @@
 import { erpRoutes } from './erp.js';
 import { pcodesRoutes } from './pcodes.js';
+import { ttaccRoutes, ownerId } from './ttacc.js';
 import { recalcByMainPocket } from './postback.js';
 import { clearTgCaches, onlineNow, freshChannelInfo } from './app.js';
 import QRCode from 'qrcode';
@@ -295,14 +296,8 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/me', { preHandler: auth }, async (req) => {
     const me = req.staff!;
-    // Владелец (раздел «Аккаунты ТТ» пока только у него): сотрудник с ником r1654, а если такого нет — первый админ
-    if (me.role === 'admin' && !me.actor) {
-      const o = (await db.query(
-        `SELECT id FROM staff WHERE lower(coalesce(tg_username,'')) IN ('r1654','@r1654')
-          UNION ALL (SELECT id FROM staff WHERE role = 'admin' ORDER BY id LIMIT 1) LIMIT 1`,
-      )).rows[0];
-      if (o && Number(o.id) === me.id) Object.assign(me, { owner: true });
-    }
+    // Владелец (раздел «Аккаунты ТТ» пока только у него)
+    if (me.role === 'admin' && !me.actor && me.id === (await ownerId())) Object.assign(me, { owner: true });
     // Стримеры, тимлидеры, аналитики и медиабайеры видят меню, которое для их роли настроил админ
     if (NAV_ROLES.includes(me.role)) {
       const d = (await db.query(`SELECT layout FROM nav_defaults WHERE role = $1`, [me.role])).rows[0];
@@ -3225,6 +3220,7 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
   await accountingRoutes(app, { need, str, num });
   await erpRoutes(app, need);
   await pcodesRoutes(app, need, checkCode);
+  await ttaccRoutes(app, need);
   // Порядок вкладок «Сотрудники» / «Моя команда» по ролям: задаёт только админ (в т. ч. в режиме «как сотрудник»), видят все этой роли
   app.get('/ui/tab-order', { preHandler: need() }, async () => {
     const v = (await db.query(`SELECT value FROM app_settings WHERE key = 'staff_tab_order'`)).rows[0]?.value;

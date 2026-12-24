@@ -1,0 +1,217 @@
+import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import { connect as tlsConnect } from 'node:tls';
+import { db } from './db.js';
+import type { Role } from './auth.js';
+import { encrypt, decrypt } from './pcodes.js';
+
+/**
+ * «Аккаунты ТТ» (24.12, пока только у владельца): аккаунты TikTok, выданные строкой
+ * «email | emailpass | login | pass | ref token | client ID». Пароли и ref token хранятся зашифрованными (CODES_KEY, как «Коды Pocket»).
+ * Код входа TikTok сервер достаёт из почты Outlook/Hotmail по ref token и client ID: сначала Microsoft Graph,
+ * если токен не даёт Graph — IMAP (XOAUTH2). Microsoft может выдать новый ref token — он сохраняется.
+ */
+
+/** Владелец: сотрудник с ником r1654, а если такого нет — первый админ */
+export async function ownerId(): Promise<number | null> {
+  const o = (await db.query(
+    `SELECT id FROM staff WHERE lower(coalesce(tg_username,'')) IN ('r1654','@r1654')
+      UNION ALL (SELECT id FROM staff WHERE role = 'admin' ORDER BY id LIMIT 1) LIMIT 1`,
+  )).rows[0];
+  return o ? Number(o.id) : null;
+}
+
+type Parsed = { email: string; emailPass: string; login: string; pass: string; refresh: string; clientId: string };
+export function parseTt(text: string): { ok: Parsed[]; bad: number } {
+  const ok: Parsed[] = [];
+  let bad = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const p = line.split('|').map((x) => x.trim());
+    if (p.length < 6 || !/@/.test(p[0])) { bad++; continue; }
+    // Если в пароле ТТ есть «|», лишние части склеиваем обратно в пароль
+    const clientId = p[p.length - 1], refresh = p[p.length - 2];
+    ok.push({ email: p[0], emailPass: p[1], login: p[2], pass: p.slice(3, p.length - 2).join('|'), refresh, clientId });
+  }
+  return { ok, bad };
+}
+
+// ---------- Почта ----------
+type Mail = { at: Date; subject: string; text: string; from: string };
+/** Понятный текст ошибки Microsoft без служебных Trace ID / Timestamp */
+function msErr(d: string): string {
+  if (/AADSTS70000|AADSTS700082|AADSTS70008|invalid_grant/i.test(d)) return 'ref token недействителен или устарел (нужна новая строка аккаунта)';
+  if (/AADSTS700016|AADSTS7000215|client/i.test(d) && /AADSTS7000/i.test(d)) return 'неверный client ID';
+  if (/AADSTS65001|consent|scope/i.test(d)) return 'у токена нет нужного доступа к почте';
+  return d.replace(/\s*Trace ID:[\s\S]*$/, '');
+}
+const tokCache = new Map<string, { t: string; exp: number }>();
+
+async function accessToken(id: number, scope: string): Promise<string> {
+  const key = id + ' ' + scope;
+  const c = tokCache.get(key);
+  if (c && c.exp > Date.now() + 60_000) return c.t;
+  const r = (await db.query('SELECT refresh, client_id FROM tt_accounts WHERE id = $1', [id])).rows[0];
+  if (!r?.refresh) throw new Error('Нет ref token');
+  const body = new URLSearchParams({ client_id: r.client_id, grant_type: 'refresh_token', refresh_token: decrypt(r.refresh), scope });
+  // Личные ящики Outlook/Hotmail — адрес /consumers; если не подошёл — /common
+  type Tok = { access_token?: string; refresh_token?: string; expires_in?: number; error?: string; error_description?: string };
+  let res!: Response, j: Tok = {};
+  for (const tenant of ['consumers', 'common']) {
+    res = await fetch(`https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(20_000),
+    });
+    j = (await res.json().catch(() => ({}))) as Tok;
+    if (j.access_token) break;
+  }
+  if (!j.access_token) throw new Error('Microsoft не дал доступ к почте: ' + msErr(j.error_description?.split('\n')[0] || j.error || String(res.status)));
+  if (j.refresh_token) await db.query('UPDATE tt_accounts SET refresh = $2 WHERE id = $1', [id, encrypt(j.refresh_token)]);
+  tokCache.set(key, { t: j.access_token, exp: Date.now() + (j.expires_in ?? 3000) * 1000 });
+  return j.access_token;
+}
+
+const strip = (h: string) => h.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&#?\w+;/g, ' ').replace(/\s+/g, ' ');
+
+async function graphMails(id: number): Promise<Mail[]> {
+  const t = await accessToken(id, 'https://graph.microsoft.com/Mail.Read offline_access');
+  const res = await fetch('https://graph.microsoft.com/v1.0/me/messages?$top=25&$orderby=receivedDateTime desc&$select=subject,from,receivedDateTime,bodyPreview,body', {
+    headers: { authorization: 'Bearer ' + t }, signal: AbortSignal.timeout(20_000),
+  });
+  const j = (await res.json().catch(() => ({}))) as { value?: { subject?: string; receivedDateTime: string; bodyPreview?: string; body?: { content?: string }; from?: { emailAddress?: { address?: string; name?: string } } }[]; error?: { message?: string } };
+  if (!j.value) throw new Error('Graph: ' + (j.error?.message || res.status));
+  return j.value.map((m) => ({
+    at: new Date(m.receivedDateTime), subject: m.subject ?? '',
+    from: (m.from?.emailAddress?.address ?? '') + ' ' + (m.from?.emailAddress?.name ?? ''),
+    text: (m.bodyPreview ?? '') + ' ' + strip(m.body?.content ?? ''),
+  }));
+}
+
+function decodeQP(s: string): string {
+  return s.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+}
+
+/** IMAP через XOAUTH2: письма от TikTok во «Входящих» и «Нежелательной почте» */
+async function imapMails(id: number, email: string): Promise<Mail[]> {
+  const t = await accessToken(id, 'https://outlook.office.com/IMAP.AccessAsUser.All offline_access');
+  const sock = tlsConnect({ host: 'outlook.office365.com', port: 993, servername: 'outlook.office365.com' });
+  sock.setTimeout(25_000);
+  let buf = '';
+  let wait: { tag: string; res: (s: string) => void; rej: (e: Error) => void } | null = null;
+  const check = () => {
+    if (!wait) return;
+    const m = buf.match(new RegExp('(^|\\r\\n)' + wait.tag + ' (OK|NO|BAD)[^\\r\\n]*\\r\\n'));
+    if (m) { const out = buf; buf = ''; const w = wait; wait = null; m[2] === 'OK' ? w.res(out) : w.rej(new Error('IMAP: ' + m[0].trim())); }
+  };
+  sock.on('data', (d) => { buf += d.toString('latin1'); if (wait?.tag === '*') { if (/\r\n/.test(buf)) { const w = wait; wait = null; const o = buf; buf = ''; w.res(o); } } else check(); });
+  const fail = (e: Error) => { if (wait) { const w = wait; wait = null; w.rej(e); } };
+  sock.on('error', fail);
+  sock.on('timeout', () => { fail(new Error('IMAP: нет ответа')); sock.destroy(); });
+  let n = 0;
+  const cmd = (c: string) => new Promise<string>((res, rej) => { const tag = 'a' + ++n; wait = { tag, res, rej }; sock.write(tag + ' ' + c + '\r\n'); });
+  try {
+    await new Promise<string>((res, rej) => { wait = { tag: '*', res, rej }; });
+    await cmd('AUTHENTICATE XOAUTH2 ' + Buffer.from(`user=${email}\x01auth=Bearer ${t}\x01\x01`).toString('base64'));
+    const out: Mail[] = [];
+    for (const box of ['INBOX', 'Junk']) {
+      try { await cmd('SELECT ' + box); } catch { continue; }
+      const s = await cmd('SEARCH FROM "tiktok"');
+      const ids = (s.match(/\* SEARCH([\d ]*)/)?.[1] ?? '').trim().split(/\s+/).filter(Boolean).slice(-5);
+      for (const i of ids) {
+        const f = await cmd(`FETCH ${i} (BODY.PEEK[HEADER.FIELDS (DATE SUBJECT FROM)] BODY.PEEK[TEXT])`);
+        const date = f.match(/\r\nDate:\s*([^\r\n]+)/i)?.[1] ?? '';
+        const subject = f.match(/\r\nSubject:\s*([^\r\n]+)/i)?.[1] ?? '';
+        const from = f.match(/\r\nFrom:\s*([^\r\n]+)/i)?.[1] ?? '';
+        // Тело: quoted-printable и base64-части раскодируем, HTML убираем
+        let body = decodeQP(f);
+        body += ' ' + (body.match(/[A-Za-z0-9+/=\r\n]{200,}/g) ?? []).map((b) => { try { return Buffer.from(b.replace(/\s+/g, ''), 'base64').toString('utf8'); } catch { return ''; } }).join(' ');
+        out.push({ at: new Date(date), subject, from, text: strip(body) });
+      }
+    }
+    await cmd('LOGOUT').catch(() => '');
+    return out.filter((m) => !isNaN(m.at.getTime()));
+  } finally { sock.destroy(); }
+}
+
+const isTikTok = (m: Mail) => /tiktok/i.test(m.from + ' ' + m.subject);
+export function codeOf(m: Mail): string | null {
+  for (const s of [m.subject, m.text]) {
+    const near = s.match(/(?:code|код|kod|código|codice)[^0-9]{0,60}(\d{6})(?!\d)/i) ?? s.match(/(?<!\d)(\d{6})(?!\d)[^0-9]{0,40}(?:code|код|verification|подтвержд)/i);
+    if (near) return near[1];
+  }
+  return m.subject.match(/(?<![\d#])(\d{6})(?!\d)/)?.[1] ?? m.text.match(/(?<![\d#])(\d{6})(?!\d)/)?.[1] ?? null;
+}
+
+async function latestCode(id: number, email: string): Promise<{ code: string; at: Date; via: string } | null> {
+  let mails: Mail[] = [], via = 'Graph', err: Error | null = null;
+  try { mails = await graphMails(id); } catch (e) { err = e as Error; }
+  if (err || !mails.some(isTikTok)) {
+    try { const im = await imapMails(id, email); if (im.length || err) { mails = im; via = 'IMAP'; err = null; } } catch (e) { if (err) throw new Error(err.message === (e as Error).message.replace(/^IMAP: /, '') ? err.message : err.message + ' · ' + (e as Error).message); }
+  }
+  if (err) throw err;
+  const m = mails.filter(isTikTok).map((x) => ({ x, c: codeOf(x) })).filter((y) => y.c).sort((a, b) => b.x.at.getTime() - a.x.at.getTime())[0];
+  return m ? { code: m.c!, at: m.x.at, via } : null;
+}
+
+// ---------- Маршруты ----------
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[]) => any): Promise<void> {
+  const owner = async (req: FastifyRequest, reply: FastifyReply) => {
+    if (req.staff!.actor || req.staff!.id !== (await ownerId())) return reply.code(403).send({ error: 'Раздел доступен только владельцу' });
+  };
+  const pre = { preHandler: [need('admin'), owner] };
+
+  app.get('/tt/accounts', pre, async () => {
+    const r = await db.query(`SELECT id, email, login, created_at, last_code, last_code_at, (refresh IS NOT NULL) AS has_token FROM tt_accounts ORDER BY sort, id DESC`);
+    return { items: r.rows, key: !!process.env.CODES_KEY };
+  });
+
+  app.post('/tt/accounts', pre, async (req, reply) => {
+    const text = String((req.body as { text?: unknown })?.text ?? '').slice(0, 200_000);
+    const { ok, bad } = parseTt(text);
+    if (!ok.length) return reply.code(400).send({ error: 'Не нашёл ни одной строки вида email | emailpass | login | pass | ref token | client ID' });
+    if (!process.env.CODES_KEY) return reply.code(400).send({ error: 'На сервере нет ключа шифрования CODES_KEY' });
+    let added = 0, dup = 0;
+    for (const a of ok) {
+      if ((await db.query('SELECT 1 FROM tt_accounts WHERE lower(email) = lower($1)', [a.email])).rowCount) { dup++; continue; }
+      await db.query(
+        `INSERT INTO tt_accounts (email, email_pass, login, pass, refresh, client_id, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [a.email, a.emailPass ? encrypt(a.emailPass) : null, a.login, a.pass ? encrypt(a.pass) : null, a.refresh ? encrypt(a.refresh) : null, a.clientId, req.staff!.id],
+      );
+      added++;
+    }
+    return { added, dup, bad };
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { f?: string } }>('/tt/accounts/:id/secret', pre, async (req, reply) => {
+    const col = req.query.f === 'pass' ? 'pass' : req.query.f === 'email_pass' ? 'email_pass' : null;
+    if (!col) return reply.code(400).send({ error: 'Что скопировать?' });
+    const r = (await db.query(`SELECT ${col} AS v FROM tt_accounts WHERE id = $1`, [Number(req.params.id)])).rows[0];
+    if (!r) return reply.code(404).send({ error: 'Аккаунт не найден' });
+    return { v: r.v ? decrypt(r.v) : '' };
+  });
+
+  // Код TikTok из почты: ждём новое письмо до ~45 сек (если последнее старше 2 минут), иначе отдаём последнее найденное
+  app.post<{ Params: { id: string } }>('/tt/accounts/:id/code', pre, async (req, reply) => {
+    const id = Number(req.params.id);
+    const a = (await db.query('SELECT email FROM tt_accounts WHERE id = $1', [id])).rows[0];
+    if (!a) return reply.code(404).send({ error: 'Аккаунт не найден' });
+    const from = Date.now() - 120_000, until = Date.now() + 45_000;
+    let last: Awaited<ReturnType<typeof latestCode>> = null;
+    try {
+      for (;;) {
+        last = await latestCode(id, a.email);
+        if ((last && last.at.getTime() >= from) || Date.now() > until) break;
+        await sleep(6000);
+      }
+    } catch (e) { return reply.code(422).send({ error: (e as Error).message }); }
+    if (!last) return reply.code(404).send({ error: 'Писем с кодом от TikTok в почте нет. Запросите код в TikTok и нажмите ещё раз' });
+    await db.query('UPDATE tt_accounts SET last_code = $2, last_code_at = $3 WHERE id = $1', [id, last.code, last.at]);
+    return { code: last.code, at: last.at, via: last.via, fresh: last.at.getTime() >= from };
+  });
+
+  app.delete<{ Params: { id: string } }>('/tt/accounts/:id', pre, async (req) => {
+    await db.query('DELETE FROM tt_accounts WHERE id = $1', [Number(req.params.id)]);
+    return { ok: true };
+  });
+}

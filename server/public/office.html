@@ -555,6 +555,16 @@ textarea.big{background:var(--bg2);border:1px solid var(--line);border-radius:10
 .pw-wrap{position:relative;display:block}.pw-wrap input{padding-right:44px;width:100%}.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;padding:6px;color:var(--mut);cursor:pointer;display:grid;place-items:center;border-radius:8px}.pw-eye:hover{color:var(--fg)}
 .lc-act{position:relative;display:inline-flex}.lc-tri{display:inline-block;margin-left:6px;font-size:12px;transition:transform .15s}.lc-act .btn.on .lc-tri{transform:rotate(180deg)}.lc-menu{position:absolute;left:0;bottom:calc(100% + 6px);z-index:20;min-width:250px;display:grid;gap:2px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.45)}.lc-menu[hidden]{display:none}.lc-mi{border:0;background:none;color:var(--fg);font:inherit;font-weight:600;font-size:14px;text-align:left;padding:10px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}.lc-mi:hover{background:var(--card2)}.lc-mi.bad{color:var(--bad)}
 .lc-pbtn{border:1px solid var(--line);background:var(--card2);color:var(--acc2);font:inherit;font-weight:700;font-size:10px;line-height:1;height:16px;box-sizing:border-box;padding:0 4px;border-radius:5px;cursor:pointer;display:inline-flex;align-items:center}.lc-pbtn .lc-tri{margin-left:2px;font-size:8px}.lc-pbtn.on .lc-tri{transform:rotate(180deg)}.lc-pmenu{top:calc(100% + 4px);bottom:auto;min-width:200px;white-space:nowrap}
+.tt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.tt-card{background:var(--card,#150f22);border:1px solid var(--line,#2a1f40);border-radius:14px;padding:14px;min-width:0}
+.tt-hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}.tt-av{flex:none;width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#25f4ee,#fe2c55);display:grid;place-items:center;font-weight:800;color:#000}
+.tt-n{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tt-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line,#21182f);font-size:13px}.tt-k{flex:none;width:96px;color:var(--mut);font-size:12px}
+.tt-v{flex:1;min-width:0;font-family:ui-monospace,monospace;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tt-cp{flex:none;width:28px;height:28px;border-radius:8px;border:0;background:rgba(139,92,246,.16);color:var(--acc2,#c4b0ff);display:grid;place-items:center;cursor:pointer;font-size:14px}.tt-cp:hover{background:rgba(139,92,246,.3)}
+.tt-get{width:100%;margin-top:10px}.tt-code{margin-top:10px;border:1px dashed var(--acc,#8b5cf6);border-radius:12px;padding:10px;display:flex;align-items:center;gap:10px;background:rgba(139,92,246,.08)}
+.tt-num{background:none;border:0;padding:0;cursor:pointer;color:inherit;font:700 26px ui-monospace,monospace;letter-spacing:3px}
+.tt-pv{display:grid;grid-template-columns:120px 1fr;gap:4px 10px;font-size:13px;margin:4px 0 10px}.tt-pv span:nth-child(odd){color:var(--mut)}
 </style>
 </head>
 <body>
@@ -1141,7 +1151,7 @@ async function render(opt){
     else if(tab==='push')put(await viewPush());
     else if(tab==='media'){put(await viewMedia());updateBadge()}
     else if(tab==='mono')put(await viewMono());
-    else if(tab==='ttacc')put([el('div',{class:'card'},el('h2',{},'Аккаунты ТТ'),el('p',{class:'mut'},'Раздел в разработке — вкладки появятся скоро.'))]);
+    else if(tab==='ttacc')put([await ttAccBody()]);
     else if(tab==='shop'){put(await viewShop());refreshShopPend()}
     else if(tab==='pb'){put(await viewPostbacks());api('/postbacks/seen',{method:'POST'}).then(()=>{if(pbNew){pbNew=0;drawNav()}}).catch(()=>{})}
     else if(tab==='shifts')put(await viewShifts());
@@ -3487,6 +3497,70 @@ const ctrT=t=>{t.classList.add('ctr');return t};
 const STAFF_GROUPS=[['admin','Админы'],['teamlead','Тимлидеры'],['streamer','Стримеры'],['analyst','Аналитики'],['buyer','Медиабайеры']];
 /* «Коды Pocket»: коды 2FA аккаунтов Pocket Option. Открываются кодом из аутентификатора Office на 10 минут (админу — на 30).
    Админ — все и управление (вкладка в «Сотрудниках»), тимлид — своя команда и отдельно другие команды («Моя команда»), стример — свои (пункт меню) */
+/** «Аккаунты ТТ» (только владелец): плитки аккаунтов TikTok, копирование, код входа из почты Outlook */
+async function ttAccBody(){
+  const box=el('div',{});
+  const fmtT=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  const copy=async(v,what)=>{try{await navigator.clipboard.writeText(v);toast(what+' скопирован'+(what.endsWith('а')?'а':''))}catch{toast('Не удалось скопировать — выделите вручную')}};
+  const cpBtn=(title,get)=>el('button',{type:'button',class:'tt-cp',title:'Скопировать: '+title,'aria-label':'Скопировать: '+title,onclick:async()=>{try{await copy(await get(),title)}catch(x){toast(x.message)}}},svgIcon(COPYI,15));
+  const secret=(id,f)=>api('/tt/accounts/'+id+'/secret?f='+f).then(x=>x.v);
+  const row=(k,v,title,get)=>el('div',{class:'tt-row'},el('span',{class:'tt-k'},k),el('span',{class:'tt-v'},v),cpBtn(title,get));
+  const card=r=>{
+    const codeBox=el('div',{});
+    const showCode=(code,at,fresh)=>codeBox.replaceChildren(el('div',{class:'tt-code'},
+      el('div',{},el('div',{class:'mut sm'},'Код TikTok · пришёл '+fmtT(at)+(fresh===false?' · новых писем нет':'')),el('button',{type:'button',class:'tt-num',title:'Скопировать код',onclick:()=>copy(code,'Код')},code.slice(0,3)+' '+code.slice(3))),
+      el('div',{style:'display:flex;flex-direction:column;gap:6px;margin-left:auto'},cpBtn('Код',async()=>code),el('button',{type:'button',class:'tt-cp',title:'Проверить почту ещё раз','aria-label':'Проверить почту ещё раз',onclick:get},'↻'))));
+    const btn=el('button',{type:'button',class:'btn o tt-get'},'✉ Получить код из почты');
+    const get=async()=>{
+      codeBox.replaceChildren(el('button',{type:'button',class:'btn o tt-get',disabled:true},'⏳ Ищу письмо от TikTok…'));
+      try{const x=await api('/tt/accounts/'+r.id+'/code',{method:'POST',body:{}});r.last_code=x.code;r.last_code_at=x.at;showCode(x.code,x.at,x.fresh);if(x.fresh)copy(x.code,'Код')}
+      catch(x){codeBox.replaceChildren(el('div',{class:'err',style:'margin-top:10px'},x.message),btn)}};
+    btn.onclick=get;
+    if(r.last_code&&Date.now()-new Date(r.last_code_at)<15*60000)showCode(r.last_code,r.last_code_at);else codeBox.replaceChildren(btn);
+    return el('div',{class:'tt-card'},
+      el('div',{class:'tt-hd'},el('div',{class:'tt-av'},(r.login||r.email||'T')[0].toUpperCase()),
+        el('div',{style:'min-width:0'},el('div',{class:'tt-n'},r.login||r.email),el('div',{class:'mut sm'},'добавлен '+fmtT(r.created_at).slice(0,5))),
+        el('button',{type:'button',class:'tt-cp',style:'margin-left:auto',title:'Удалить аккаунт','aria-label':'Удалить аккаунт',onclick:async()=>{if(!await askC('Удалить аккаунт «'+(r.login||r.email)+'» из Office?\nДанные аккаунта удалятся без возможности вернуть.'))return;try{await api('/tt/accounts/'+r.id,{method:'DELETE'});toast('Удалено');draw()}catch(x){toast(x.message)}}},'🗑')),
+      row('Почта',r.email,'Почта',async()=>r.email),
+      row('Пароль почты','••••••••••','Пароль почты',()=>secret(r.id,'email_pass')),
+      row('Логин ТТ',r.login||'—','Логин',async()=>r.login||''),
+      row('Пароль ТТ','••••••••••','Пароль ТТ',()=>secret(r.id,'pass')),
+      codeBox);
+  };
+  const addDialog=()=>{
+    document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
+    const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});
+    const close=()=>{ov.remove();document.removeEventListener('keydown',onKey)};
+    const onKey=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',onKey);
+    ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});
+    const ta=el('textarea',{class:'big',rows:'5',autocomplete:'off',spellcheck:'false',placeholder:'email | emailpass | login | pass | ref token | client ID'});
+    const pv=el('div',{}),err=el('div',{class:'err',role:'alert'});
+    const ok=el('button',{class:'btn',type:'button',disabled:true},'Добавить');
+    const parse=()=>ta.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>{const p=s.split('|').map(x=>x.trim());return p.length>=6&&p[0].includes('@')?{email:p[0],ep:p[1],login:p[2],pass:p.slice(3,p.length-2).join('|'),rt:p[p.length-2],cid:p[p.length-1]}:null});
+    const upd=()=>{const L=parse(),good=L.filter(Boolean),bad=L.length-good.length;
+      ok.disabled=!good.length;ok.textContent=good.length>1?'Добавить '+good.length+' аккаунт'+(good.length<5?'а':'ов'):'Добавить аккаунт';
+      const a=good[0];const yes=v=>v?el('span',{class:'ok-msg'},'✓ есть (скрыт)'):el('span',{class:'err'},'нет');
+      pv.replaceChildren(...(a?[el('div',{class:'tt-pv'},el('span',{},'Почта'),el('span',{},a.email),el('span',{},'Пароль почты'),a.ep?el('span',{},'••••••••'):el('span',{class:'err'},'нет'),el('span',{},'Логин ТТ'),el('span',{},a.login||'—'),el('span',{},'Пароль ТТ'),a.pass?el('span',{},'••••••••'):el('span',{class:'err'},'нет'),el('span',{},'Ref token'),yes(a.rt),el('span',{},'Client ID'),a.cid?el('span',{class:'ok-msg'},'✓ '+a.cid.slice(0,4)+'…'+a.cid.slice(-4)):el('span',{class:'err'},'нет')),good.length>1?el('div',{class:'mut sm'},'Показан первый из '+good.length+'.'):null]:[]),bad?el('div',{class:'err'},'Строк не в том формате: '+bad+' — они не добавятся.'):null)};
+    ta.addEventListener('input',upd);
+    ok.onclick=async()=>{err.textContent='';ok.disabled=true;try{const x=await api('/tt/accounts',{method:'POST',body:{text:ta.value}});toast('Добавлено: '+x.added+(x.dup?' · уже были: '+x.dup:'')+(x.bad?' · не тот формат: '+x.bad:''));close();draw()}catch(x){err.textContent=x.message;ok.disabled=false}};
+    ov.append(el('div',{class:'lc',style:'width:min(620px,100%)'},
+      el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Добавить аккаунт'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
+      el('div',{class:'lc-field'},el('label',{},'Строка аккаунта'),ta,el('div',{class:'mut sm'},'Вставьте как выдали: email | emailpass | login | pass | ref token | client ID. Можно сразу несколько строк — каждая станет отдельным аккаунтом.')),
+      pv,el('div',{class:'mut sm'},'Пароли и ref token хранятся на сервере зашифрованными. На плитке ref token и client ID не показываются.'),err,
+      el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),ok)));
+    document.body.append(ov);setTimeout(()=>ta.focus(),50);
+  };
+  const draw=async()=>{
+    let d;try{d=await api('/tt/accounts')}catch(x){box.replaceChildren(el('div',{class:'err'},x.message));return}
+    const n=d.items.length;
+    box.replaceChildren(
+      el('div',{style:'display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px'},el('h2',{style:'margin:0'},'Аккаунты ТТ'),el('span',{class:'mut'},n+' '+(n%10===1&&n%100!==11?'аккаунт':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'аккаунта':'аккаунтов')),el('button',{class:'btn',type:'button',onclick:addDialog},'+ Добавить аккаунт')),
+      d.key?null:el('div',{class:'err',style:'margin-bottom:12px'},'На сервере нет ключа шифрования CODES_KEY — добавлять аккаунты нельзя.'),
+      n?el('div',{class:'tt-grid'},...d.items.map(card)):el('div',{class:'card mut'},'Аккаунтов пока нет. Нажмите «+ Добавить аккаунт» и вставьте строку, как выдали.'));
+  };
+  await draw();
+  return box;
+}
 async function pcodesBody(){
   const root=el('div',{style:'display:grid;gap:14px'});
   let timer=null;const stop=()=>{if(timer){clearInterval(timer);timer=null}};

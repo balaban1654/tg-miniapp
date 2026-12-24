@@ -27,7 +27,7 @@ function encKey(): Buffer | null {
   const k = process.env.CODES_KEY ?? '';
   return k.length >= 16 ? createHash('sha256').update(k).digest() : null;
 }
-function encrypt(plain: string): string {
+export function encrypt(plain: string): string {
   const k = encKey();
   if (!k) throw new Error('nokey');
   const iv = randomBytes(12);
@@ -35,7 +35,7 @@ function encrypt(plain: string): string {
   const ct = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
   return [iv, c.getAuthTag(), ct].map((b) => b.toString('base64')).join('.');
 }
-function decrypt(s: string): string {
+export function decrypt(s: string): string {
   const k = encKey();
   if (!k) throw new Error('nokey');
   const [iv, tag, ct] = s.split('.').map((x) => Buffer.from(x, 'base64'));
