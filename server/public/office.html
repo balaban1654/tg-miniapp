@@ -769,6 +769,7 @@ const ICONS={
   push:'<path d="M6 16V11a6 6 0 1112 0v5l2 2H4z"/><path d="M10 21a2 2 0 004 0"/>',
   media:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',
   pb:'<path d="M4 12h5l2-6 3 12 2-6h4"/>',
+  ttacc:'<path d="M14 3v10.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.5 2.5 4.5 5 5"/>',
   mono:'<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6.5 15h4"/>',
   shifts:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
   acc:'<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 15h2"/>',
@@ -868,6 +869,8 @@ function navItemsFor(role){
   if(['admin','teamlead','buyer'].includes(role))items.push(['tshift','Моя смена']);
   if(role==='teamlead')items.push(['pb','Постбеки']);
   if(role==='admin')items.push(['mono','МоноБанк API']);
+  // Аккаунты TikTok — пока только у владельца
+  if(role==='admin'&&me&&me.owner&&!me.actor)items.push(['ttacc','Аккаунты ТТ']);
   return items;
 }
 /** Сохранённая раскладка, приведённая к доступным разделам: лишние убираем, новые добавляем в конец */
@@ -1138,6 +1141,7 @@ async function render(opt){
     else if(tab==='push')put(await viewPush());
     else if(tab==='media'){put(await viewMedia());updateBadge()}
     else if(tab==='mono')put(await viewMono());
+    else if(tab==='ttacc')put([el('div',{class:'card'},el('h2',{},'Аккаунты ТТ'),el('p',{class:'mut'},'Раздел в разработке — вкладки появятся скоро.'))]);
     else if(tab==='shop'){put(await viewShop());refreshShopPend()}
     else if(tab==='pb'){put(await viewPostbacks());api('/postbacks/seen',{method:'POST'}).then(()=>{if(pbNew){pbNew=0;drawNav()}}).catch(()=>{})}
     else if(tab==='shifts')put(await viewShifts());
