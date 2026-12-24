@@ -153,7 +153,7 @@ async function latestCode(id: number, email: string): Promise<{ code: string; at
 }
 
 // ---------- Профиль TikTok: аватарка и подписчики ----------
-export const TT_STATUSES = ['new', 'warming', 'working'] as const;
+export const TT_STATUSES = ['new', 'warming', 'working', 'banned'] as const;
 type TtStatus = (typeof TT_STATUSES)[number];
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
@@ -207,7 +207,8 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
   const pre = { preHandler: [need('admin'), owner] };
 
   app.get('/tt/accounts', pre, async () => {
-    const r = await db.query(`SELECT id, email, login, created_at, last_code, last_code_at, status, followers, avatar, profile_at, (refresh IS NOT NULL) AS has_token FROM tt_accounts ORDER BY sort, id DESC`);
+    const r = await db.query(`SELECT t.id, t.email, t.login, t.created_at, t.last_code, t.last_code_at, t.status, t.followers, t.avatar, t.profile_at, t.assigned_to, s.name AS assigned_name, (t.refresh IS NOT NULL) AS has_token
+      FROM tt_accounts t LEFT JOIN staff s ON s.id = t.assigned_to ORDER BY t.sort, t.id DESC`);
     return { items: r.rows, key: !!process.env.CODES_KEY };
   });
 
@@ -231,9 +232,19 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
   });
 
   app.patch<{ Params: { id: string } }>('/tt/accounts/:id', pre, async (req, reply) => {
-    const status = String((req.body as { status?: unknown })?.status ?? '');
+    const b = (req.body ?? {}) as { status?: unknown; assigned?: unknown };
+    const id = Number(req.params.id);
+    if ('assigned' in b) {
+      const assigned = b.assigned === null || b.assigned === '' ? null : Number(b.assigned);
+      if (assigned !== null && (!Number.isInteger(assigned) || !(await db.query('SELECT 1 FROM staff WHERE id = $1', [assigned])).rowCount))
+        return reply.code(400).send({ error: 'Сотрудник не найден' });
+      const r = await db.query('UPDATE tt_accounts SET assigned_to = $2 WHERE id = $1 RETURNING (SELECT name FROM staff WHERE id = $2) AS assigned_name', [id, assigned]);
+      if (!r.rowCount) return reply.code(404).send({ error: 'Аккаунт не найден' });
+      return { ok: true, assigned_to: assigned, assigned_name: r.rows[0].assigned_name ?? null };
+    }
+    const status = String(b.status ?? '');
     if (!(TT_STATUSES as readonly string[]).includes(status)) return reply.code(400).send({ error: 'Неизвестный статус' });
-    const r = await db.query('UPDATE tt_accounts SET status = $2 WHERE id = $1', [Number(req.params.id), status as TtStatus]);
+    const r = await db.query('UPDATE tt_accounts SET status = $2 WHERE id = $1', [id, status as TtStatus]);
     if (!r.rowCount) return reply.code(404).send({ error: 'Аккаунт не найден' });
     return { ok: true };
   });

@@ -561,13 +561,14 @@ textarea.big{background:var(--bg2);border:1px solid var(--line);border-radius:10
 .tt-n{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 img.tt-av{object-fit:cover}
 .tt-avbox{flex:none;display:block}
-.tt-open{flex:none;width:22px;height:22px;border-radius:6px;border:0;background:rgba(139,92,246,.16);color:var(--acc2,#c4b0ff);cursor:pointer;font-size:12px;line-height:1;padding:0}
+.tt-open{flex:none;width:24px;height:24px;border-radius:7px;border:0;background:rgba(139,92,246,.16);color:var(--acc2,#c4b0ff);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.tt-card.tt-banned{filter:grayscale(1);opacity:.6}
 .tt-flt{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tt-flt button{padding:6px 12px;border-radius:999px;border:1px solid var(--line,#2a1f40);background:transparent;color:var(--mut);font-size:13px;cursor:pointer}.tt-flt button.on{background:var(--acc,#8b5cf6);border-color:var(--acc,#8b5cf6);color:#fff;font-weight:600}
 .tt-fol{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);margin-top:2px}
 .tt-fol-r{flex:none;width:20px;height:20px;border-radius:6px;border:0;background:rgba(139,92,246,.16);color:var(--acc2,#c4b0ff);cursor:pointer;font-size:12px;line-height:1;padding:0}
 .tt-statrow{margin:4px 0 2px}
 .tt-stat{flex:1;min-width:0;text-align:right;text-align-last:right;padding:2px 2px;border:0;background:transparent;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
-.tt-stat.s-new{color:#c4b0ff}.tt-stat.s-warming,.tt-stat.s-warm{color:#ff9f43}.tt-stat.s-working,.tt-stat.s-work{color:#5be08f}
+.tt-stat.s-new{color:#c4b0ff}.tt-stat.s-warming,.tt-stat.s-warm{color:#ff9f43}.tt-stat.s-working,.tt-stat.s-work{color:#5be08f}.tt-stat.s-banned{color:#9aa0ab}
 .tt-stat option{color:var(--fg,#ece8f5);background:var(--card,#150f22);font-weight:600}
 .tt-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line,#21182f);font-size:13px}.tt-k{flex:none;width:96px;color:var(--mut);font-size:12px}
 .tt-v{flex:1;min-width:0;font-family:ui-monospace,monospace;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3515,9 +3516,11 @@ async function ttAccBody(){
   const cpBtn=(title,get)=>el('button',{type:'button',class:'tt-cp',title:'Скопировать: '+title,'aria-label':'Скопировать: '+title,onclick:async()=>{try{await copy(await get(),title)}catch(x){toast(x.message)}}},svgIcon(COPYI,15));
   const secret=(id,f)=>api('/tt/accounts/'+id+'/secret?f='+f).then(x=>x.v);
   const row=(k,v,title,get)=>el('div',{class:'tt-row'},el('span',{class:'tt-k'},k),el('span',{class:'tt-v'},v),cpBtn(title,get));
-  const TT_STAT=[['new','Новый'],['warming','На прогреве'],['working','В работе']];
+  const TT_STAT=[['new','Новый'],['warming','На прогреве'],['working','В работе'],['banned','Заблокирован']];
+  const OPENI='<path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/>';
+  const ASSIGNI='<path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>';
   const fmtFol=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?0:1).replace('.',',').replace(',0','')+'M':n>=1e3?(n/1e3).toFixed(n>=1e4?0:1).replace('.',',').replace(',0','')+'K':String(n);
-  const card=r=>{
+  const card=(r,staff)=>{
     const codeBox=el('div',{});
     const showCode=(code,at,fresh)=>codeBox.replaceChildren(el('div',{},el('div',{class:'tt-code'},
       el('div',{},el('div',{class:'mut sm'},'Код TikTok · пришёл '+fmtT(at)+(fresh===false?' · нового письма нет':'')),el('button',{type:'button',class:'tt-num',title:'Скопировать код',onclick:()=>copy(code,'Код')},code.slice(0,3)+' '+code.slice(3))),
@@ -3530,8 +3533,8 @@ async function ttAccBody(){
       catch(x){codeBox.replaceChildren(el('div',{class:'err',style:'margin-top:10px'},x.message),btn)}};
     btn.onclick=()=>get(false);
     if(r.last_code&&Date.now()-new Date(r.last_code_at)<15*60000)showCode(r.last_code,r.last_code_at,false);else codeBox.replaceChildren(btn);
-    // Статус аккаунта: Новый (фиолетовый) / На прогреве (оранжевый) / В работе (зелёный) — строкой, без рамки
-    const stat=el('select',{class:'tt-stat s-'+(r.status||'new'),title:'Статус аккаунта','aria-label':'Статус аккаунта',onchange:async()=>{const v=stat.value;stat.className='tt-stat s-'+v;try{await api('/tt/accounts/'+r.id,{method:'PATCH',body:{status:v}});r.status=v;toast('Статус: '+TT_STAT.find(s=>s[0]===v)[1])}catch(x){toast(x.message)}}},...TT_STAT.map(s=>el('option',{value:s[0]},s[1])));
+    // Статус: Новый (фиолетовый) / На прогреве (оранжевый) / В работе (зелёный) / Заблокирован (серый, вся плитка серая)
+    const stat=el('select',{class:'tt-stat s-'+(r.status||'new'),title:'Статус аккаунта','aria-label':'Статус аккаунта',onchange:async()=>{const v=stat.value;stat.className='tt-stat s-'+v;const cardEl=stat.closest('.tt-card');if(cardEl)cardEl.classList.toggle('tt-banned',v==='banned');try{await api('/tt/accounts/'+r.id,{method:'PATCH',body:{status:v}});r.status=v;toast('Статус: '+TT_STAT.find(s=>s[0]===v)[1])}catch(x){toast(x.message)}}},...TT_STAT.map(s=>el('option',{value:s[0]},s[1])));
     stat.value=r.status||'new';
     // Аватарка (подменяемая) и подписчики — тянутся с TikTok
     const avBox=el('span',{class:'tt-avbox'});
@@ -3540,17 +3543,27 @@ async function ttAccBody(){
     const folTxt=el('span',{});
     const setFol=n=>folTxt.textContent=n!=null?fmtFol(n)+' подписчиков':'подписчики не загружены';
     setFol(r.followers);
-    const pullProfile=async(manual)=>{if(refr.textContent==='…')return;refr.textContent='…';
-      try{const p=await api('/tt/accounts/'+r.id+'/profile',{method:'POST',body:{}});r.profile_at=Date.now();if(p.followers!=null){r.followers=p.followers;setFol(p.followers)}if(p.avatar){r.avatar=p.avatar;setAv(p.avatar)}if(manual)toast('Профиль обновлён')}
-      catch(x){if(manual)toast(x.message)}
-      finally{refr.textContent='↻'}};
-    const refr=el('button',{type:'button',class:'tt-fol-r',title:'Обновить аватарку и подписчиков с TikTok','aria-label':'Обновить профиль',onclick:()=>pullProfile(true)},'↻');
-    // При открытии страницы подтягиваем автоматически, если профиль не обновляли больше 2 часов (не чаще — чтобы TikTok не блокировал)
-    if(r.login){const stale=!r.profile_at||Date.now()-new Date(r.profile_at)>7200000;const seen=(window.__ttProf=window.__ttProf||new Set());if(stale&&!seen.has(r.id)){seen.add(r.id);pullProfile(false).finally(()=>seen.delete(r.id))}}
-    return el('div',{class:'tt-card'},
+    // При открытии страницы Office сами подтягиваем аватарку и подписчиков (один раз за загрузку страницы на аккаунт)
+    if(r.login){const seen=(window.__ttProf=window.__ttProf||new Set());if(!seen.has(r.id)){seen.add(r.id);api('/tt/accounts/'+r.id+'/profile',{method:'POST',body:{}}).then(p=>{r.profile_at=Date.now();if(p.followers!=null){r.followers=p.followers;setFol(p.followers)}if(p.avatar){r.avatar=p.avatar;setAv(p.avatar)}}).catch(()=>{})}}
+    // Кому присвоен аккаунт — строка + присвоение по иконке
+    const asgLine=el('div',{class:'tt-asg'});
+    const setAsg=()=>asgLine.replaceChildren(el('span',{class:'mut sm'},r.assigned_name?'Присвоен: '+r.assigned_name:'Не присвоен'));
+    setAsg();
+    const assignDialog=()=>{document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
+      const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});const close=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)close()};
+      const sel=el('select',{style:'width:100%'},el('option',{value:''},'Не присвоен'),...assignGroups(staff));sel.value=r.assigned_to?String(r.assigned_to):'';
+      const save=el('button',{class:'btn',type:'button',onclick:async()=>{try{const x=await api('/tt/accounts/'+r.id,{method:'PATCH',body:{assigned:sel.value||null}});r.assigned_to=x.assigned_to;r.assigned_name=x.assigned_name;setAsg();toast(x.assigned_name?'Присвоен: '+x.assigned_name:'Присвоение снято');close()}catch(x){toast(x.message)}}},'Сохранить');
+      ov.append(el('div',{class:'lc',style:'width:min(420px,100%)'},
+        el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Кому присвоить аккаунт'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
+        el('div',{class:'lc-field'},el('label',{},r.login||r.email),sel),
+        el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),save)));
+      document.body.append(ov);};
+    const delBtn=el('button',{class:'del-ib',type:'button',title:'Удалить аккаунт','aria-label':'Удалить аккаунт',onclick:async()=>{if(!await askC('Удалить аккаунт «'+(r.login||r.email)+'» из Office?\nДанные аккаунта удалятся без возможности вернуть.'))return;try{await api('/tt/accounts/'+r.id,{method:'DELETE'});toast('Удалено');draw()}catch(x){toast(x.message)}}},svgIcon(TRASH,17));
+    const asgBtn=el('button',{class:'del-ib',type:'button',title:'Кому присвоить аккаунт','aria-label':'Кому присвоить аккаунт',onclick:assignDialog},svgIcon(ASSIGNI,17));
+    return el('div',{class:'tt-card'+((r.status||'new')==='banned'?' tt-banned':'')},
       el('div',{class:'tt-hd'},avBox,
-        el('div',{style:'min-width:0;flex:1'},el('div',{style:'display:flex;align-items:center;gap:6px;min-width:0'},el('div',{class:'tt-n'},r.login||r.email),r.login?el('button',{type:'button',class:'tt-open',title:'Открыть профиль в TikTok','aria-label':'Открыть профиль в TikTok',onclick:()=>window.open('https://www.tiktok.com/@'+encodeURIComponent(r.login.replace(/^@/,'')),'_blank','noopener')},'↗'):null),el('div',{class:'tt-fol'},folTxt,refr)),
-        el('button',{type:'button',class:'tt-cp',title:'Удалить аккаунт','aria-label':'Удалить аккаунт',onclick:async()=>{if(!await askC('Удалить аккаунт «'+(r.login||r.email)+'» из Office?\nДанные аккаунта удалятся без возможности вернуть.'))return;try{await api('/tt/accounts/'+r.id,{method:'DELETE'});toast('Удалено');draw()}catch(x){toast(x.message)}}},'🗑')),
+        el('div',{style:'min-width:0;flex:1'},el('div',{style:'display:flex;align-items:center;gap:6px;min-width:0'},el('div',{class:'tt-n'},r.login||r.email),r.login?el('button',{type:'button',class:'tt-open',title:'Открыть профиль в TikTok','aria-label':'Открыть профиль в TikTok',onclick:()=>window.open('https://www.tiktok.com/@'+encodeURIComponent(r.login.replace(/^@/,'')),'_blank','noopener')},svgIcon(OPENI,15)):null),el('div',{class:'tt-fol'},folTxt),asgLine),
+        el('div',{style:'display:flex;align-items:center;gap:2px'},asgBtn,delBtn)),
       el('div',{class:'tt-row'},el('span',{class:'tt-k'},'Статус'),stat),
       row('Почта',r.email,'Почта',async()=>r.email),
       row('Пароль почты','••••••••••','Пароль почты',()=>secret(r.id,'email_pass')),
@@ -3582,9 +3595,15 @@ async function ttAccBody(){
     document.body.append(ov);setTimeout(()=>ta.focus(),50);
   };
   let flt='all';
-  const FLT=[['all','Все'],['new','Новые'],['warming','На прогреве'],['working','В работе']];
+  const FLT=[['all','Все'],['new','Новые'],['warming','На прогреве'],['working','В работе'],['banned','Заблокированные']];
+  // Список сотрудников для присвоения: по ролям и командам (как в «Сотрудниках»)
+  const assignGroups=staff=>{const byName=(a,b)=>String(a.name).localeCompare(String(b.name),'ru');const tls=staff.filter(r=>r.role==='teamlead').sort(byName),tlIds=new Set(tls.map(t=>t.id));const g=[];const push=(t,l)=>{if(l.length)g.push([t,l])};
+    push('Админы',staff.filter(r=>r.role==='admin').sort(byName));push('Аналитики',staff.filter(r=>r.role==='analyst').sort(byName));push('Медиабайеры',staff.filter(r=>r.role==='buyer').sort(byName));
+    tls.forEach(t=>push('Команда '+t.name,[t,...staff.filter(r=>r.role==='streamer'&&r.parent_id===t.id).sort(byName)]));
+    push('Без тимлидера',staff.filter(r=>r.role==='streamer'&&!tlIds.has(r.parent_id)).sort(byName));
+    return g.map(([t,l])=>el('optgroup',{label:t},...l.map(x=>el('option',{value:x.id},x.name))));};
   const draw=async()=>{
-    let d;try{d=await api('/tt/accounts')}catch(x){box.replaceChildren(el('div',{class:'err'},x.message));return}
+    let d,staff;try{[d,staff]=await Promise.all([api('/tt/accounts'),api('/staff').catch(()=>[])])}catch(x){box.replaceChildren(el('div',{class:'err'},x.message));return}
     const n=d.items.length;
     const cnt=s=>d.items.filter(r=>(r.status||'new')===s).length;
     const items=flt==='all'?d.items:d.items.filter(r=>(r.status||'new')===flt);
@@ -3592,7 +3611,7 @@ async function ttAccBody(){
       el('div',{style:'display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px'},el('h2',{style:'margin:0'},'Аккаунты ТТ'),el('span',{class:'mut'},n+' '+(n%10===1&&n%100!==11?'аккаунт':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'аккаунта':'аккаунтов')),el('button',{class:'btn',type:'button',onclick:addDialog},'+ Добавить аккаунт')),
       d.key?null:el('div',{class:'err',style:'margin-bottom:12px'},'На сервере нет ключа шифрования CODES_KEY — добавлять аккаунты нельзя.'),
       n?el('div',{class:'tt-flt'},...FLT.map(([k,t])=>el('button',{type:'button',class:flt===k?'on':'',onclick:()=>{flt=k;draw()}},t+(k==='all'?' '+n:' '+cnt(k))))):null,
-      n?(items.length?el('div',{class:'tt-grid'},...items.map(card)):el('div',{class:'card mut'},'Нет аккаунтов с этим статусом.')):el('div',{class:'card mut'},'Аккаунтов пока нет. Нажмите «+ Добавить аккаунт» и вставьте строку, как выдали.'));
+      n?(items.length?el('div',{class:'tt-grid'},...items.map(r=>card(r,staff))):el('div',{class:'card mut'},'Нет аккаунтов с этим статусом.')):el('div',{class:'card mut'},'Аккаунтов пока нет. Нажмите «+ Добавить аккаунт» и вставьте строку, как выдали.'));
   };
   await draw();
   return box;
