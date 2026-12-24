@@ -191,18 +191,20 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
     return { v: r.v ? decrypt(r.v) : '' };
   });
 
-  // Код TikTok из почты: ждём новое письмо до ~45 сек (если последнее старше 2 минут), иначе отдаём последнее найденное
-  app.post<{ Params: { id: string } }>('/tt/accounts/:id/code', pre, async (req, reply) => {
+  // Код TikTok из почты: по умолчанию одна быстрая проверка (код показывается сразу). С ?wait=1 ждём новое письмо
+  // до ~30 сек, если последнее старше 2 минут — для случая «запросил код в TikTok и жду, пока письмо придёт».
+  app.post<{ Params: { id: string }; Querystring: { wait?: string } }>('/tt/accounts/:id/code', pre, async (req, reply) => {
     const id = Number(req.params.id);
     const a = (await db.query('SELECT email FROM tt_accounts WHERE id = $1', [id])).rows[0];
     if (!a) return reply.code(404).send({ error: 'Аккаунт не найден' });
-    const from = Date.now() - 120_000, until = Date.now() + 45_000;
+    const from = Date.now() - 120_000, until = Date.now() + 30_000;
+    const wait = req.query.wait === '1';
     let last: Awaited<ReturnType<typeof latestCode>> = null;
     try {
       for (;;) {
         last = await latestCode(id, a.email);
-        if ((last && last.at.getTime() >= from) || Date.now() > until) break;
-        await sleep(6000);
+        if (!wait || (last && last.at.getTime() >= from) || Date.now() > until) break;
+        await sleep(5000);
       }
     } catch (e) { return reply.code(422).send({ error: (e as Error).message }); }
     if (!last) return reply.code(404).send({ error: 'Писем с кодом от TikTok в почте нет. Запросите код в TikTok и нажмите ещё раз' });

@@ -3507,16 +3507,17 @@ async function ttAccBody(){
   const row=(k,v,title,get)=>el('div',{class:'tt-row'},el('span',{class:'tt-k'},k),el('span',{class:'tt-v'},v),cpBtn(title,get));
   const card=r=>{
     const codeBox=el('div',{});
-    const showCode=(code,at,fresh)=>codeBox.replaceChildren(el('div',{class:'tt-code'},
-      el('div',{},el('div',{class:'mut sm'},'Код TikTok · пришёл '+fmtT(at)+(fresh===false?' · новых писем нет':'')),el('button',{type:'button',class:'tt-num',title:'Скопировать код',onclick:()=>copy(code,'Код')},code.slice(0,3)+' '+code.slice(3))),
-      el('div',{style:'display:flex;flex-direction:column;gap:6px;margin-left:auto'},cpBtn('Код',async()=>code),el('button',{type:'button',class:'tt-cp',title:'Проверить почту ещё раз','aria-label':'Проверить почту ещё раз',onclick:get},'↻'))));
+    const showCode=(code,at,fresh)=>codeBox.replaceChildren(el('div',{},el('div',{class:'tt-code'},
+      el('div',{},el('div',{class:'mut sm'},'Код TikTok · пришёл '+fmtT(at)+(fresh===false?' · нового письма нет':'')),el('button',{type:'button',class:'tt-num',title:'Скопировать код',onclick:()=>copy(code,'Код')},code.slice(0,3)+' '+code.slice(3))),
+      el('div',{style:'display:flex;flex-direction:column;gap:6px;margin-left:auto'},cpBtn('Код',async()=>code),el('button',{type:'button',class:'tt-cp',title:'Проверить почту ещё раз','aria-label':'Проверить почту ещё раз',onclick:()=>get(false)},'↻'))),
+      fresh===false?el('button',{type:'button',class:'btn o tt-get',style:'margin-top:8px',onclick:()=>get(true)},'⏳ Ждать новое письмо'):null));
     const btn=el('button',{type:'button',class:'btn o tt-get'},'✉ Получить код из почты');
-    const get=async()=>{
-      codeBox.replaceChildren(el('button',{type:'button',class:'btn o tt-get',disabled:true},'⏳ Ищу письмо от TikTok…'));
-      try{const x=await api('/tt/accounts/'+r.id+'/code',{method:'POST',body:{}});r.last_code=x.code;r.last_code_at=x.at;showCode(x.code,x.at,x.fresh);if(x.fresh)copy(x.code,'Код')}
+    const get=async(wait)=>{
+      codeBox.replaceChildren(el('button',{type:'button',class:'btn o tt-get',disabled:true},wait?'⏳ Жду новое письмо от TikTok…':'⏳ Проверяю почту…'));
+      try{const x=await api('/tt/accounts/'+r.id+'/code'+(wait?'?wait=1':''),{method:'POST',body:{}});r.last_code=x.code;r.last_code_at=x.at;showCode(x.code,x.at,x.fresh);if(x.fresh)copy(x.code,'Код')}
       catch(x){codeBox.replaceChildren(el('div',{class:'err',style:'margin-top:10px'},x.message),btn)}};
-    btn.onclick=get;
-    if(r.last_code&&Date.now()-new Date(r.last_code_at)<15*60000)showCode(r.last_code,r.last_code_at);else codeBox.replaceChildren(btn);
+    btn.onclick=()=>get(false);
+    if(r.last_code&&Date.now()-new Date(r.last_code_at)<15*60000)showCode(r.last_code,r.last_code_at,false);else codeBox.replaceChildren(btn);
     return el('div',{class:'tt-card'},
       el('div',{class:'tt-hd'},el('div',{class:'tt-av'},(r.login||r.email||'T')[0].toUpperCase()),
         el('div',{style:'min-width:0'},el('div',{class:'tt-n'},r.login||r.email),el('div',{class:'mut sm'},'добавлен '+fmtT(r.created_at).slice(0,5))),
