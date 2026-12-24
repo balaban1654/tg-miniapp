@@ -243,6 +243,8 @@ const SHOP_EN: Record<string, string> = {
   'Разбор сделок с трейдером, 15 мин': 'Trade review with a trader, 15 min', 'Кешбэк $25 на счёт': '$25 cashback to your account',
   'VIP-чат на месяц': 'VIP chat for a month', 'Худи Hunter AI': 'Hunter AI hoodie', 'Колесо фортуны': 'Wheel of Fortune',
   'Крутите колесо и забирайте подарки': 'Spin the wheel and win prizes',
+  'Кешбэк на баланс Pocket Option': 'Cashback to your Pocket Option balance',
+  'После обмена в течении 30 минут средства будут зачислены на ваш аккаунт Pocket Option привязанный к боту.': 'Within 30 minutes after the exchange, the money will be credited to your Pocket Option account linked to the bot.',
   'Разбор 15 минут': '15 min review', 'VIP-чат месяц': 'VIP chat 1 month', '24 часа без паузы': '24 h no wait', 'Без выигрыша': 'No prize',
 };
 // «Кешбэк $50» и подобное переводится само
