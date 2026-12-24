@@ -843,6 +843,7 @@ function shopBuy(it,d){
  * Демо — те же шансы, считается на экране: токены не списываются, подарки не выдаются. LIVE — только настоящие выигрыши.
  */
 async function openWheel(id){
+  clearTimeout(phTimer); // подсказка «Это ваш профиль» не должна вылезать поверх колеса — покажется после закрытия
   let d=await api('/points/wheel/'+id);
   const T=(ru,en)=>document.documentElement.lang==='en'?en:ru;
   const tk=n=>T(tokS(n),hpN(n)+(n===1?' token':' tokens'));
@@ -921,7 +922,6 @@ async function openWheel(id){
   const ov=el('div',{class:'wf',role:'dialog','aria-modal':'true','aria-label':d.name},el('div',{class:'wf-in'},
     el('div',{class:'wf-hd'},el('button',{type:'button',class:'wf-bk','aria-label':T('Назад','Back'),onclick:close},'‹'),el('b',{},T(d.name,d.name==='Колесо фортуны'?'Wheel of Fortune':d.name)),el('button',{type:'button',class:'wf-bk i','aria-label':T('Подарки и шансы','Prizes and odds'),onclick:info},'i')),
     live,el('div',{class:'wf-slog'},T('Крути и забирай ','Spin and win '),el('em',{},T('подарки','prizes'))),stage,spinB,rest,demoB));
-  clearTimeout(phTimer); // подсказка «Это ваш профиль» не должна вылезать поверх колеса — покажется после закрытия
   document.body.append(ov);drawAll();
   try{tg.BackButton.show();tg.BackButton.onClick(close)}catch{}
   const poll=setInterval(refresh,30000);
@@ -2672,7 +2672,7 @@ function welcomeTeam(demo){
 }
 /** Подсказка «Это ваш профиль» у аватарки: один раз всем. Экран затемнён, пока не нажмут ✕, «Открыть» или саму аватарку */
 function profileHint(){
-  if(me.profileHint||VIEW_AS||tab==='profile'||document.querySelector('.ph-hole,.tr-hole,.wt-ov'))return;
+  if(me.profileHint||VIEW_AS||tab==='profile'||document.querySelector('.ph-hole,.tr-hole,.wt-ov,.wf'))return;
   // Пока идёт заставка загрузки — ждём, подсказка появляется только после неё
   if(document.getElementById('splash')){clearTimeout(phTimer);phTimer=setTimeout(profileHint,700);return}
   const av=document.querySelector('.hd .avb');if(!av)return;
