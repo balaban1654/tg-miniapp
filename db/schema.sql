@@ -1507,3 +1507,24 @@ CREATE TABLE IF NOT EXISTS tt_proxies (
   created_by  INT,
   created_at  TIMESTAMPTZ DEFAULT now()
 );
+
+-- Баланс клиента в $ (24.12): рефералы + денежные призы колеса (points_spins.usd) − выводы и обмены (referral_payouts)
+ALTER TABLE points_spins ADD COLUMN IF NOT EXISTS usd NUMERIC(12,2) NOT NULL DEFAULT 0;
+-- Бесплатный прокрут раз в 24 часа: free у прокрута — был бесплатным, free у колеса — включён ли
+ALTER TABLE points_spins ADD COLUMN IF NOT EXISTS free BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE points_items ADD COLUMN IF NOT EXISTS free BOOLEAN NOT NULL DEFAULT true;
+-- Токены за друга с первым депозитом (вместе с $): ставка и сколько начислено; за прежних друзей не начисляются
+ALTER TABLE connect_settings ADD COLUMN IF NOT EXISTS ref_tok INT NOT NULL DEFAULT 30;
+ALTER TABLE referral_rewards ADD COLUMN IF NOT EXISTS tokens INT NOT NULL DEFAULT 0;
+-- Промокоды магазина: клиент вводит код в Mini App и получает токены, каждый код — один раз на клиента
+CREATE TABLE IF NOT EXISTS promo_codes (
+  id SERIAL PRIMARY KEY, code TEXT NOT NULL UNIQUE, tokens INT NOT NULL CHECK (tokens > 0),
+  max_uses INT, expires_at TIMESTAMPTZ, active BOOLEAN NOT NULL DEFAULT true, note TEXT NOT NULL DEFAULT '',
+  created_by INT, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS promo_uses (
+  code_id INT NOT NULL REFERENCES promo_codes(id) ON DELETE CASCADE, tg_id BIGINT NOT NULL, tokens INT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (code_id, tg_id));
+CREATE INDEX IF NOT EXISTS promo_uses_tg ON promo_uses (tg_id);
+-- Разово: минимальный вывод $25 (решение владельца 24.12); дальше меняется в Подключение → Рефералы
+UPDATE connect_settings SET ref_min_payout = 25 WHERE NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'min_payout_25');
+INSERT INTO app_settings (key, value) VALUES ('min_payout_25', '1') ON CONFLICT (key) DO NOTHING;

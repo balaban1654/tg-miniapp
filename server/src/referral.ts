@@ -1,3 +1,4 @@
+import { moneyLock } from './moneylock.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { db } from './db.js';
 import { config } from './config.js';
@@ -10,10 +11,11 @@ type Need = (...roles: Role[]) => (req: FastifyRequest, reply: FastifyReply) => 
 /** Ставки по умолчанию: пригласившему за друга с первым депозитом и трейдеру (бонусом в зарплату). Меняются в Подключение → Рефералы */
 export const REF_LEAD_USD = 5;
 export const REF_STAFF_USD = 3;
-export const REF_MIN_PAYOUT = 50;
-export async function refRates(): Promise<{ lead: number; staff: number; minPayout: number }> {
-  const r = (await db.query('SELECT ref_lead::float AS lead, ref_staff::float AS staff, ref_min_payout::float AS min FROM connect_settings WHERE id = 1')).rows[0];
-  return { lead: r && r.lead >= 0 ? Number(r.lead) : REF_LEAD_USD, staff: r && r.staff >= 0 ? Number(r.staff) : REF_STAFF_USD, minPayout: r && r.min >= 0 ? Number(r.min) : REF_MIN_PAYOUT };
+export const REF_MIN_PAYOUT = 25;
+export const REF_TOK = 30;
+export async function refRates(): Promise<{ lead: number; staff: number; minPayout: number; tok: number }> {
+  const r = (await db.query('SELECT ref_lead::float AS lead, ref_staff::float AS staff, ref_min_payout::float AS min, ref_tok AS tok FROM connect_settings WHERE id = 1')).rows[0];
+  return { lead: r && r.lead >= 0 ? Number(r.lead) : REF_LEAD_USD, staff: r && r.staff >= 0 ? Number(r.staff) : REF_STAFF_USD, minPayout: r && r.min >= 0 ? Number(r.min) : REF_MIN_PAYOUT, tok: r && r.tok >= 0 ? Number(r.tok) : REF_TOK };
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -68,8 +70,8 @@ export async function accrueReferral(tgId: number | string): Promise<void> {
   const rate = await refRates();
   const staffPay = !test && d.owner_id && d.owner_role !== 'admin' && rate.staff > 0 ? rate.staff : 0;
   const ins = await db.query(
-    `INSERT INTO referral_rewards (tg_id, referrer_id, owner_id, lead_amount, staff_amount) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (tg_id) DO NOTHING RETURNING tg_id`,
-    [d.tg_id, d.referrer_id, d.owner_id, rate.lead, staffPay],
+    `INSERT INTO referral_rewards (tg_id, referrer_id, owner_id, lead_amount, staff_amount, tokens) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (tg_id) DO NOTHING RETURNING tg_id`,
+    [d.tg_id, d.referrer_id, d.owner_id, rate.lead, staffPay, rate.tok],
   );
   if (!ins.rowCount) return;
   if (staffPay) {
@@ -83,9 +85,11 @@ export async function accrueReferral(tgId: number | string): Promise<void> {
   }
   const refEn = (await db.query('SELECT lang FROM leads WHERE tg_id = $1', [d.referrer_id])).rows[0]?.lang === 'en';
   const friend = d.first_name || (d.username ? '@' + d.username : refEn ? 'Your friend' : 'Ваш друг');
+  const { pointsOpen, tokW } = await import('./points.js'); // здесь, а не вверху: points.ts сам берёт баланс отсюда
+  const tok = rate.tok > 0 && (await pointsOpen()) ? rate.tok : 0; // магазин ещё закрыт — про токены не пишем, но они начислены
   if (rate.lead > 0) await deliver(String(d.referrer_id), refEn
-    ? `🎉 ${friend} made their first deposit via your link. **${usd(rate.lead).replace(',', '.')}** has been added to your referral balance.`
-    : `🎉 ${friend} сделал первый депозит по вашей ссылке. На реферальный баланс начислено **${usd(rate.lead)}**.`).catch(() => {});
+    ? `🎉 ${friend} made their first deposit via your link. **${usd(rate.lead).replace(',', '.')}**${tok ? ` and **${tok} tokens**` : ''} added to your balance.`
+    : `🎉 ${friend} сделал первый депозит по вашей ссылке. На ваш баланс начислено **${usd(rate.lead)}**${tok ? ` и **${tok} ${tokW(tok)}**` : ''}.`).catch(() => {});
 }
 
 /** Владельца лида-реферала сменили (вручную, «Взять», раздача): ставка трейдеру переходит к новому владельцу.
@@ -122,11 +126,11 @@ export async function syncRefRewardsAll(): Promise<void> {
   for (const r of rows) await syncRefReward(r.tg_id).catch((e) => console.warn('ref sync', r.tg_id, e));
 }
 
-/** Заработок клиентов на рефералах за период (даты по Киеву): начислено, выплачено, и по каждому пригласившему.
+/** Заработок клиентов за период — рефералы и денежные призы колеса (won) (даты по Киеву): начислено, выплачено, и по каждому пригласившему.
  *  Тестовые аккаунты не считаются. Ставка трейдеру сюда не входит: она в зарплате стримера («Доп.») */
 export async function refLeadPay(from: string, to: string): Promise<{
-  earned: number; paid: number; n: number;
-  rows: { tg_id: string; name: string; invited: number; connected: number; earned: number; paid: number; balance: number }[];
+  earned: number; won: number; paid: number; n: number;
+  rows: { tg_id: string; name: string; invited: number; connected: number; earned: number; won: number; paid: number; balance: number }[];
   debt: { owed: number; requested: number; requests: number; ready: number; minPayout: number };
 }> {
   const K = `AT TIME ZONE 'Europe/Kyiv'`;
@@ -142,24 +146,30 @@ export async function refLeadPay(from: string, to: string): Promise<{
      pay AS (
        SELECT p.tg_id AS rid, sum(p.amount)::float AS paid FROM referral_payouts p JOIN leads r ON r.tg_id = p.tg_id
         WHERE p.status = 'paid' AND p.method <> 'points' AND ${notTest('r')} AND (p.decided_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
-     ids AS (SELECT rid FROM inv UNION SELECT rid FROM earn UNION SELECT rid FROM pay)
+     win AS (
+       SELECT w.tg_id AS rid, sum(w.usd)::float AS won FROM points_spins w JOIN leads r ON r.tg_id = w.tg_id
+        WHERE w.usd > 0 AND ${notTest('r')} AND (w.created_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
+     ids AS (SELECT rid FROM inv UNION SELECT rid FROM earn UNION SELECT rid FROM pay UNION SELECT rid FROM win)
      SELECT ids.rid::text AS tg_id, coalesce(r.first_name, CASE WHEN r.username IS NOT NULL THEN '@' || r.username END, ids.rid::text) AS name,
-            coalesce(inv.invited, 0) AS invited, coalesce(earn.connected, 0) AS connected, coalesce(earn.earned, 0) AS earned, coalesce(pay.paid, 0) AS paid,
+            coalesce(inv.invited, 0) AS invited, coalesce(earn.connected, 0) AS connected, coalesce(earn.earned, 0) + coalesce(win.won, 0) AS earned, coalesce(win.won, 0) AS won, coalesce(pay.paid, 0) AS paid,
             ((SELECT coalesce(sum(lead_amount), 0) FROM referral_rewards WHERE referrer_id = ids.rid)
+             + (SELECT coalesce(sum(usd), 0) FROM points_spins WHERE tg_id = ids.rid)
              - (SELECT coalesce(sum(amount), 0) FROM referral_payouts WHERE tg_id = ids.rid AND status IN ('paid','pending')))::float AS balance
-       FROM ids JOIN leads r ON r.tg_id = ids.rid LEFT JOIN inv ON inv.rid = ids.rid LEFT JOIN earn ON earn.rid = ids.rid LEFT JOIN pay ON pay.rid = ids.rid
+       FROM ids JOIN leads r ON r.tg_id = ids.rid LEFT JOIN inv ON inv.rid = ids.rid LEFT JOIN earn ON earn.rid = ids.rid LEFT JOIN pay ON pay.rid = ids.rid LEFT JOIN win ON win.rid = ids.rid
       ORDER BY earned DESC, connected DESC, invited DESC, name`,
     [from, to],
   )).rows;
-  const earned = r2(rows.reduce((a, x) => a + x.earned, 0)), paid = r2(rows.reduce((a, x) => a + x.paid, 0));
+  const earned = r2(rows.reduce((a, x) => a + x.earned, 0)), paid = r2(rows.reduce((a, x) => a + x.paid, 0)), won = r2(rows.reduce((a, x) => a + x.won, 0));
   // Долг клиентам за рефералов на сегодня — за всё время, переходит из месяца в месяц, пока не выплачен:
   // начислено минус выплачено; из него уже запрошено (заявки ждут); у скольких клиентов набралось на вывод (от минимальной суммы)
   const { minPayout } = await refRates();
   const d = (await db.query(
     `WITH b AS (
-       SELECT w.referrer_id AS rid, sum(w.lead_amount)::float AS earned FROM referral_rewards w
-         JOIN leads d ON d.tg_id = w.tg_id JOIN leads r ON r.tg_id = w.referrer_id
-        WHERE ${notTest('d')} AND ${notTest('r')} GROUP BY 1),
+       SELECT rid, sum(a)::float AS earned FROM (
+         SELECT w.referrer_id AS rid, w.lead_amount AS a FROM referral_rewards w
+           JOIN leads d ON d.tg_id = w.tg_id JOIN leads r ON r.tg_id = w.referrer_id WHERE ${notTest('d')} AND ${notTest('r')}
+         UNION ALL
+         SELECT w.tg_id, w.usd FROM points_spins w JOIN leads r ON r.tg_id = w.tg_id WHERE w.usd > 0 AND ${notTest('r')}) u GROUP BY 1),
      p AS (SELECT tg_id AS rid, sum(amount) FILTER (WHERE status = 'paid')::float AS paid, sum(amount) FILTER (WHERE status = 'pending')::float AS pend,
                   count(*) FILTER (WHERE status = 'pending')::int AS reqs FROM referral_payouts GROUP BY 1)
      SELECT coalesce(sum(greatest(0, b.earned - coalesce(p.paid, 0))), 0)::float AS owed, coalesce(sum(p.pend), 0)::float AS requested,
@@ -168,15 +178,16 @@ export async function refLeadPay(from: string, to: string): Promise<{
        FROM b LEFT JOIN p ON p.rid = b.rid`,
     [minPayout],
   )).rows[0];
-  return { earned, paid, n: rows.reduce((a, x) => a + x.connected, 0), rows,
+  return { earned, won, paid, n: rows.reduce((a, x) => a + x.connected, 0), rows,
     debt: { owed: r2(d.owed), requested: r2(d.requested), requests: d.requests, ready: d.ready, minPayout } };
 }
 
-/** Баланс пригласившего: начислено минус выплаченное и ждущее выплаты */
-async function balanceOf(tgId: number) {
+/** Баланс клиента в $: рефералы (earned) + денежные призы колеса (won) минус выплаченное, обменянное и ждущее выплаты */
+export async function balanceOf(tgId: number) {
   const e = Number((await db.query(`SELECT coalesce(sum(lead_amount), 0)::float AS s FROM referral_rewards WHERE referrer_id = $1`, [tgId])).rows[0].s);
   const p = (await db.query(`SELECT coalesce(sum(amount) FILTER (WHERE status = 'paid'), 0)::float AS paid, coalesce(sum(amount) FILTER (WHERE status = 'pending'), 0)::float AS pending FROM referral_payouts WHERE tg_id = $1`, [tgId])).rows[0];
-  return { earned: r2(e), paid: r2(p.paid), pending: r2(p.pending), balance: r2(e - p.paid - p.pending) };
+  const w = Number((await db.query(`SELECT coalesce(sum(usd), 0)::float AS s FROM points_spins WHERE tg_id = $1`, [tgId])).rows[0].s);
+  return { earned: r2(e), won: r2(w), paid: r2(p.paid), pending: r2(p.pending), balance: r2(e + w - p.paid - p.pending) };
 }
 
 const BEP20_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -187,7 +198,7 @@ export async function referralAppRoutes(app: FastifyInstance, auth: (req: Fastif
     const tgId = req.tg!.id;
     const friends = (
       await db.query(
-        `SELECT d.first_name, d.username, d.created_at, w.lead_amount::float AS reward, w.created_at AS rewarded_at
+        `SELECT d.first_name, d.username, d.created_at, w.lead_amount::float AS reward, w.tokens, w.created_at AS rewarded_at
            FROM leads d LEFT JOIN referral_rewards w ON w.tg_id = d.tg_id
           WHERE d.referrer_id = $1 ORDER BY d.created_at DESC LIMIT 200`,
         [tgId],
@@ -196,15 +207,17 @@ export async function referralAppRoutes(app: FastifyInstance, auth: (req: Fastif
     const payouts = (await db.query(`SELECT id, amount::float AS amount, method, wallet, status, reject_reason, created_at, decided_at FROM referral_payouts WHERE tg_id = $1 ORDER BY id DESC LIMIT 50`, [tgId])).rows;
     const pocketId = (await db.query('SELECT trader_id FROM leads WHERE tg_id = $1', [tgId])).rows[0]?.trader_id ?? null;
     const allowed = Boolean((await db.query(`SELECT 1 FROM leads d WHERE d.tg_id = $1 AND ${REF_ALLOWED()}`, [tgId])).rowCount);
+    const rate = await refRates();
     return {
       allowed,
       link: refLink(tgId),
-      perFriend: (await refRates()).lead,
-      minPayout: (await refRates()).minPayout,
+      perFriend: rate.lead,
+      perTok: rate.tok,
+      minPayout: rate.minPayout,
       invited: friends.length,
       deposited: friends.filter((f) => f.reward != null).length,
       ...(await balanceOf(tgId)),
-      friends: friends.map((f) => ({ name: String(f.first_name || (f.username ? '@' + f.username : 'Друг')), at: f.created_at, reward: f.reward, rewardedAt: f.rewarded_at })),
+      friends: friends.map((f) => ({ name: String(f.first_name || (f.username ? '@' + f.username : 'Друг')), at: f.created_at, reward: f.reward, tokens: f.tokens ?? 0, rewardedAt: f.rewarded_at })),
       payouts,
       pocketId,
     };
@@ -224,13 +237,21 @@ export async function referralAppRoutes(app: FastifyInstance, auth: (req: Fastif
     }
     if (method === 'usdt' && !BEP20_RE.test(wallet)) return reply.code(400).send({ error: 'Адрес USDT BEP20 начинается с 0x и содержит 42 символа' });
     if ((await db.query(`SELECT 1 FROM leads d WHERE d.tg_id = $1 AND d.banned_at IS NULL AND ${REF_ALLOWED()}`, [tgId])).rowCount === 0) return reply.code(403).send({ error: 'Выплата недоступна' });
+    if (moneyLock.has(tgId)) return reply.code(409).send({ error: 'Подождите, предыдущая операция ещё идёт' });
+    moneyLock.add(tgId);
+    try {
     if ((await db.query(`SELECT 1 FROM referral_payouts WHERE tg_id = $1 AND status = 'pending'`, [tgId])).rowCount) return reply.code(409).send({ error: 'Заявка уже на рассмотрении. Дождитесь выплаты' });
     const { balance } = await balanceOf(tgId);
     if (!(balance > 0)) return reply.code(409).send({ error: 'На балансе пока нет средств' });
     const { minPayout } = await refRates();
     if (balance < minPayout) return reply.code(409).send({ error: `Минимальная сумма вывода ${usd(minPayout)}. Сейчас на балансе ${usd(balance)}` });
-    const r = await db.query(`INSERT INTO referral_payouts (tg_id, amount, method, wallet) VALUES ($1,$2,$3,$4) RETURNING id`, [tgId, balance, method, wallet]);
-    return { ok: true, id: r.rows[0].id, amount: balance };
+    // Сумма по желанию клиента: от минимальной до всего баланса; не указана — весь баланс
+    const amount = b.amount == null || b.amount === '' ? balance : r2(Number(String(b.amount).replace(',', '.')));
+    if (!(amount > 0) || amount < minPayout) return reply.code(400).send({ error: `Минимальная сумма вывода ${usd(minPayout)}` });
+    if (amount > balance) return reply.code(400).send({ error: `На балансе ${usd(balance)}` });
+    const r = await db.query(`INSERT INTO referral_payouts (tg_id, amount, method, wallet) VALUES ($1,$2,$3,$4) RETURNING id`, [tgId, amount, method, wallet]);
+    return { ok: true, id: r.rows[0].id, amount };
+    } finally { moneyLock.delete(tgId); }
   });
 }
 
@@ -269,21 +290,23 @@ export async function referralOfficeRoutes(app: FastifyInstance, h: { need: Need
       await db.query(
         `SELECT d.tg_id, ${name('d')} AS friend_name, d.username, d.created_at, d.referrer_id, ${name('r')} AS referrer_name, s.name AS owner_name,
                 (SELECT min(e.created_at) FROM events e WHERE e.tg_id = d.tg_id AND e.type = 'ftd') AS ftd_at,
-                w.lead_amount::float AS lead_amount, w.staff_amount::float AS staff_amount
+                w.lead_amount::float AS lead_amount, w.staff_amount::float AS staff_amount, w.tokens
            FROM leads d JOIN leads r ON r.tg_id = d.referrer_id LEFT JOIN staff s ON s.id = d.owner_id LEFT JOIN referral_rewards w ON w.tg_id = d.tg_id
           WHERE d.referrer_id IS NOT NULL AND d.removed_at IS NULL AND ${teamOf(me)} ORDER BY d.created_at DESC LIMIT 2000`,
       )
     ).rows;
     const rate = await refRates();
-    return { perFriend: rate.lead, perStaff: rate.staff, minPayout: rate.minPayout, invited, payouts, rewards, all, canEdit: !tl };
+    return { perFriend: rate.lead, perStaff: rate.staff, perTok: rate.tok, minPayout: rate.minPayout, invited, payouts, rewards, all, canEdit: !tl };
   });
 
   app.put('/referral/settings', { preHandler: admin }, async (req, reply) => {
     const b = (req.body ?? {}) as Record<string, unknown>;
     const lead = Math.round(Number(b.lead) * 100) / 100, staff = Math.round(Number(b.staff) * 100) / 100, min = Math.round(Number(b.minPayout) * 100) / 100;
     if (!(lead >= 0 && lead <= 1000 && staff >= 0 && staff <= 1000)) return reply.code(400).send({ error: 'Суммы от $0 до $1000' });
+    const tok = b.tok == null ? (await refRates()).tok : Math.round(Number(b.tok));
+    if (!(tok >= 0 && tok <= 100000)) return reply.code(400).send({ error: 'Токенов за друга — от 0 до 100 000' });
     if (!(min >= 0 && min <= 10000)) return reply.code(400).send({ error: 'Минимальный вывод от $0 до $10 000' });
-    await db.query('UPDATE connect_settings SET ref_lead = $1, ref_staff = $2, ref_min_payout = $3 WHERE id = 1', [lead, staff, min]);
+    await db.query('UPDATE connect_settings SET ref_lead = $1, ref_staff = $2, ref_min_payout = $3, ref_tok = $4 WHERE id = 1', [lead, staff, min, tok]);
     // Уже начисленное за друзей в незакрытых месяцах - по новым ставкам (клиенту на баланс и трейдеру в зарплату); закрытые месяцы как были
     const openW = `NOT EXISTS (SELECT 1 FROM month_closes c WHERE c.period = to_char(w.created_at AT TIME ZONE 'Europe/Kyiv', 'YYYY-MM'))`;
     const rl = await db.query(`UPDATE referral_rewards w SET lead_amount = $1 WHERE w.lead_amount > 0 AND w.lead_amount <> $1 AND ${openW}`, [lead]);
@@ -316,11 +339,11 @@ export async function referralOfficeRoutes(app: FastifyInstance, h: { need: Need
     const sum = en ? usd(r.amount).replace(',', '.') : usd(r.amount);
     const text = en
       ? action === 'paid'
-        ? `✅ Your referral payout of **${sum}** has been sent to ${where}.`
-        : `Your referral payout request for ${sum} was rejected: ${reason}. The amount is back on your balance.`
+        ? `✅ Your payout of **${sum}** has been sent to ${where}.`
+        : `Your payout request for ${sum} was rejected: ${reason}. The amount is back on your balance.`
       : action === 'paid'
-        ? `✅ Реферальная выплата **${sum}** отправлена на ${where}.`
-        : `Заявка на реферальную выплату ${sum} отклонена: ${reason}. Сумма вернулась на баланс.`;
+        ? `✅ Выплата **${sum}** отправлена на ${where}.`
+        : `Заявка на выплату ${sum} отклонена: ${reason}. Сумма вернулась на баланс.`;
     await deliver(String(r.tg_id), text).catch(() => {});
     return { ok: true };
   });

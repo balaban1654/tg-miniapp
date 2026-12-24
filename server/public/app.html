@@ -347,6 +347,7 @@ svg{max-width:100%}
 .hp-rt{display:grid;border:1px solid var(--line);border-radius:14px;overflow:hidden}.hp-rr{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .8fr .9fr;gap:6px;padding:10px 12px;border-top:1px solid var(--line);font-size:13px;align-items:center}.hp-rr:first-child{border-top:0}.hp-rr.hp-rh{font-size:11px;color:var(--mut);background:var(--bg2)}.hp-rr.on{background:var(--card2);box-shadow:inset 3px 0 0 var(--acc)}.hp-rr>span:not(:first-child){text-align:right}
 .hp-h{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.hp-h:first-of-type{border-top:0}.hp-h .p{font-family:var(--fm);font-weight:700;color:var(--ok);flex:none}.hp-h .m{color:var(--bad)}
 /* Колесо фортуны — всегда тёмное, в любой теме */
+html[data-theme=light] .wf{--bg:#0d0817;--bg2:#150d26;--card:#1c1233;--card2:#251847;--line:#34255c;--fg:#f1ebff;--mut:#a89cc8;--acc:#9b5cff;--acc2:#c9a6ff;--acc3:#6a2fe0;--ok:#3ddc97;--warn:#ffb84d;color-scheme:dark}
 .wf{padding-top:env(safe-area-inset-top,0px);position:fixed;inset:0;z-index:70;overflow:auto;color:#f1ebff;background:radial-gradient(90% 55% at 50% 46%,#3a1d86 0,#1a0d3a 55%,#0d0817 100%) #0d0817}
 .wf-in{width:min(420px,100%);margin:0 auto;padding:10px 12px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow:hidden}
 .wf button{font-family:var(--fb);cursor:pointer}.wf button:disabled{cursor:default}
@@ -364,7 +365,14 @@ svg{max-width:100%}
 .wf-demo{justify-self:center;border:1px solid #6a4bc0;background:#251847;color:#f1ebff;border-radius:20px;padding:8px 10px 8px 15px;font-weight:700;font-size:13px}.wf-demo:disabled{opacity:.5}.wf-demo span{background:#ffd268;color:#2b1700;font-size:10.5px;border-radius:10px;padding:4px 9px;margin-left:8px}
 .wf-pop{position:fixed;inset:0;z-index:2;background:#07040fa8;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0px));overflow:hidden}.wf-win{position:relative;width:min(388px,100%);max-height:88vh;overflow:auto;box-sizing:border-box;background:#1c1233;border:1px solid #e9b949;border-radius:26px;padding:20px 20px 16px;text-align:center;box-shadow:0 0 50px #ff6f8f33;display:grid;gap:8px}
 .wf-win h3{font:800 22px/1.25 var(--fd)}.wf-win p{margin:0;font-size:13.5px;line-height:1.45;color:#a89cc8}.wf-wi{font-size:52px;line-height:1.1}.wf-wi svg{width:60px;height:60px}.wf-wt{color:#c9a6ff;font-weight:600;font-size:14px}.wf-lnk{background:none;border:0;padding:10px;font-weight:700;font-size:14px;color:#c9a6ff}
-.wf-win .wf-spin{width:100%;min-height:52px;font-size:17px}.wf-win .wf-pr{font-size:15px}.wf-odds{display:grid;text-align:left;font-size:13.5px}.wf-odds>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #34255c}.wf-odds>div:first-child{border-top:0}.wf-odds b{color:#ffd268;flex:none}
+.wf-win .wf-spin{width:100%;min-height:52px;font-size:17px}.wf-win .wf-pr{font-size:15px}.wf-sb{display:grid;justify-items:center;gap:2px}.wf-sb.lg>span{font-size:16.5px;white-space:nowrap;line-height:1.4}.wf-sb>span{display:flex;align-items:center;gap:10px}.wf-sb small{font:700 11.5px var(--fb);opacity:.75;font-variant-numeric:tabular-nums}
+.wf-ru{text-align:left;gap:12px;padding-bottom:16px}.wf-ru h3{text-align:center}.wf-ru h4{font:800 15px var(--fd);margin:4px 0 0;color:#ffd268}.wf-r{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;font-size:13.5px;line-height:1.45;color:#c9bde8}.wf-r>i{width:28px;height:28px;border-radius:50%;background:#2c1a5a;border:1px solid #6a4bc0;display:grid;place-items:center;font:800 13px var(--fd);color:#ffd268}.wf-r>div{display:grid;gap:8px;align-content:start}.wf-r b{color:#f1ebff}.wf-r .card{margin:0}.wf-soon{justify-self:start;background:#ffb84d22;color:#ffb84d;border-radius:20px;padding:3px 10px;font-size:11.5px;font-weight:700}.wf-r .wf-lnk{justify-self:start;padding:0;text-align:left;font-size:13.5px}
+.wf-pz{display:flex;flex-wrap:wrap;gap:7px}.wf-pz span{display:inline-flex;align-items:center;gap:6px;background:#2c1a5a;border:1px solid #5a3fa5;border-radius:12px;padding:7px 10px;font-size:13px;font-weight:600;color:#f1ebff}.wf-pz .tok-ico{padding:0;border:0;background:none}.wf-pz svg{width:16px;height:16px}.wf-ru p{text-align:left}
+.pb-box{margin-left:auto;flex:none;display:grid;gap:3px;justify-items:end;text-align:right;background:none;border:0;padding:0;color:var(--fg);font:inherit;cursor:pointer}.pb-box>span{display:inline-flex;align-items:center;gap:6px;font:800 16px var(--fd);font-variant-numeric:tabular-nums}.pb-box .u{color:var(--ok)}.pb-box em{font:600 12px var(--fb);color:var(--acc2);white-space:nowrap}
+.pf-pref{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px;margin-top:2px}.pf-pref>div{display:flex;align-items:center;gap:8px}
+.bl-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.bl-two .btn:disabled{opacity:.5}
+.pm-row{display:flex;gap:8px}.pm-row input{flex:1;min-width:0;text-transform:uppercase}.pm-row input::placeholder{text-transform:none}.pm-row .btn{width:auto;flex:none;padding:0 16px}
+.wf-odds{display:grid;text-align:left;font-size:13.5px}.wf-odds>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #34255c}.wf-odds>div:first-child{border-top:0}.wf-odds b{color:#ffd268;flex:none}
 .rv-sheet{position:fixed;inset:0;z-index:80;background:rgba(5,3,10,.7);display:flex;align-items:flex-end;justify-content:center}
 .rv-form{width:min(520px,100%);background:var(--bg2);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;max-height:92vh;overflow:auto}
 .rv-form h3{font-size:17px}
@@ -735,6 +743,10 @@ const hpN=n=>Math.round(n).toLocaleString('ru-RU');
 const plW=(n,a,b,c)=>{const m=Math.abs(n)%100,k=m%10;return m>10&&m<20?c:k===1?a:k>=2&&k<=4?b:c};
 const tokW=n=>plW(n,'токен','токена','токенов'),ptsW=n=>plW(n,'поинт','поинта','поинтов');
 const tokS=n=>hpN(n)+' '+tokW(n),ptsS=n=>hpN(n)+' '+ptsW(n);
+// Новые экраны (баланс, правила колеса) переводим на месте; usdS — сумма в $
+const TL=(ru,en)=>document.documentElement.lang==='en'?en:ru;
+const tkL=n=>TL(tokS(n),hpN(n)+(Math.abs(n)===1?' token':' tokens'));
+const usdS=v=>(v<0?'−':'')+'$'+String(Math.round(Math.abs(v)*100)/100).replace('.',TL(',','.'));
 const multS=m=>'×'+String(m).replace('.',',');
 async function viewShop(){
   const d=await api('/points');
@@ -748,12 +760,15 @@ async function viewShop(){
     el('div',{class:'hp-bar'},el('i',{style:'width:'+pct+'%'})),
     el('div',{class:'sm'},nx?'Ещё '+ptsS(nx.from-d.pts)+' до ранга «'+nx.name+'»: кешбэк '+String(nx.cash).replace('.',',')+'% и '+multS(nx.mult)+'.':'Вы на вершине — все бонусы открыты.'),
     el('button',{class:'btn o',type:'button',onclick:()=>shopInfo(d)},'Подробнее: поинты, токены и ранги'));
-  // Реферальный баланс можно обменять на токены по курсу из Office
-  const ex=d.ref?el('div',{class:'card',style:'display:grid;gap:10px'},
-    el('div',{class:'row'},el('div',{},el('b',{},'Реферальный баланс → токены'),el('div',{class:'sm'},'Курс: 1 $ = '+String(d.ref.rate).replace('.',',')+' '+tokW(d.ref.rate))),el('b',{class:'mono',style:'color:var(--acc2)'},'$'+String(d.ref.usd).replace('.',','))),
-    el('button',{class:'btn o',type:'button',disabled:VIEW_AS||!d.ref.tok?'':null,onclick:async()=>{
-      if(!confirm('Обменять $'+d.ref.usd+' реферального баланса на '+tokS(d.ref.tok)+'? Вывести эти деньги потом будет нельзя.'))return;
-      try{await api('/points/exchange',{method:'POST',body:{usd:d.ref.usd}});toast('Готово: +'+tokS(d.ref.tok));render()}catch(x){toast(x.message)}}},'Обменять на '+tokS(d.ref.tok))):null;
+  // Баланс $ (рефералы и призы колеса) можно обменять на токены — на странице «Баланс»
+  const ex=d.ref?el('div',{class:'card row'},el('div',{},el('b',{},TL('Баланс $','Balance $')),el('div',{class:'sm'},TL('Можно обменять на токены','Can be exchanged for tokens'))),
+    el('button',{class:'btn o',type:'button',style:'width:auto',onclick:()=>go('balance')},usdS(d.ref.usd)+' ›')):null;
+  // Промокод: токены сразу на баланс
+  const pin=el('input',{class:'rf-in',id:'promoIn',maxlength:'30',autocomplete:'off',autocapitalize:'characters',spellcheck:'false',placeholder:TL('Введите промокод','Enter a promo code'),'aria-label':TL('Промокод','Promo code')}),
+    perr=el('div',{class:'sm',role:'alert',style:'color:var(--bad)'}),pbtn=el('button',{class:'btn',type:'submit',disabled:VIEW_AS?'':null},TL('Активировать','Redeem'));
+  const promo=el('form',{class:'card',style:'display:grid;gap:10px',onsubmit:async e=>{e.preventDefault();if(pbtn.disabled)return;perr.textContent='';pbtn.disabled=true;
+    try{const r=await api('/points/promo',{method:'POST',body:{code:pin.value}});toast(TL('Промокод принят: +'+tokS(r.tokens),'Promo code accepted: +'+r.tokens+' tokens'));render()}catch(x){perr.textContent=x.message;pbtn.disabled=false}}},
+    el('b',{},'🎟 '+TL('Промокод','Promo code')),el('div',{class:'pm-row'},pin,pbtn),perr);
   const rk=i=>R[Math.min(i,R.length-1)];
   // Карточки товаров одного размера: описание — по «i» справа сверху, внизу «Обменять · N 🪙»
   const items=el('div',{class:'hp-grid'},...d.items.map(it=>{
@@ -764,14 +779,14 @@ async function viewShop(){
     if(desc)desc.addEventListener('click',()=>{desc.hidden=true;info.classList.remove('on')});
     const many=it.opts&&it.opts.length>1;
     card.append(info||'',el('div',{class:'hp-top'},el('span',{class:'e'},lock?'🔒':it.icon),el('span',{class:'hp-pr'},many?el('span',{class:'ot'},'от'):'',el('b',{},hpN(it.price)),tokIco())),el('b',{},it.name),
-      lock?el('span',{class:'lkt'},'С ранга «'+rk(it.rank).name+'»'):many?el('span',{class:'sm'},it.opts.length+' '+(it.opts.length<5?'варианта':'вариантов')):it.kind==='wheel'?el('span',{class:'sm'},'за один прокрут'):el('span'),
+      lock?el('span',{class:'lkt'},'С ранга «'+rk(it.rank).name+'»'):many?el('span',{class:'sm'},it.opts.length+' '+(it.opts.length<5?'варианта':'вариантов')):it.kind==='wheel'?el('span',{class:'sm'},it.free?TL('1 прокрут в день бесплатно','1 free spin a day'):'за один прокрут'):el('span'),
       el('button',{type:'button',class:'hp-buy',onclick:()=>it.kind==='wheel'?openWheel(it.id).catch(x=>toast(x.message)):shopBuy(it,d)},'Обменять'),
       desc||'');
     return card;
   }));
   shell('Магазин',el('div',{class:'stack',style:'display:grid;gap:12px'},
     me.points?null:el('div',{class:'card sm',style:'border-color:var(--warn)'},'Видно только админам — клиенты магазин пока не видят.'),
-    hero,ex,
+    hero,ex,promo,
     el('h3',{style:'font-size:15px'},'Магазин'),items));
 }
 // История начислений и покупок — внизу окна «Подробнее»
@@ -848,8 +863,11 @@ async function openWheel(id){
   let d=await api('/points/wheel/'+id);
   const T=(ru,en)=>document.documentElement.lang==='en'?en:ru;
   const tk=n=>T(tokS(n),hpN(n)+(n===1?' token':' tokens'));
-  const nm=p=>p.type==='tok'?'+'+tk(p.n):p.type==='none'?T('Без выигрыша','No prize'):p.name;
-  const pct=v=>String(v).replace('.',T(',','.'))+'%';
+  const nm=p=>p.type==='tok'?'+'+tk(p.n):p.type==='usd'?T('Кешбэк ','Cashback ')+usdS(p.n):p.type==='none'?T('Без выигрыша','No prize'):p.name;
+  // Бесплатный прокрут раз в 24 часа: сколько осталось — от сервера, дальше считаем сами
+  let freeAt=0;const setFree=()=>{freeAt=Date.now()+(d.freeLeft||0)};setFree();
+  const freeMs=()=>Math.max(0,freeAt-Date.now()),isFree=()=>d.free&&freeMs()===0;
+  const hms=()=>{const t=Math.ceil(freeMs()/1000),z=n=>String(n).padStart(2,'0');return z(Math.floor(t/3600))+':'+z(Math.floor(t%3600/60))+':'+z(t%60)};
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   let rot=0,busy=false,closed=false,order=[],timer=null,pending=null;
@@ -865,13 +883,13 @@ async function openWheel(id){
     order.forEach((x,i)=>{const p=d.prizes[x];o+='<g transform="rotate('+(i*st)+' 170 170)" text-anchor="middle" fill="'+(p.color==='gold'?'#2b1700':'#fff')+'">';
       if(p.type==='tok'){const s='+'+p.n;o+='<text x="170" y="56" font-weight="800" font-size="'+Math.min(23,wAt(112)*.85/(s.length*.62)).toFixed(1)+'">'+s+'</text><g transform="translate(160 62)">'+tokIco().innerHTML.replace('width="18" height="18"','width="20" height="20"')+'</g>'}
       else if(p.type==='none')o+='<text x="170" y="56" font-weight="700" font-size="'+Math.min(13,wAt(112)*.85/3.4).toFixed(1)+'" fill="#b9a9e6">'+T('Пусто','Empty')+'</text>';
-      else{const l=two(p.short||p.name.slice(0,24)),f=Math.max(6,Math.min(13,wAt(l.length>1?80:92)*.86/(Math.max(...l.map(s=>s.length))*.66)));
+      else{const l=two(p.short||nm(p).slice(0,24)),f=Math.max(6,Math.min(13,wAt(l.length>1?80:92)*.86/(Math.max(...l.map(s=>s.length))*.66)));
         o+='<text x="170" y="58" font-size="'+Math.min(25,wAt(120)*.6).toFixed(1)+'">'+esc(p.icon)+'</text>'+l.map((s,k)=>'<text x="170" y="'+(75+k*(f+1)).toFixed(1)+'" font-weight="'+(k?700:800)+'" font-size="'+f.toFixed(1)+'">'+esc(s)+'</text>').join('')}
       o+='</g>'});
     return svgEl(o+'</svg>')};
   const rim=()=>{let o='<svg viewBox="0 0 340 340" class="wf-rim" aria-hidden="true"><defs><linearGradient id="wf-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0bd"/><stop offset=".5" stop-color="#c98a1c"/><stop offset="1" stop-color="#ffe7a0"/></linearGradient></defs><circle cx="170" cy="170" r="165.5" fill="none" stroke="url(#wf-rim)" stroke-width="4"/><circle cx="170" cy="170" r="157.5" fill="none" stroke="#150a30" stroke-width="13"/><circle cx="170" cy="170" r="151" fill="none" stroke="url(#wf-rim)" stroke-width="2.5"/>';
     for(let b=0;b<30;b++){const[x,y]=pt(b*12,157.5).split(' ');o+='<circle cx="'+x+'" cy="'+y+'" r="2.7" class="wf-b'+(b%2)+'"/>'}return svgEl(o+'</svg>')};
-  const close=next=>{if(closed)return;closed=true;wfClose=null;clearInterval(poll);clearTimeout(timer);try{tg.BackButton.hide();tg.BackButton.offClick(close)}catch{}ov.remove();if(pending)toast(pending);if(typeof next==='string')tab=next;render()};
+  const close=next=>{if(closed)return;closed=true;wfClose=null;clearInterval(poll);clearInterval(tick);clearTimeout(timer);try{tg.BackButton.hide();tg.BackButton.offClick(close)}catch{}ov.remove();if(pending)toast(pending);if(typeof next==='string')tab=next;render()};
   const live=el('div'),stage=el('div',{class:'wf-wr'}),spinB=el('button',{type:'button',class:'wf-spin',onclick:()=>spin(false)}),rest=el('div',{class:'wf-rest'}),
     demoB=el('button',{type:'button',class:'wf-demo',onclick:()=>spin(true)},'▶ ',T('Попробовать демо','Try the demo'),el('span',{},T('ДЕМО','DEMO')));
   let disc=null;
@@ -880,34 +898,50 @@ async function openWheel(id){
     const tr=el('div',{class:'wf-tr'},one()),box=el('div',{class:'wf-lr'},tr);
     live.append(el('div',{class:'wf-live'},el('span',{class:'wf-lb'},el('i'),'LIVE'),box));
     if(!calm&&tr.scrollWidth>box.clientWidth+4){tr.append(...one());tr.style.animation='wfRun '+Math.max(12,d.live.length*3.5)+'s linear infinite'}};
-  const drawBtn=()=>{const miss=d.price-d.balance;
-    spinB.disabled=busy||!!VIEW_AS||!!d.lock||miss>0;demoB.disabled=busy;
-    spinB.replaceChildren(...(d.lock?[T('Откроется с ранга «','Opens at rank «')+d.lock+'»']:miss>0?[T('Не хватает ','You need ')+tk(miss)+T('',' more')]:[T('Крутить','Spin'),el('span',{class:'wf-pr'},tokIco(),hpN(d.price))]));
+  let left=null,wasFree=false;
+  const drawBtn=()=>{const miss=d.price-d.balance,free=isFree();wasFree=free;
+    spinB.disabled=busy||!!VIEW_AS||(!free&&(!!d.lock||miss>0));demoB.disabled=busy;
+    left=d.free&&!free?el('small',{},T('Бесплатно через ','Free in ')+hms()):null;
+    spinB.replaceChildren(el('span',{class:'wf-sb'+(free||d.lock||miss>0?' lg':'')},el('span',{},free?T('Крутить бесплатно','Spin for free'):d.lock?T('Откроется с ранга «','Opens at rank «')+d.lock+'»':miss>0?T('Не хватает ','You need ')+tk(miss)+T('',' more'):[T('Крутить','Spin'),el('span',{class:'wf-pr'},tokIco(),hpN(d.price))]),left));
     const k=Math.max(0,Math.floor(d.balance/d.price));
     rest.replaceChildren(T('Остаток:','Balance:'),tokIco(),el('b',{},hpN(d.balance)),T(tokW(d.balance),d.balance===1?'token':'tokens')+(d.lock?'':' · '+hpN(k)+' '+T(plW(k,'прокрут','прокрута','прокрутов'),k===1?'spin':'spins')))};
   const drawAll=()=>{arrange();disc=discSvg();rot=0;
     stage.replaceChildren(el('div',{class:'wf-glow'}),disc,rim(),svgEl('<svg class="wf-ptr" viewBox="0 0 38 42" aria-hidden="true"><path d="M19 40L4 13Q3 3 19 3T34 13Z" fill="#ffd45e" stroke="#7a4a05" stroke-width="1.5"/><circle cx="19" cy="14" r="5" fill="#8d5cff" stroke="#fff3c9" stroke-width="1.5"/></svg>'),el('div',{class:'wf-hub'},el('img',{src:'/img/logo-256.webp',alt:''})));
     drawLive();drawBtn()};
-  const info=()=>{const x=()=>sh.remove();const sh=el('div',{class:'wf-pop',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===sh)x()}},el('div',{class:'wf-win'},el('h3',{},T('Подарки и шансы','Prizes and odds')),
-    el('div',{class:'wf-odds'},[...d.prizes].sort((a,b)=>a.p-b.p).map(p=>el('div',{},el('span',{},(p.icon?p.icon+' ':'')+nm(p)),el('b',{},pct(p.p))))),
-    el('p',{},T('Один прокрут — ','One spin costs ')+tk(d.price)+T('. Токены начисляются сразу, остальные подарки выдаёт команда Hunter Team. В демо шансы те же, но токены не списываются и подарки не выдаются.','. Tokens are credited at once, other prizes are handed out by the Hunter Team. The demo uses the same odds, but no tokens are spent and no prizes are given.')),
-    el('button',{type:'button',class:'wf-spin',onclick:x},T('Понятно','Got it'))));ov.append(sh)};
+  // «i» — правила: как получить ещё прокруты и какие призы (без процентов — решение владельца)
+  const info=()=>{const x=()=>sh.remove();
+    const row=(n,...b)=>el('div',{class:'wf-r'},el('i',{},String(n)),el('div',{},...b));
+    const worth=p=>p.type==='usd'?1e6+p.n:p.type==='item'?1e3:p.n,seen=new Set();
+    const list=[...d.prizes].filter(p=>p.type!=='none'&&!seen.has(nm(p))&&seen.add(nm(p))).sort((a,b)=>worth(b)-worth(a));
+    const sh=el('div',{class:'wf-pop',role:'dialog','aria-modal':'true','aria-label':T('Правила колеса фортуны','Wheel of Fortune rules'),onclick:e=>{if(e.target===sh)x()}},el('div',{class:'wf-win wf-ru'},
+      el('h3',{},T('Правила колеса фортуны','Wheel of Fortune rules')),
+      el('h4',{},T('Как получить дополнительные прокруты?','How to get more spins?')),
+      row(1,el('b',{},T('Пригласите друга','Invite a friend')),refTile()),
+      row(2,el('b',{},T('Выполняйте задания','Complete tasks')),el('span',{},T('За каждое задание — токены.','Tokens for every task.')),el('span',{class:'wf-soon'},T('Скоро','Coming soon'))),
+      d.free?row(3,el('b',{},T('1 бесплатный прокрут каждый день','1 free spin every day')),el('span',{},T('Раз в 24 часа. Сколько осталось до следующего — на кнопке «Крутить».','Once every 24 hours. The time left is shown on the “Spin” button.'))):null,
+      row(d.free?4:3,el('b',{},T('Промокоды','Promo codes')),el('span',{},T('Иногда мы раздаём промокоды. Введите код в магазине — токены начислятся сразу.','Sometimes we give out promo codes. Enter one in the shop and the tokens are credited at once.')),
+        el('button',{type:'button',class:'wf-lnk',onclick:()=>{close('shop');let n=0;const t=setInterval(()=>{const i=document.getElementById('promoIn');if(i){i.scrollIntoView({block:'center'});i.focus()}if(i||++n>40)clearInterval(t)},100)}},T('Ввести промокод ›','Enter a promo code ›'))),
+      el('h4',{},T('Призы в колесе','Prizes on the wheel')),
+      el('div',{class:'wf-pz'},list.map(p=>el('span',{'data-raw':''},p.type==='tok'?tokIco():el('i',{style:'font-style:normal'},p.icon),nm(p)))),
+      list.some(p=>p.type==='usd')?el('p',{},T('Денежные призы копятся на балансе в профиле. Вывести их на счёт Pocket Option можно от ','Cash prizes add up on the balance in your profile. You can withdraw them to your Pocket Option account from ')+usdS(d.minPayout)+'.'):null,
+      el('p',{},T('Токены начисляются сразу','Tokens are credited at once')+(list.some(p=>p.type==='item')?T(', остальные призы выдаёт команда Hunter Team',', other prizes are handed out by the Hunter Team'):'')+T('. Один прокрут — ','. One spin costs ')+tk(d.price)+T('. На колесе есть и секторы без выигрыша. В демо токены не списываются и призы не выдаются.','. The wheel also has sectors with no prize. In the demo no tokens are spent and no prizes are given.')),
+      el('button',{type:'button',class:'wf-spin',onclick:x},T('Понятно','Got it'))));ov.append(sh)};
   const result=(p,demo,auto)=>{const x=()=>sh.remove(),no=p.type==='none';
-    const again=demo||(!d.lock&&d.balance>=d.price);
+    const again=demo||isFree()||(!d.lock&&d.balance>=d.price);
     const conf=no||demo||calm?null:el('div',{class:'wt-conf','aria-hidden':'true'},Array.from({length:36},(_,i)=>el('i',{style:'left:'+Math.random()*100+'%;background:'+['#3ddc97','#c9a6ff','#ffc24d','#9b5cff','#ff6f8f'][i%5]+';animation-delay:'+(Math.random()*2).toFixed(2)+'s;animation-duration:'+(2.6+Math.random()*2).toFixed(2)+'s'})));
     const ico=el('div',{class:'wf-wi'},no?'🍀':p.type==='tok'?tokIco():p.icon);
     const sh=el('div',{class:'wf-pop',role:'dialog','aria-modal':'true'},conf,el('div',{class:'wf-win'},ico,
       el('div',{class:'wf-wt'},demo?T('Демо — подарок не выдаётся','Demo — no prize is given'):no?T('В этот раз пусто','Nothing this time'):T('Вы выиграли!','You won!')),
       el('h3',{},no?T('Повезёт в следующий раз','Better luck next time'):nm(p)),
-      demo||no?null:el('p',{},p.type==='tok'?T('Токены уже на вашем балансе.','The tokens are already on your balance.'):auto?T('Выигрыш записан в истории магазина.','The prize is in your shop history.'):T('Подарок уже у команды Hunter Team. Напишем вам в бота, как только всё будет готово.','The Hunter Team has your prize request. We will message you in the bot when it is ready.')),
-      again?el('button',{type:'button',class:'wf-spin',onclick:()=>{x();spin(demo)}},demo?T('Крутить демо ещё','Spin the demo again'):T('Крутить ещё','Spin again'),demo?null:el('span',{class:'wf-pr'},tokIco(),hpN(d.price))):null,
+      demo||no?null:el('p',{},p.type==='tok'?T('Токены уже на вашем балансе.','The tokens are already on your balance.'):p.type==='usd'?T('Деньги уже на балансе в профиле. Вывести можно от ','The money is already on the balance in your profile. You can withdraw from ')+usdS(d.minPayout)+'.':auto?T('Выигрыш записан в истории магазина.','The prize is in your shop history.'):T('Подарок уже у команды Hunter Team. Напишем вам в бота, как только всё будет готово.','The Hunter Team has your prize request. We will message you in the bot when it is ready.')),
+      again?el('button',{type:'button',class:'wf-spin',onclick:()=>{x();spin(demo)}},demo?T('Крутить демо ещё','Spin the demo again'):T('Крутить ещё','Spin again'),demo||isFree()?null:el('span',{class:'wf-pr'},tokIco(),hpN(d.price))):null,
       el('button',{type:'button',class:'wf-lnk',onclick:x},demo||no?T('Закрыть','Close'):T('Забрать и закрыть','Take it and close'))));
     ov.append(sh)};
   const spin=async demo=>{if(busy)return;busy=true;drawBtn();
-    let i,r=null;
+    let i,r=null;const free=!demo&&isFree();
     if(demo){let v=Math.random()*d.prizes.reduce((a,p)=>a+p.p,0);i=0;while(i<d.prizes.length-1&&v>=d.prizes[i].p)v-=d.prizes[i++].p}
-    else try{r=await api('/points/wheel/'+id+'/spin',{method:'POST',body:{ver:d.ver}});i=r.i;d.balance-=d.price}
-    catch(x){toast(x.message);try{const f=await api('/points/wheel/'+id);if(!closed){d=f;busy=false;drawAll()}}catch{busy=false;if(!closed)drawBtn()}return}
+    else try{r=await api('/points/wheel/'+id+'/spin',{method:'POST',body:{ver:d.ver,free}});i=r.i;if(!free)d.balance-=d.price;d.freeLeft=r.freeLeft;setFree();balCache=null}
+    catch(x){toast(x.message);try{const f=await api('/points/wheel/'+id);if(!closed){d=f;setFree();busy=false;drawAll()}}catch{busy=false;if(!closed)drawBtn()}return}
     const p=d.prizes[i],st=360/d.prizes.length;
     if(r)pending=p.type==='none'?T('Колесо: без выигрыша','Wheel: no prize'):T('Выигрыш: ','You won: ')+nm(p);
     if(closed){if(pending)toast(pending);return}
@@ -919,8 +953,8 @@ async function openWheel(id){
     timer=setTimeout(()=>{stage.classList.remove('run');busy=false;pending=null;if(r)d.balance=r.balance;drawBtn();result(p,demo,r&&r.auto);
       try{if(p.type!=='none')tg.HapticFeedback.notificationOccurred('success')}catch{}if(r)refresh()},calm?300:5300);
   };
-  const refresh=async()=>{try{const f=await api('/points/wheel/'+id);if(closed||busy)return;if(f.ver!==d.ver||f.lock!==d.lock){d=f;drawAll()}else{const l=JSON.stringify(f.live)!==JSON.stringify(d.live);d=f;if(l)drawLive();drawBtn()}}catch{}};
-  const infoB=el('button',{type:'button',class:'wf-bk','aria-label':T('Подарки и шансы','Prizes and odds'),onclick:info},'i');
+  const refresh=async()=>{try{const f=await api('/points/wheel/'+id);if(closed||busy)return;if(f.ver!==d.ver||f.lock!==d.lock||f.free!==d.free){d=f;setFree();drawAll()}else{const l=JSON.stringify(f.live)!==JSON.stringify(d.live);d=f;setFree();if(l)drawLive();drawBtn()}}catch{}};
+  const infoB=el('button',{type:'button',class:'wf-bk','aria-label':T('Правила колеса','Wheel rules'),onclick:info},'i');
   const ov=el('div',{class:'wf',role:'dialog','aria-modal':'true','aria-label':d.name},live,el('div',{class:'wf-in'},
     el('div',{class:'wf-slog'},T('Крути и забирай ','Spin and win '),el('em',{},T('подарки','prizes')),infoB),stage,spinB,rest,demoB));
   // Нижнее меню остаётся на экране: через него и уходят с колеса (плюс «Назад» в Telegram)
@@ -928,6 +962,8 @@ async function openWheel(id){
   document.body.append(ov);drawAll();
   try{tg.BackButton.show();tg.BackButton.onClick(close)}catch{}
   wfClose=close;const poll=setInterval(refresh,30000);
+  // Таймер бесплатного прокрута на кнопке
+  const tick=setInterval(()=>{if(!d.free)return;if(isFree()!==wasFree)return drawBtn();if(left)left.textContent=T('Бесплатно через ','Free in ')+hms()},1000);
 }
 
 async function render(){
@@ -940,6 +976,7 @@ async function render(){
     else if(tab==='shop')await viewShop();
     else if(tab==='profile')viewProfile();
     else if(tab==='referral')viewReferral();
+    else if(tab==='balance')await viewBalance();
   }catch(e){shell('Hunter AI',el('div',{class:'card err'},e.message))}
 }
 
@@ -2408,7 +2445,7 @@ function prefBox(){
   const cur=()=>prefGet('pref_lang','ru');
   const chip='background:var(--card2);color:var(--fg);border:1px solid var(--line);border-radius:9px;height:28px;padding:0 9px;font:700 12px var(--fd);cursor:pointer;display:inline-flex;align-items:center;gap:5px;outline:none;-webkit-tap-highlight-color:transparent';
   const lbl=el('span',{},'');
-  const menu=el('div',{style:'position:absolute;right:0;top:32px;z-index:20;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:4px;display:none;min-width:110px;box-shadow:0 10px 30px #0008'});
+  const menu=el('div',{style:'position:absolute;left:0;top:32px;z-index:20;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:4px;display:none;min-width:110px;box-shadow:0 10px 30px #0008'});
   const paint=()=>{lbl.textContent=(LANGS.find(x=>x[0]===cur())||LANGS[0])[1];
     menu.replaceChildren(...LANGS.map(([v,t])=>el('button',{type:'button',style:'display:block;width:100%;text-align:left;background:'+(v===cur()?'var(--acc)':'none')+';color:'+(v===cur()?'#fff':'var(--fg)')+';border:0;border-radius:7px;padding:7px 10px;font:700 12px var(--fd);cursor:pointer;outline:none;white-space:nowrap',onclick:e=>{e.stopPropagation();menu.style.display='none';if(v===cur())return;prefSet('pref_lang',v);me.lang=v;api('/lang',{method:'POST',body:{lang:v}}).catch(()=>{});if(window.__setLang)window.__setLang(v);render()}},v==='ru'?'Русский':'English')))};
   const lang=el('button',{type:'button','aria-label':'Язык',style:chip,onclick:e=>{e.stopPropagation();menu.style.display=menu.style.display==='none'?'block':'none'}},lbl,svgEl('<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'));
@@ -2423,7 +2460,7 @@ function prefBox(){
   theme.addEventListener('click',()=>{const nt=light()?'dark':'light';prefSet('pref_theme',nt);me.theme=nt;api('/theme',{method:'POST',body:{theme:nt}}).catch(()=>{});applyTheme(nt);paintT()});
   paintT();
   const lab=t=>el('span',{class:'sm',style:'white-space:nowrap'},t);
-  return el('div',{style:'margin-left:auto;display:grid;grid-template-columns:auto auto;gap:6px 8px;align-items:center;justify-items:end;flex:none'},lab('Язык:'),el('div',{style:'position:relative'},lang,menu),lab('Тема:'),theme);
+  return el('div',{class:'pf-pref'},el('div',{},lab('Язык:'),el('div',{style:'position:relative'},lang,menu)),el('div',{},lab('Тема:'),theme));
 }
 /** Значок градации (SVG): медаль с лентой, металлическим диском и бликом; у Диаманта просто кристалл */
 function medalSvg(k,size){
@@ -2722,16 +2759,96 @@ function profileTour(force){
   addEventListener('resize',place);
   show();
 }
+/** Баланс в профиле: токены и $ (рефералы + денежные призы колеса), «Подробнее» — страница баланса */
+let balCache=null;
+function balBox(){
+  const b=el('button',{type:'button',class:'pb-box','aria-label':TL('Баланс','Balance'),onclick:()=>go('balance')});
+  const draw=d=>b.replaceChildren(...[!d||d.tok?el('span',{},d?hpN(d.tok.balance):'…',tokIco()):null,el('span',{class:'u'},d?usdS(d.usd.balance):'$…'),el('em',{},TL('Подробнее ›','Details ›'))].filter(Boolean));
+  draw(balCache);
+  api('/balance').then(d=>{balCache=d;if(b.isConnected)draw(d)}).catch(()=>{});
+  return b;
+}
+let balFlt='all';
+// Готовые тексты истории токенов по-английски (комментарии команды и названия товаров остаются как есть)
+const EN_H=[['Обмен $ на токены','Exchanged from $'],['Промокод','Promo code'],['Колесо фортуны · выигрыш','Wheel of Fortune · prize'],['Колесо фортуны · прокрут','Wheel of Fortune · spin'],['За друга','For a friend'],['Начисление за торговлю','Trading cashback'],['Выигрыш: ','Prize: ']];
+/** Полный баланс: $ и токены, вывод, обмен $ на токены, история */
+async function viewBalance(){
+  const back=()=>el('button',{class:'back',type:'button',onclick:()=>go('profile')},'‹ В профиль');
+  if(!balCache)shell(TL('Баланс','Balance'),[el('div',{class:'card sm'},'Загрузка…')]);
+  const d=await api('/balance');balCache=d;
+  if(tab!=='balance')return;
+  const bal=d.usd.balance,minP=Number(d.minPayout||0),pend=d.hist.find(h=>h.kind==='pay'&&h.status==='pending');
+  const num=v=>Math.round(Number(String(v).replace(',','.'))*100)/100;
+  const jump=id=>{const w=document.getElementById(id);if(w)w.scrollIntoView({behavior:'smooth',block:'start'})};
+  const mkErr=()=>el('div',{class:'sm',role:'alert',style:'color:var(--bad)'});
+  const lab=t=>el('div',{class:'sm'},t);
+  // Вывод
+  let method='pocket';
+  const wallet=el('input',{class:'rf-in',autocomplete:'off',spellcheck:'false','aria-label':TL('Куда вывести','Where to withdraw')}),amt=el('input',{class:'rf-in',inputmode:'decimal',autocomplete:'off',value:String(bal>0?bal:''),'aria-label':TL('Сумма вывода, $','Amount, $')});
+  const hint=el('div',{class:'sm'}),err=mkErr(),seg=el('div',{class:'seg'});
+  const drawSeg=()=>{seg.replaceChildren(...[['pocket','Счёт Pocket Option'],['usdt','USDT BEP20']].map(([k,t])=>el('button',{type:'button',class:k===method?'on':'','aria-pressed':String(k===method),onclick:()=>{method=k;drawSeg()}},t)));
+    // Pocket Option: только счёт, привязанный к боту, поменять нельзя
+    const pk=method==='pocket';
+    wallet.placeholder=pk?'Счёт не привязан':'Адрес кошелька 0x…';wallet.value=pk?(d.pocketId||''):'';wallet.readOnly=pk;wallet.style.opacity=pk?'.75':'';err.textContent='';
+    hint.textContent=pk?(d.pocketId?'Зачислим на торговый счёт, привязанный к боту. Другой номер указать нельзя.':'К боту не привязан счёт Pocket Option. Выберите USDT BEP20.'):'Только сеть BNB Smart Chain (BEP20). Перевод в другой сети потеряется.'};
+  drawSeg();
+  const okOut=d.canPayout&&!pend&&bal>0&&bal>=minP&&!VIEW_AS;
+  const send=el('button',{class:'btn',type:'button',disabled:okOut?null:'',onclick:async()=>{err.textContent='';send.disabled=true;
+    try{const r=await api('/referral/payout',{method:'POST',body:{method,wallet:wallet.value.trim(),amount:num(amt.value)}});toast(TL('Заявка на '+usdS(r.amount)+' отправлена','Request for '+usdS(r.amount)+' sent'));render()}catch(x){err.textContent=x.message;send.disabled=false}}},TL('Вывести','Withdraw'));
+  const why=!d.canPayout?TL('Вывод откроется после подключения к боту — когда вы пополните счёт Pocket Option.','Withdrawals open once you are connected — after you top up your Pocket Option account.')
+    :pend?TL('Заявка на '+usdS(-pend.n)+' на рассмотрении. Новую можно отправить после выплаты.','Your request for '+usdS(-pend.n)+' is under review. You can send a new one after it is paid.')
+    :bal<minP?TL('Вывод — от '+usdS(minP)+'. Осталось накопить '+usdS(minP-bal)+'.','Withdrawals start at '+usdS(minP)+'. You need '+usdS(minP-bal)+' more.'):TL('Вывод — от '+usdS(minP)+'.','Withdrawals start at '+usdS(minP)+'.');
+  const out=el('div',{class:'card',id:'blOut',style:'display:grid;gap:10px;scroll-margin-top:70px'},el('b',{style:'font:700 15px var(--fd)'},TL('Вывод средств','Withdrawal')),el('div',{class:'sm'},why),
+    ...(d.canPayout&&!pend&&bal>=minP&&bal>0?[lab(TL('Сумма, $','Amount, $')),amt,seg,wallet,hint,err,send]:[]));
+  // Обмен $ на токены
+  const canEx=d.tok&&d.tok.rate>0;let exch=null;
+  if(canEx){
+    const inp=el('input',{class:'rf-in',inputmode:'decimal',autocomplete:'off',value:String(bal>0?bal:''),'aria-label':TL('Сумма обмена, $','Amount to exchange, $')}),e2=mkErr(),b=el('button',{class:'btn',type:'button'});
+    const toks=()=>Math.floor((num(inp.value)||0)*d.tok.rate+1e-9);
+    const upd=()=>{const n=toks();b.textContent=TL('Обменять на ','Exchange for ')+tkL(n);b.disabled=!!VIEW_AS||!!pend||!(n>0)||num(inp.value)>bal};
+    inp.addEventListener('input',()=>{e2.textContent='';upd()});upd();
+    b.onclick=async()=>{const v=num(inp.value),n=toks();if(!confirm(TL('Обменять '+usdS(v)+' на '+tokS(n)+'? Вывести эти деньги потом будет нельзя.','Exchange '+usdS(v)+' for '+n+' tokens? You will not be able to withdraw this money.')))return;b.disabled=true;
+      try{await api('/points/exchange',{method:'POST',body:{usd:v}});toast(TL('Готово: +'+tokS(n),'Done: +'+n+' tokens'));render()}catch(x){e2.textContent=x.message;upd()}};
+    exch=el('div',{class:'card',id:'blEx',style:'display:grid;gap:10px;scroll-margin-top:70px'},el('b',{style:'font:700 15px var(--fd)'},TL('Обменять $ на токены','Exchange $ for tokens')),
+      el('div',{class:'sm'},TL('Курс: 1 $ = '+String(d.tok.rate).replace('.',',')+' '+tokW(d.tok.rate)+'. Обменянное нельзя вывести деньгами.','Rate: $1 = '+d.tok.rate+' token(s). Exchanged money cannot be withdrawn.')),
+      ...(pend?[el('div',{class:'sm'},TL('Обмен откроется, когда заявка на вывод будет обработана.','Exchange opens once your withdrawal request is processed.'))]:bal>0?[lab(TL('Сумма, $','Amount, $')),inp,e2,b]:[el('div',{class:'sm'},TL('На балансе $ пока пусто.','Your $ balance is empty.'))]));
+  }
+  // История
+  const ST={pending:[TL('на рассмотрении','under review'),'var(--warn)'],paid:[TL('выплачено','paid'),'var(--ok)'],rejected:[TL('отклонено','rejected'),'var(--bad)']};
+  const all=[...d.hist.map(h=>({at:h.at,k:'usd',n:h.n,
+      t:h.kind==='ref'?TL('За друга','For a friend')+(h.name?': '+h.name:''):h.kind==='win'?TL('Колесо фортуны','Wheel of Fortune'):h.method==='points'?TL('Обмен на токены','Exchanged for tokens'):TL('Вывод · ','Withdrawal · ')+(h.method==='usdt'?'USDT BEP20':'Pocket Option'),
+      st:h.kind==='pay'&&h.method!=='points'?ST[h.status]:null,why:h.reason})),
+    ...(d.tok?d.tok.hist.map(h=>({at:h.at,k:'tok',n:h.n,t:TL(h.text,EN_H.reduce((a,[r,e])=>a.replace(r,e),h.text))})):[])].sort((a,b)=>new Date(b.at)-new Date(a.at));
+  const hist=el('div',{class:'card',style:'display:grid;gap:0'}),hseg=d.tok?el('div',{class:'seg',style:'grid-template-columns:repeat(3,1fr)'}):null;
+  const drawH=()=>{if(hseg)hseg.replaceChildren(...[['all',TL('Все','All')],['usd','$'],['tok',TL('Токены','Tokens')]].map(([k,t])=>el('button',{type:'button',class:k===balFlt?'on':'','aria-pressed':String(k===balFlt),onclick:()=>{balFlt=k;drawH()}},t)));
+    const l=all.filter(h=>!hseg||balFlt==='all'||h.k===balFlt).slice(0,150);
+    hist.replaceChildren(...(l.length?l.map(h=>{const off=h.st&&h.st===ST.rejected;return el('div',{class:'rf-li'},el('span',{style:'min-width:0'},el('span',{'data-raw':''},h.t),el('span',{class:'sm',style:'display:block'},dmy(h.at)+(h.why?' · '+h.why:''))),
+      el('span',{style:'text-align:right;white-space:nowrap;flex:none'},el('b',{style:'display:inline-flex;align-items:center;gap:5px;color:'+(off?'var(--mut)':h.n<0?'var(--fg)':'var(--ok)')+(off?';text-decoration:line-through':'')},h.k==='usd'?(h.n>0?'+':'')+usdS(h.n):[(h.n>0?'+':'−')+hpN(Math.abs(h.n)),tokIco()]),
+        h.st?el('div',{style:'font-size:11px;color:'+h.st[1]},h.st[0]):null))}):[el('div',{class:'sm',style:'text-align:center;padding:6px'},TL('Пока пусто.','Nothing here yet.'))]))};
+  drawH();
+  shell(TL('Баланс','Balance'),[
+    el('div',{class:'card rf-bal'},
+      el('div',{class:'rf-bal-top'},el('div',{class:'rf-bal-glow'}),
+        el('div',{style:'font-size:12px;opacity:.8'},TL('Баланс $','Balance $')),
+        el('div',{style:'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:4px'},el('b',{class:'rf-bal-sum'},usdS(bal)),
+          el('div',{style:'display:flex;gap:8px;position:relative'},canEx?el('button',{class:'rf-bal-btn',type:'button',style:'background:#ffffff26;color:#fff',onclick:()=>jump('blEx')},TL('Обменять','Exchange')):null,el('button',{class:'rf-bal-btn',type:'button',onclick:()=>jump('blOut')},TL('Вывести','Withdraw'))))),
+      el('div',{class:'rf-bal-st'},...[[usdS(d.usd.earned),TL('за друзей','for friends')],[usdS(d.usd.won),TL('призы колеса','wheel prizes')],[usdS(d.usd.paid),TL('списано','spent')]].map(([v,l])=>el('div',{},el('b',{},v),el('span',{},l))))),
+    d.tok?el('div',{class:'card row'},el('div',{style:'display:flex;align-items:center;gap:12px'},(t=>{const v=t.querySelector('svg');v.setAttribute('width','34');v.setAttribute('height','34');return t})(tokIco()),el('div',{},el('div',{class:'sm'},TL('Токены','Tokens')),el('b',{style:'font:800 22px var(--fd)'},hpN(d.tok.balance)))),
+      el('button',{class:'btn o',type:'button',style:'width:auto',onclick:()=>go('shop')},TL('В магазин','To the shop'))):null,
+    out,exch,
+    el('h3',{style:'font-size:15px'},TL('История','History')),hseg,hist,back()]);
+}
 function viewProfile(){
-  // Одна плитка: фото, имя, язык и тема, затем Telegram ID, Pocket ID и статус, под линией — трейдер
+  // Одна плитка: фото, имя, баланс (токены и $), затем Telegram ID, Pocket ID и статус, под линией — трейдер, под ним язык и тема
   const rows=[['Telegram ID',me.tgId,true],['Pocket ID',me.pocketId||null,true],...(me.leadRole&&me.leadRole!=='lead'&&me.leadRole!=='test'?[['Роль',ROLE_NAME[me.leadRole]||me.leadRole]]:[['Ваш статус',tierInline()]])];
   const copyBtn=v=>el('button',{type:'button','aria-label':'Копировать',title:'Копировать',style:'background:none;border:0;padding:2px;color:var(--mut);cursor:pointer;display:grid;place-items:center',onclick:()=>copyText(v)},svgEl(COPY_ICON));
   shell('Профиль',[el('div',{class:'card',style:'display:grid;grid-template-columns:minmax(0,1fr);gap:10px'},
-      el('div',{class:'row',style:'justify-content:flex-start;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line)'},withPhoto(el('div',{class:'ava'},(me.name||'?').trim().slice(0,1).toUpperCase())),el('div',{style:'min-width:0'},el('b',{style:'font:700 16px var(--fd)'},me.name),el('div',{class:'sm'},me.username?'@'+me.username:'')),prefBox()),
+      el('div',{class:'row',style:'justify-content:flex-start;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line)'},withPhoto(el('div',{class:'ava'},(me.name||'?').trim().slice(0,1).toUpperCase())),el('div',{style:'min-width:0'},el('b',{style:'font:700 16px var(--fd)'},me.name),el('div',{class:'sm'},me.username?'@'+me.username:'')),balBox()),
       ...rows.filter(([k,v])=>!(k==='Pocket ID'&&!v)).map(([k,v,cp])=>el('div',{class:'row'},el('span',{class:'sm'},k),
         el('span',{style:'display:inline-flex;align-items:center;gap:8px'},cp?hiddenId(v):el('b',{class:'mono'},v instanceof Node?v:String(v)),cp?copyBtn(v):null))),
       // Трейдер — в той же плитке, после статуса, отделён линией
-      el('div',{style:'border-top:1px solid var(--line);padding-top:12px;margin-top:2px'},me.manager?traderBlock():el('div',{class:'row'},el('span',{class:'sm'},'Ваш трейдер'),el('b',{},'не назначен')))),
+      el('div',{style:'border-top:1px solid var(--line);padding-top:12px;margin-top:2px'},me.manager?traderBlock():el('div',{class:'row'},el('span',{class:'sm'},'Ваш трейдер'),el('b',{},'не назначен'))),
+      prefBox()),
     refTile(),
     widgetTile(),
     (setTimeout(()=>{if(tab==='profile')profileTour()},700),null),
@@ -2801,9 +2918,9 @@ function refTile(){
   const box=el('div',{class:'card',style:'display:grid;gap:10px'});
   const draw=d=>box.replaceChildren(
     el('div',{class:'row',style:'gap:10px;align-items:center'},el('b',{style:'font:700 15px var(--fd);min-width:0'},'🎁 Реферальная программа'),el('button',{type:'button',style:'background:none;border:0;color:var(--acc2);font:600 11px var(--fb);cursor:pointer;padding:0;white-space:nowrap;flex:none',onclick:()=>go('referral')},'Подробнее ›')),
-    el('div',{class:'sm'},'Приглашайте друзей и получайте ',el('b',{},'$'+(d?d.perFriend:5)),' за каждого после его первого депозита.'),
+    el('div',{class:'sm'},'Приглашайте друзей и получайте ',el('b',{},'$'+(d?d.perFriend:5)+(shopOn()&&(d?d.perTok:30)?' + '+tkL(d?d.perTok:30):'')),' за каждого после его первого депозита.'),
     d?refLinkRow(d.link):el('div',{class:'rf-url',style:'opacity:.5'},'Загрузка…'),
-    d?el('div',{class:'sm',style:'display:flex;justify-content:space-between'},el('span',{},'Приглашено: '+d.invited),el('span',{},'Баланс: ',el('b',{},'$'+String(d.balance).replace('.',',')))):null);
+    d?el('div',{class:'sm',style:'display:flex;justify-content:space-between'},el('span',{},'Приглашено: '+d.invited),el('span',{},'Заработано: ',el('b',{},usdS(d.earned)))):null);
   draw(refCache);
   api('/referral').then(d=>{refCache=d;if(box.isConnected)draw(d)}).catch(()=>{});
   return box;
@@ -2838,47 +2955,22 @@ async function viewReferral(){
   if(tab!=='referral')return;
   const money=v=>'$'+String(Math.round(v*100)/100).replace('.',',');
   const dt=v=>new Date(v).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
-  const pend=d.payouts.find(p=>p.status==='pending');
-  // Вывод: на торговый счёт Pocket Option (по умолчанию свой Pocket ID) или на кошелёк USDT BEP20
-  let method='pocket';
-  const wallet=el('input',{class:'rf-in',inputmode:'numeric',autocomplete:'off',spellcheck:'false'});
-  const hint=el('div',{class:'sm'});const err=el('div',{class:'sm',role:'alert',style:'color:#ff6b8a'});
-  const seg=el('div',{class:'seg'});
-  const drawSeg=()=>{seg.replaceChildren(...[['pocket','Счёт Pocket Option'],['usdt','USDT BEP20']].map(([k,t])=>el('button',{type:'button',class:k===method?'on':'','aria-pressed':String(k===method),onclick:()=>{method=k;drawSeg()}},t)));
-    // Pocket Option: только счёт, привязанный к боту, поменять нельзя
-    const pk=method==='pocket';
-    wallet.placeholder=pk?'Счёт не привязан':'Адрес кошелька 0x…';wallet.inputMode='text';
-    wallet.value=pk?(d.pocketId||''):'';wallet.readOnly=pk;wallet.style.opacity=pk?'.75':'';err.textContent='';
-    hint.textContent=pk?(d.pocketId?'Зачислим на торговый счёт, привязанный к боту. Другой номер указать нельзя.':'К боту не привязан счёт Pocket Option. Выберите USDT BEP20.'):'Только сеть BNB Smart Chain (BEP20). Перевод в другой сети потеряется.'};
-  drawSeg();
-  const minP=Number(d.minPayout||0),enough=d.balance>0&&d.balance>=minP;
-  const send=el('button',{class:'btn',type:'button',disabled:(enough&&!pend)?null:'',onclick:async()=>{err.textContent='';send.disabled=true;
-    try{const r=await api('/referral/payout',{method:'POST',body:{method,wallet:wallet.value.trim()}});toast('Заявка на '+money(r.amount)+' отправлена');viewReferral()}catch(x){err.textContent=x.message;send.disabled=false}}},'Вывести '+money(d.balance));
-  const ST={pending:['на рассмотрении','#ffb84d'],paid:['выплачено','#3ddc97'],rejected:['отклонено','#ff6b8a']};
   shell('Рефералы',[
-    // Карта баланса: сверху доступно к выводу и кнопка «Вывести» (прокручивает к форме), снизу три цифры через разделители
+    // Сверху общий баланс (вывод, обмен и история — на странице «Баланс»), снизу три цифры через разделители
     el('div',{class:'card rf-bal'},
       el('div',{class:'rf-bal-top'},el('div',{class:'rf-bal-glow'}),
         el('div',{style:'font-size:12px;opacity:.8'},'Доступно к выводу'),
         el('div',{style:'display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:4px'},el('b',{class:'rf-bal-sum'},money(d.balance)),
-          el('button',{class:'rf-bal-btn',type:'button',onclick:()=>{const w=document.getElementById('rfOut');if(w)w.scrollIntoView({behavior:'smooth',block:'start'})}},'Вывести'))),
+          el('button',{class:'rf-bal-btn',type:'button',onclick:()=>go('balance')},'Вывести'))),
       el('div',{class:'rf-bal-st'},...[[String(d.invited),'приглашено'],[String(d.deposited),'подключено'],[money(d.earned),'всего']].map(([v,l])=>el('div',{},el('b',{},v),el('span',{},l))))),
     el('div',{class:'card',style:'display:grid;gap:10px'},el('b',{style:'font:700 15px var(--fd)'},'Ваша ссылка'),refLinkRow(d.link),
       el('div',{class:'sm',style:'display:grid;gap:4px'},
         el('div',{},'1. Отправьте ссылку другу.'),
         el('div',{},'2. Друг запускает бота и подключается.'),
-        el('div',{},'3. После его первого депозита вам ',el('b',{},money(d.perFriend)),' на баланс.'))),
-    el('div',{class:'card',id:'rfOut',style:'display:grid;gap:10px;scroll-margin-top:70px'},el('b',{style:'font:700 15px var(--fd)'},'Вывод средств'),
-      pend?el('div',{class:'sm'},'Заявка на ',el('b',{},money(pend.amount)),' на рассмотрении. Новую можно отправить после выплаты.'):null,
-      // Минимальная сумма вывода
-      !pend&&minP>0?el('div',{class:'sm'},'Минимальная сумма вывода ',el('b',{},money(minP)),'.'):null,
-      seg,wallet,hint,err,send),
-    d.payouts.length?el('div',{class:'card',style:'display:grid;gap:0'},el('b',{style:'font:700 15px var(--fd);margin-bottom:6px'},'История выплат'),
-      ...d.payouts.map(p=>el('div',{class:'rf-li'},el('span',{},dt(p.created_at)+' · '+(p.method==='usdt'?'USDT BEP20':p.method==='points'?'Обмен на Hunter Points':'Pocket Option'),p.status==='rejected'&&p.reject_reason?el('div',{class:'sm'},p.reject_reason):null),
-        el('span',{style:'text-align:right;white-space:nowrap'},el('b',{},money(p.amount)),el('div',{style:'font-size:11px;color:'+ST[p.status][1]},ST[p.status][0]))))):null,
+        el('div',{},'3. После его первого депозита вам ',el('b',{},money(d.perFriend)+(shopOn()&&d.perTok?' + '+tkL(d.perTok):'')),' на баланс.'))),
     el('div',{class:'card',style:'display:grid;gap:0'},el('b',{style:'font:700 15px var(--fd);margin-bottom:6px'},'Ваши друзья'),
       ...(d.friends.length?d.friends.map(f=>el('div',{class:'rf-li'},el('span',{},f.name,el('span',{class:'sm'},' · '+dt(f.at))),
-        f.reward!=null?el('b',{style:'color:#3ddc97'},'+'+money(f.reward)):el('span',{class:'sm'},'ждём депозит'))):[el('div',{class:'sm'},'Пока никого. Отправьте ссылку другу.')])),
+        f.reward!=null?el('b',{style:'color:#3ddc97'},'+'+money(f.reward)+(shopOn()&&f.tokens?' + '+tkL(f.tokens):'')):el('span',{class:'sm'},'ждём депозит'))):[el('div',{class:'sm'},'Пока никого. Отправьте ссылку другу.')])),
     el('button',{class:'back',type:'button',onclick:()=>go('profile')},'‹ В профиль')]);
 }
 

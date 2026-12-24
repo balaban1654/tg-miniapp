@@ -597,7 +597,7 @@ function salPop(d) {
     o += row(s.name, (x ? 'смены и лиды ' + usd(s.range.salary) + ' + ставка «ЗП (команда)» ' + usd(x.salary) : 'начислено') + ' · ' + payTxt(tot, s.range.paid || 0), usd(tot));
   }
   for (var id in TS) if (TS.hasOwnProperty(id)) { var y = TS[id]; o += row(y.name, (RLS[y.role] || y.role) + ' · ставка из «ЗП (команда)» · ' + payTxt(y.salary, y.paid), usd(y.salary)); }
-  if (d.refPay && (d.refPay.earned || d.refPay.paid)) o += row('Оплата за рефералов', 'клиентам · рефералов ' + d.refPay.n + ' · ' + payTxt(d.refPay.earned, d.refPay.paid), usd(d.refPay.earned));
+  if (d.refPay && (d.refPay.earned || d.refPay.paid)) o += row('Рефералы и призы колеса', 'клиентам · рефералов ' + d.refPay.n + ' · ' + payTxt(d.refPay.earned, d.refPay.paid), usd(d.refPay.earned));
   o += '<div class="pl tot"><span>Итого начислено</span><b>' + usd(t.salaries) + '</b></div>';
   if (!d.range.whole) o += '<div class="mut" style="font-size:12px;margin-top:8px">Неполный месяц: зарплата считается пропорционально дням.</div>';
   return o;

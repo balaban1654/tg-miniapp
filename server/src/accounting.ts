@@ -2166,7 +2166,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
       )).rows.map((r: any) => [r.status, r.n])),
       planScope: lead ? 'team' : 'company',
       teamSalaries: teamSal,
-      refPay: refPay ? { earned: refPay.earned, paid: refPay.paid, n: refPay.n } : null,
+      refPay: refPay ? { earned: refPay.earned, won: refPay.won, paid: refPay.paid, n: refPay.n } : null,
       expenses: expRows,
       tasks: {
         pending: out.filter((x) => x.pending).map((x) => ({ id: x.id, name: x.name, n: x.pending })),
