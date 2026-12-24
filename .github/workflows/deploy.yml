@@ -87,14 +87,3 @@ jobs:
           ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
             "cd /opt/hunter && docker compose -f docker-compose.prod.yml logs --since 10m server 2>&1 | grep -E 'Бонус|Правила чатов|Норма дня|Пост ERP|Штраф чат|Удалены' || echo 'строк нет'"
 
-      - name: Разово - свежая копия базы, потом удаление старых копий 21-24.12
-        run: |
-          ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" '
-            set -e
-            /usr/local/bin/hunter-backup
-            NEW=$(ls -t /var/backups/hunter/hunter_*.sql.gz | head -1)
-            echo "Свежая копия: $NEW"; ls -la --block-size=M "$NEW"
-            gzip -t "$NEW"
-            for f in /var/backups/hunter/hunter_2026-12-2[1-4]_0330.sql.gz; do [ -f "$f" ] && [ "$f" != "$NEW" ] && rm -v "$f"; done
-            ls -la --block-size=M /var/backups/hunter
-            df -h / | tail -1'
