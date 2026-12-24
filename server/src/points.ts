@@ -197,11 +197,12 @@ async function wheelOf(tgId: number, id: number) {
   const z = await wheelPrizes(it);
   const s = await pointsSettings();
   const { balance, rank } = sumUp((await ledgers([tgId], s)).get(String(tgId)) ?? [], s);
-  // LIVE — только настоящие выигрыши клиентов (без сотрудников, тестовых и «пусто»)
+  // LIVE — только настоящие выигрыши клиентов (без «пусто»). Прокруты админов и тестовых видят в строке только сами админы — для проверки
+  const adm = !!(await db.query(`SELECT 1 FROM leads WHERE tg_id = $1 AND lead_role = 'admin'`, [tgId])).rowCount;
   const live = (await db.query(
     `SELECT w.prize_name AS prize, w.prize_icon AS icon, w.tokens AS n, d.first_name AS name FROM points_spins w JOIN leads d ON d.tg_id = w.tg_id
-      WHERE w.prize_type <> 'none' AND coalesce(d.lead_role, 'lead') = 'lead' AND d.removed_at IS NULL AND d.banned_at IS NULL
-      ORDER BY w.id DESC LIMIT 20`)).rows
+      WHERE w.prize_type <> 'none' AND ($1 OR coalesce(d.lead_role, 'lead') = 'lead') AND d.removed_at IS NULL AND d.banned_at IS NULL
+      ORDER BY w.id DESC LIMIT 20`, [adm])).rows
     .map((x: any) => ({ icon: x.icon, prize: x.prize, n: x.n, name: (String(x.name ?? '').trim().split(/\s+/)[0] ?? '').replace(/[@./:]/g, '').slice(0, 14) || 'Клиент' }));
   return {
     id: it.id, name: it.name, descr: it.descr, price: it.price, balance, live, ver: wheelVer(it, z),
