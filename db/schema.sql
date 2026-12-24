@@ -1051,6 +1051,16 @@ ALTER TABLE points_adj ADD COLUMN IF NOT EXISTS unit TEXT;
 ALTER TABLE points_orders ADD COLUMN IF NOT EXISTS unit TEXT;
 -- Несколько цен у продукта (24.12): [{label, price, rank}]; пусто — одна цена price/rank. price/rank продукта = наименьшие из вариантов
 ALTER TABLE points_items ADD COLUMN IF NOT EXISTS opts JSONB NOT NULL DEFAULT '[]';
+-- Колесо фортуны: продукт kind = 'wheel', подарки с вероятностями — prizes; каждый прокрут — строка в points_spins
+ALTER TABLE points_items ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'item';
+ALTER TABLE points_items ADD COLUMN IF NOT EXISTS prizes JSONB NOT NULL DEFAULT '[]';
+CREATE TABLE IF NOT EXISTS points_spins (
+  id SERIAL PRIMARY KEY, tg_id BIGINT NOT NULL, item_id INT NOT NULL, price INT NOT NULL, title TEXT NOT NULL,
+  prize_type TEXT NOT NULL, prize_name TEXT NOT NULL, prize_icon TEXT NOT NULL DEFAULT '', tokens INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS points_spins_tg ON points_spins (tg_id);
+ALTER TABLE points_orders ADD COLUMN IF NOT EXISTS spin_id INT;
 -- Ставки реферальной программы (Подключение → Рефералы): сколько пригласившему и сколько трейдеру за друга с первым депозитом
 ALTER TABLE connect_settings ADD COLUMN IF NOT EXISTS ref_lead NUMERIC(12,2) NOT NULL DEFAULT 5;
 ALTER TABLE connect_settings ADD COLUMN IF NOT EXISTS ref_staff NUMERIC(12,2) NOT NULL DEFAULT 3;

@@ -568,7 +568,7 @@ img.tt-av{object-fit:cover}
 .tt-fol-r{flex:none;width:20px;height:20px;border-radius:6px;border:0;background:rgba(139,92,246,.16);color:var(--acc2,#c4b0ff);cursor:pointer;font-size:12px;line-height:1;padding:0}
 .tt-statrow{margin:4px 0 2px}
 .tt-stat{flex:1;min-width:0;text-align:right;text-align-last:right;padding:2px 2px;border:0;background:transparent;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
-.tt-stat.s-new{color:#c4b0ff}.tt-stat.s-warming,.tt-stat.s-warm{color:#ff9f43}.tt-stat.s-assigned,.tt-stat.s-working,.tt-stat.s-work{color:#5be08f}.tt-stat.s-free{color:var(--fg,#ece8f5)}.tt-stat.s-banned{color:#9aa0ab}
+.tt-stat.s-new{color:#c4b0ff}.tt-stat.s-warming,.tt-stat.s-warm{color:#ff9f43}.tt-stat.s-assigned,.tt-stat.s-working,.tt-stat.s-work{color:#5be08f}.wf-t th,.wf-t td{padding:7px 6px!important}.tt-stat.s-free{color:var(--fg,#ece8f5)}.tt-stat.s-banned{color:#9aa0ab}
 .tt-stat option{color:var(--fg,#ece8f5);background:var(--card,#150f22);font-weight:600}
 .tt-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line,#21182f);font-size:13px}.tt-k{flex:none;width:96px;color:var(--mut);font-size:12px}
 .tt-v{flex:1;min-width:0;font-family:ui-monospace,monospace;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2126,7 +2126,7 @@ const shopNum=(v,attrs)=>el('input',{type:'number',min:'0',step:'any',value:Stri
 const shopField=(label,inp,hint)=>el('label',{style:'display:grid;gap:6px;min-width:0'},el('span',{class:'mut sm'},label),inp,hint?el('span',{class:'mut sm'},hint):null);
 // Значки продуктов и рангов — выбор из списка (свой значок, которого нет в списке, остаётся первым пунктом)
 const SHOP_ICONS=[['🤖','Робот'],['🧠','ИИ / мозг'],['⚡','Молния'],['🎯','Цель'],['📈','График вверх'],['📊','Аналитика'],['💹','Рынок'],['🛰','Спутник'],['🔮','Прогноз'],['🦾','Кибер-рука'],['💾','Данные'],['🖥','Терминал'],['🔋','Энергия'],['🧩','Модуль'],['🛡','Защита'],
-  ['🎁','Подарок'],['🎟','Билет'],['🎰','Розыгрыш'],['💸','Кешбэк'],['💵','Доллары'],['💰','Мешок денег'],['🪙','Монета'],['💎','Алмаз'],['👑','Корона'],['🏆','Кубок'],['⭐','Звезда'],['🔥','Огонь'],['🚀','Ракета'],
+  ['🎁','Подарок'],['🎟','Билет'],['🎰','Розыгрыш'],['🎡','Колесо фортуны'],['💸','Кешбэк'],['💵','Доллары'],['💰','Мешок денег'],['🪙','Монета'],['💎','Алмаз'],['👑','Корона'],['🏆','Кубок'],['⭐','Звезда'],['🔥','Огонь'],['🚀','Ракета'],
   ['🧥','Худи'],['👕','Футболка'],['🧢','Кепка'],['☕','Кружка'],['🎧','Наушники'],['📱','Телефон'],['💬','Чат'],['📚','Обучение'],['🎓','Курс'],['🕶','VIP'],
   ['🌱','Новичок'],['🥉','Бронза'],['🥈','Серебро'],['🥇','Золото'],['💠','Платина']];
 const iconSel=(v,onch,attrs)=>{const x=el('select',{style:'font-size:16px',...(attrs||{})},...(SHOP_ICONS.some(([e])=>e===v)||!v?[]:[el('option',{value:v},v+' свой')]),...SHOP_ICONS.map(([e,t])=>el('option',{value:e},e+' '+t)));x.value=v||'🎁';if(onch)x.addEventListener('change',()=>onch(x.value));return x};
@@ -2192,6 +2192,7 @@ async function shopItems(){
     const btn=rs.length>1?el('button',{type:'button',title:'Все ранги',style:'width:18px;height:18px;margin-left:6px;padding:0;border-radius:50%;border:1px solid var(--acc);background:transparent;color:var(--acc2);font:italic 700 11px/1 Georgia,serif;cursor:pointer;vertical-align:1px',onclick:()=>{const o=all.style.display==='none';all.style.display=o?'grid':'none';btn.style.background=o?'var(--acc)':'transparent';btn.style.color=o?'#fff':'var(--acc2)'}},'i'):null;
     return el('td',{title:rs.map(x=>x.r.icon+' '+x.r.name+': ≈ '+usd0(x.v)).join('\n')},el('b',{},'≈ '+usd0(a.v)),el('span',{class:'mut sm'},' '+a.r.name),btn,all)};
   const form=it=>{
+    if(it.kind==='wheel')return wheelForm(it);
     const icon=iconSel(it.icon||'🎁'),name=el('input',{value:it.name||'',maxlength:'80',placeholder:'Название'}),
       descr=el('input',{value:it.descr||'',maxlength:'300',placeholder:'Описание (необязательно)'}),
       auto=el('select',{},el('option',{value:'0'},'Нужно подтверждение'),el('option',{value:'1'},'Автоматически')),
@@ -2223,7 +2224,7 @@ async function shopItems(){
       const body={icon:icon.value,name:name.value,descr:descr.value,price:os[0].price,rank:os[0].rank,opts:os,auto:auto.value==='1',active:active.checked};
       try{if(it.id)await api('/points/items/'+it.id,{method:'PATCH',body});else await api('/points/items',{method:'POST',body});shopEdit=null;toast('Сохранено');render({soft:true})}catch(x){toast(x.message)}};
     return el('div',{class:'card',style:'display:grid;gap:12px;border-color:var(--acc)'},el('b',{},it.id?'Изменить продукт':'Новый продукт'),
-      el('div',{style:'display:flex;gap:12px;flex-wrap:wrap;align-items:end'},shopField('Значок',icon),el('div',{style:'flex:1;min-width:220px'},shopField('Название',name))),
+      el('div',{style:'display:flex;gap:12px;flex-wrap:wrap;align-items:end'},shopField('Тип продукта',kindSel(it,'item')),shopField('Значок',icon),el('div',{style:'flex:1;min-width:220px'},shopField('Название',name))),
       shopField('Описание',descr),
       el('b',{style:'font-size:13px'},'Цена'),optBox,addBtn,
       el('div',{class:'mut sm'},'Несколько цен — клиент по кнопке «Обменять» выбирает вариант; недоступные по рангу или токенам видны, но закрыты.'),
@@ -2231,10 +2232,56 @@ async function shopItems(){
         el('label',{style:'display:flex;gap:8px;align-items:center;cursor:pointer;padding-bottom:10px'},active,'Показывать клиентам')),
       el('div',{style:'display:flex;gap:8px'},el('button',{class:'btn',type:'button',onclick:save},'Сохранить'),el('button',{class:'btn o',type:'button',onclick:()=>{shopEdit=null;render({soft:true})}},'Отмена')));
   };
+  // Колесо фортуны: цена прокрута, подарки (товар магазина, токены, пусто), шанс каждого и цвет сектора
+  const goods=items.filter(x=>x.kind!=='wheel').flatMap(x=>x.opts&&x.opts.length?x.opts.map(o=>({id:x.id,label:o.label,val:o.price,t:x.icon+' '+x.name+' — '+o.label,auto:x.auto,off:!x.active})):[{id:x.id,label:'',val:x.price,t:x.icon+' '+x.name,auto:x.auto,off:!x.active}]);
+  const kindSel=(it,cur)=>{const x=el('select',{disabled:it.id?'':null},el('option',{value:'item'},'Обычный товар'),el('option',{value:'wheel'},'Колесо фортуны'));x.value=cur;x.addEventListener('change',()=>x.closest('.card').replaceWith((x.value==='wheel'?wheelForm:form)({})));return x};
+  const wheelForm=it=>{
+    const icon=iconSel(it.icon||'🎡'),name=el('input',{value:it.name||'Колесо фортуны',maxlength:'80'}),descr=el('input',{value:it.descr||'',maxlength:'300',placeholder:'Описание (необязательно)'}),
+      price=shopNum(it.price||'',{min:'1',step:'1'}),rk=el('select',{},...s.ranks.map((r,i)=>el('option',{value:i},r.icon+' '+r.name))),
+      active=el('input',{type:'checkbox',style:'width:18px;height:18px;margin:0'});
+    rk.value=String(Math.min(it.rank||0,s.ranks.length-1));active.checked=it.id?it.active!==false:false;
+    const list=(it.prizes&&it.prizes.length?it.prizes:[{type:'tok',n:1,p:''},{type:'tok',n:2,p:''},{type:'tok',n:5,p:''},{type:'none',p:''}]).map(z=>({...z}));
+    const box=el('tbody'),sum=el('div',{style:'display:flex;gap:12px;flex-wrap:wrap'});
+    const N=v=>Number(String(v).replace(',','.'))||0,F=v=>String(Math.round(v*100)/100).replace('.',',');
+    const good=z=>goods.find(g=>g.id===z.item_id&&g.label===(z.label||''));
+    const val=z=>z.type==='tok'?N(z.n):z.type==='item'?(good(z)||{val:0}).val:0;
+    const drawSum=()=>{const t=Math.round(list.reduce((a,z)=>a+N(z.p),0)*100)/100,ev=list.reduce((a,z)=>a+N(z.p)*val(z),0)/100,pr=N(price.value),left=pr-ev,ok=t===100;
+      const c=(b,l,col)=>el('div',{style:'flex:1;min-width:190px;background:var(--bg2,transparent);border:1px solid var(--line);border-radius:12px;padding:12px 14px'},el('b',{style:'display:block;font-size:18px'+(col?';color:'+col:'')},b),el('span',{class:'mut sm'},l));
+      sum.replaceChildren(c(F(t)+' %'+(ok?' ✓':''),ok?'Сумма вероятностей':t<100?'Не хватает '+F(100-t)+' % до 100':'Лишние '+F(t-100)+' %',ok?'var(--ok)':'var(--bad)'),c(F(ev)+' ток.','В среднем отдаёте за один прокрут'),
+        c(F(left)+' ток.'+(pr>0?' ('+Math.round(left/pr*100)+' %)':''),left<0?'Отдаёте больше, чем стоит прокрут':'Остаётся вам с прокрута',left<0?'var(--bad)':''))};
+    const COL=[['','Обычный'],['gold','🟡 Золотой'],['red','🔴 Красный'],['green','🟢 Зелёный']];
+    const drawRows=()=>{box.replaceChildren(...list.map((z,i)=>{
+      const type=el('select',{style:'width:112px','aria-label':'Тип подарка'},el('option',{value:'item'},'Товар'),el('option',{value:'tok'},'Токены'),el('option',{value:'none'},'Пусто'));type.value=z.type;
+      type.addEventListener('change',()=>{z.type=type.value;if(z.type==='item'&&!good(z)&&goods[0]){z.item_id=goods[0].id;z.label=goods[0].label}drawRows()});
+      let what;
+      if(z.type==='item'){what=el('select',{style:'width:230px','aria-label':'Товар'},...(good(z)?[]:[el('option',{value:'-1'},'Выберите товар')]),...goods.map((g,k)=>el('option',{value:k},g.t+(g.off?' (скрыт)':''))));what.value=String(goods.indexOf(good(z)));what.addEventListener('change',()=>{const g=goods[Number(what.value)];if(!g)return;z.item_id=g.id;z.label=g.label;drawRows()})}
+      else if(z.type==='tok'){const n=shopNum(z.n||'',{min:'1',step:'1',style:'width:90px','aria-label':'Сколько токенов'});n.addEventListener('input',()=>{z.n=N(n.value);vCell.textContent=val(z)+' ток.';drawSum()});what=el('span',{style:'display:inline-flex;gap:8px;align-items:center'},n,'токенов')}
+      else what=el('span',{class:'mut'},'Без выигрыша');
+      const short=z.type==='item'?el('input',{value:z.short||'',maxlength:'24',placeholder:'как название',style:'width:140px','aria-label':'Подпись на колесе'}):null;if(short)short.addEventListener('input',()=>{z.short=short.value});
+      const col=el('select',{style:'width:142px','aria-label':'Цвет сектора'},...COL.map(([v,t])=>el('option',{value:v},t)));col.value=z.color||'';col.addEventListener('change',()=>{z.color=col.value});
+      const p=shopNum(z.p??'',{min:'0.01',max:'100',step:'0.01',style:'width:84px','aria-label':'Вероятность, %'}),odd=el('span',{class:'mut sm',style:'white-space:nowrap'});
+      const drawOdd=()=>{const v=N(p.value);odd.textContent=v>0?'1 из '+F(Math.round(1000/v)/10):'—'};p.addEventListener('input',()=>{z.p=p.value;drawOdd();drawSum()});drawOdd();
+      const vCell=el('span',{style:'white-space:nowrap'},z.type==='none'?'—':val(z)+' ток.');
+      return el('tr',{},el('td',{},type),el('td',{style:'text-align:left'},what),el('td',{},short||el('span',{class:'mut'},'—')),el('td',{},col),el('td',{style:'white-space:nowrap'},p,' %'),el('td',{},odd),el('td',{},vCell),
+        el('td',{class:'mut sm'},z.type==='item'&&good(z)&&!good(z).auto?'подтверждение':'автоматически'),
+        el('td',{},list.length>4?el('button',{type:'button',class:'btn o s',style:'color:var(--bad)',title:'Убрать подарок',onclick:()=>{list.splice(i,1);drawRows()}},'✕'):null))}));drawSum();addB.disabled=list.length>=16};
+    const addB=el('button',{class:'btn o s',type:'button',style:'justify-self:start',onclick:()=>{list.push({type:'tok',n:1,p:''});drawRows()}},'+ Подарок');
+    price.addEventListener('input',drawSum);drawRows();
+    const save=async()=>{const body={kind:'wheel',icon:icon.value,name:name.value,descr:descr.value,price:price.value,rank:Number(rk.value),active:active.checked,prizes:list.map(z=>({type:z.type,item_id:z.item_id,label:z.label,short:z.short,color:z.color,n:z.n,p:N(z.p)}))};
+      try{if(it.id)await api('/points/items/'+it.id,{method:'PATCH',body});else await api('/points/items',{method:'POST',body});shopEdit=null;toast('Сохранено');render({soft:true})}catch(x){toast(x.message)}};
+    return el('div',{class:'card',style:'display:grid;gap:14px;border-color:var(--acc)'},el('b',{},it.id?'Изменить продукт':'Новый продукт'),
+      el('div',{style:'display:flex;gap:12px;flex-wrap:wrap;align-items:end'},shopField('Тип продукта',kindSel(it,'wheel')),shopField('Значок',icon),el('div',{style:'flex:1;min-width:200px'},shopField('Название',name)),shopField('Цена прокрута, токенов',price),shopField('Крутить можно с ранга',rk)),
+      shopField('Описание',descr),
+      el('div',{class:'mut sm'},'Подарок-товар берётся из «Продуктов» — подойдёт и скрытый: он не продаётся в магазине, но выпадает на колесе. Клиент видит шансы каждого подарка по кнопке «i».'),
+      el('div',{style:'overflow-x:auto'},el('table',{class:'wf-t'},el('thead',{},el('tr',{},...['Тип','Подарок','Подпись на колесе','Цвет сектора','Вероятность','Выпадает','Стоимость','Выдача',''].map(t=>el('th',{},t)))),box)),
+      addB,sum,
+      el('label',{style:'display:flex;gap:8px;align-items:center;cursor:pointer'},active,'Показывать клиентам'),
+      el('div',{style:'display:flex;gap:8px'},el('button',{class:'btn',type:'button',onclick:save},'Сохранить'),el('button',{class:'btn o',type:'button',onclick:()=>{shopEdit=null;render({soft:true})}},'Отмена')));
+  };
   const mv=(it,d)=>api('/points/items/'+it.id,{method:'PATCH',body:{move:d}}).then(()=>render({soft:true})).catch(x=>toast(x.message));
   const rows=items.map((it,i)=>[
     el('td',{style:'white-space:nowrap'},el('button',{class:'btn o s',type:'button',disabled:i?null:'',title:'Выше',onclick:()=>mv(it,'up')},'↑'),' ',el('button',{class:'btn o s',type:'button',disabled:i<items.length-1?null:'',title:'Ниже',onclick:()=>mv(it,'down')},'↓')),
-    el('td',{style:'text-align:left'},el('b',{},it.icon+' '+it.name),it.descr?el('div',{class:'mut sm'},it.descr):null,
+    el('td',{style:'text-align:left'},el('b',{},it.icon+' '+it.name),it.descr?el('div',{class:'mut sm'},it.descr):null,it.kind==='wheel'?el('div',{class:'sm',style:'margin-top:3px'},'Подарков на колесе: '+it.prizes.length+' · цена за прокрут'):null,
       ...(it.opts&&it.opts.length?it.opts.map(o=>el('div',{class:'sm',style:'margin-top:3px'},'• '+o.label+' — ',el('b',{},hpF(o.price)+' ток.'),el('span',{class:'mut'},' · '+rkName(o.rank)+' · комиссии ≈ '+usd0(commNeed(o.price,s.ranks[Math.min(o.rank,s.ranks.length-1)])||0)))):[])),
     td((it.opts&&it.opts.length?'от ':'')+hpF(it.price)+' ток.','n'),commCell(it),td(rkName(it.rank)),
     el('td',{},el('span',{class:'pill '+(it.auto?'p-ok':'p-warn')},it.auto?'автоматически':'подтверждение')),
@@ -2254,7 +2301,7 @@ async function shopRequests(){
   const act=r=>{
     if(r.status!=='new')return el('td',{class:'mut sm'},(r.done_name||(r.auto?'автоматически':''))+(r.done_at?' · '+fmt(r.done_at):'')+(r.answer?' · '+r.answer:''));
     const c=el('td',{style:'white-space:nowrap'});
-    const go=async(action,answer)=>{try{await api('/points/orders/'+r.id+'/decide',{method:'POST',body:{action,answer}});toast(action==='done'?'Выполнено, клиенту ушло сообщение':'Отклонено, токены вернулись клиенту');await refreshShopPend();render({soft:true})}catch(x){toast(x.message)}};
+    const go=async(action,answer)=>{try{await api('/points/orders/'+r.id+'/decide',{method:'POST',body:{action,answer}});toast(action==='done'?'Выполнено, клиенту ушло сообщение':r.spin_id?'Выигрыш отклонён, клиенту ушло сообщение':'Отклонено, токены вернулись клиенту');await refreshShopPend();render({soft:true})}catch(x){toast(x.message)}};
     const ask=(action)=>{const i=el('input',{placeholder:action==='done'?'Сообщение клиенту (необязательно)':'Причина (её увидит клиент)',style:'width:230px'});
       c.replaceChildren(el('span',{style:'display:inline-flex;gap:6px'},i,el('button',{class:'btn s',type:'button',style:action==='done'?'':'background:var(--bad)',onclick:()=>go(action,i.value)},action==='done'?'Выполнено':'Отклонить'),el('button',{class:'btn o s',type:'button',onclick:()=>c.replaceChildren(...btns())},'✕')));i.focus()};
     const btns=()=>[el('button',{class:'btn s',type:'button',onclick:()=>ask('done')},'Выполнено'),' ',el('button',{class:'btn o s',type:'button',style:'color:var(--bad)',onclick:()=>ask('reject')},'Отклонить')];
@@ -2262,7 +2309,7 @@ async function shopRequests(){
   };
   return[flt,table(['Дата','Клиент','Трейдер','Продукт',['Токенов','n'],'Статус',''],rows.map(r=>[td(fmt(r.created_at)),
     el('td',{},el('button',{type:'button',class:'lnk',style:'background:none;border:0;color:var(--acc2);cursor:pointer;font:inherit;padding:0',onclick:()=>openLeadCard(Number(r.tg_id))},r.lead_name),r.username?el('div',{class:'mut sm'},'@'+r.username):null),
-    td(r.owner_name||'—'),td(r.title),td(hpF(r.price),'n'),el('td',{},el('span',{class:'pill '+ST[r.status][1]},ST[r.status][0])),act(r)]),shopReqSt==='new'?'Новых запросов нет':'Пусто')];
+    td(r.owner_name||'—'),td(r.title),r.spin_id?el('td',{class:'sm',style:'text-align:right;color:var(--acc2)'},'🎡 выигрыш'):td(hpF(r.price),'n'),el('td',{},el('span',{class:'pill '+ST[r.status][1]},ST[r.status][0])),act(r)]),shopReqSt==='new'?'Новых запросов нет':'Пусто')];
 }
 async function shopRating(){
   const cur=kyivToday().slice(0,7);
