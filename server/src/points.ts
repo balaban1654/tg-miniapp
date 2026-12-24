@@ -302,10 +302,10 @@ export async function pointsOpen(): Promise<boolean> {
 
 /** Mini App */
 export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<void> {
-  // Кто видит магазин: все, если открыт в настройках; иначе только админы (в режиме «смотреть как» X-View-As уже проверен в auth)
+  // Кто видит магазин: все, если открыт в настройках; иначе только админы и стримеры Mini App (в режиме «смотреть как» X-View-As уже проверен в auth)
   const allowed = async (req: any) => {
     if ((await pointsSettings()).open || req.headers['x-view-as']) return true;
-    return !!(await db.query(`SELECT 1 FROM leads WHERE tg_id = $1 AND lead_role = 'admin'`, [req.tg!.id])).rowCount;
+    return !!(await db.query(`SELECT 1 FROM leads WHERE tg_id = $1 AND lead_role IN ('admin', 'streamer')`, [req.tg!.id])).rowCount;
   };
   app.get('/points', { preHandler: auth }, async (req: any, reply) => {
     if (!(await allowed(req))) return reply.code(403).send({ error: 'Магазин пока недоступен' });

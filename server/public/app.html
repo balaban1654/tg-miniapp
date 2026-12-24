@@ -714,7 +714,7 @@ function clearTimers(){timers.forEach(clearInterval);timers.forEach(clearTimeout
 const ICON={home:'<path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/>',deals:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',trainer:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',media:'<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2l5 2.8-5 2.8z"/>',shop:'<path d="M5 8h14l-1.2 12.2H6.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>'};
 const TABS_ALL=[['home','Главная'],['deals','Сделки'],['trainer','Тренажёр'],['shop','Магазин'],['media','Медиа']];
 // «Магазин» (Hunter Points) пока только админам Mini App (и в режиме «смотреть как»); me.points — открыт всем
-const shopOn=()=>!!(me&&(me.points||me.leadRole==='admin'||VIEW_AS));
+const shopOn=()=>!!(me&&(me.points||me.leadRole==='admin'||me.leadRole==='streamer'||VIEW_AS));
 const tabsList=()=>TABS_ALL.filter(([k])=>k!=='shop'||shopOn());
 
 const clockNow=()=>new Date(nowMs()).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -791,7 +791,7 @@ async function viewShop(){
     return card;
   }));
   shell(TL('Магазин','Shop'),el('div',{class:'stack',style:'display:grid;gap:12px'},
-    me.points?null:el('div',{class:'card sm',style:'border-color:var(--warn)'},TL('Видно только админам — клиенты магазин пока не видят.','Visible to admins only — clients do not see the shop yet.')),
+    me.points?null:el('div',{class:'card sm',style:'border-color:var(--warn)'},TL('Видно только админам и стримерам — клиенты магазин пока не видят.','Visible to admins and streamers only — clients do not see the shop yet.')),
     hero,ex,promo,
     el('h3',{style:'font-size:15px'},TL('Магазин','Shop')),items));
 }
