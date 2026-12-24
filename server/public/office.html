@@ -568,7 +568,7 @@ img.tt-av{object-fit:cover}
 .tt-fol-r{flex:none;width:20px;height:20px;border-radius:6px;border:0;background:rgba(139,92,246,.16);color:var(--acc2,#c4b0ff);cursor:pointer;font-size:12px;line-height:1;padding:0}
 .tt-statrow{margin:4px 0 2px}
 .tt-stat{flex:1;min-width:0;text-align:right;text-align-last:right;padding:2px 2px;border:0;background:transparent;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
-.tt-stat.s-new{color:#c4b0ff}.tt-stat.s-warming,.tt-stat.s-warm{color:#ff9f43}.tt-stat.s-working,.tt-stat.s-work{color:#5be08f}.tt-stat.s-banned{color:#9aa0ab}
+.tt-stat.s-new{color:#c4b0ff}.tt-stat.s-warming,.tt-stat.s-warm{color:#ff9f43}.tt-stat.s-assigned,.tt-stat.s-working,.tt-stat.s-work{color:#5be08f}.tt-stat.s-free{color:var(--fg,#ece8f5)}.tt-stat.s-banned{color:#9aa0ab}
 .tt-stat option{color:var(--fg,#ece8f5);background:var(--card,#150f22);font-weight:600}
 .tt-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line,#21182f);font-size:13px}.tt-k{flex:none;width:96px;color:var(--mut);font-size:12px}
 .tt-v{flex:1;min-width:0;font-family:ui-monospace,monospace;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -891,7 +891,7 @@ function navItemsFor(role){
   if(role==='teamlead')items.push(['pb','Постбеки']);
   if(role==='admin')items.push(['mono','МоноБанк API']);
   // Аккаунты TikTok — пока только у владельца
-  if(role==='admin'&&me&&me.owner&&!me.actor)items.push(['ttacc','ТТ + Proxy']);
+  if(me&&me.ttLevel)items.push(['ttacc','ТТ + Proxy']);
   return items;
 }
 /** Сохранённая раскладка, приведённая к доступным разделам: лишние убираем, новые добавляем в конец */
@@ -3516,10 +3516,15 @@ async function ttAccBody(){
   const cpBtn=(title,get)=>el('button',{type:'button',class:'tt-cp',title:'Скопировать: '+title,'aria-label':'Скопировать: '+title,onclick:async()=>{try{await copy(await get(),title)}catch(x){toast(x.message)}}},svgIcon(COPYI,15));
   const secret=(id,f)=>api('/tt/accounts/'+id+'/secret?f='+f).then(x=>x.v);
   const row=(k,v,title,get)=>el('div',{class:'tt-row'},el('span',{class:'tt-k'},k),el('span',{class:'tt-v'},v),cpBtn(title,get));
-  const TT_STAT=[['new','Новый'],['warming','На прогреве'],['working','В работе'],['banned','Заблокирован']];
+  const TT_STAT=[['new','Новый'],['warming','На прогреве'],['free','Свободен'],['assigned','У стримера'],['banned','Заблокирован']];
   const OPENI='<path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/>';
   const ASSIGNI='<path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>';
   const CLOCKI='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
+  const INFOI='<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>';
+  // Уровень доступа: owner — всё; lead (тимлид/админ) — всё кроме удаления; member — только присвоенное, менять лишь статус
+  const lvl=()=>(me&&me.ttLevel)||'member';
+  const canManage=()=>lvl()!=='member';
+  const canDelete=()=>lvl()==='owner';
   const fmtFol=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?0:1).replace('.',',').replace(',0','')+'M':n>=1e3?(n/1e3).toFixed(n>=1e4?0:1).replace('.',',').replace(',0','')+'K':String(n);
   const card=(r,staff)=>{
     const codeBox=el('div',{});
@@ -3559,13 +3564,23 @@ async function ttAccBody(){
         el('div',{class:'lc-field'},el('label',{},r.login||r.email),sel),
         el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),save)));
       document.body.append(ov);};
+    const statLabel=v=>(TT_STAT.find(s=>s[0]===v)||[,v])[1];
+    // История статусов: кто и когда менял; владельцу — кнопка «Очистить»
+    const statusHist=async()=>{document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
+      const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});const close=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)close()};
+      const list=el('div',{style:'max-height:52vh;overflow:auto;display:grid;gap:6px'});
+      const load=async()=>{list.replaceChildren(el('div',{class:'mut sm'},'Загрузка…'));try{const x=await api('/tt/accounts/'+r.id+'/status-log');list.replaceChildren(...(x.items.length?x.items.map(h=>el('div',{class:'tt-row'},el('span',{class:'tt-stat s-'+h.status,style:'flex:none;font-weight:700;text-align:left;text-align-last:left'},statLabel(h.status)),el('span',{style:'flex:1;text-align:right'},el('div',{class:'sm'},fmtT(h.at)),el('div',{class:'mut sm'},h.by_name||'—')))):[el('div',{class:'mut sm'},'Пока изменений статуса нет.')]))}catch(e){list.replaceChildren(el('div',{class:'err'},e.message))}};
+      const clr=canDelete()?el('button',{class:'btn o',type:'button',onclick:async()=>{if(!await askC('Очистить историю статусов этого аккаунта?'))return;try{await api('/tt/accounts/'+r.id+'/status-log',{method:'DELETE'});toast('История очищена');load()}catch(e){toast(e.message)}}},'Очистить'):null;
+      ov.append(el('div',{class:'lc',style:'width:min(440px,100%)'},el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'История статуса'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),list,el('div',{style:'display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:12px'},clr||el('span',{}),el('button',{class:'btn',type:'button',onclick:close},'Закрыть'))));
+      document.body.append(ov);load();};
     const delBtn=el('button',{class:'del-ib',type:'button',title:'Удалить аккаунт','aria-label':'Удалить аккаунт',onclick:async()=>{if(!await askC('Удалить аккаунт «'+(r.login||r.email)+'» из Office?\nДанные аккаунта удалятся без возможности вернуть.'))return;try{await api('/tt/accounts/'+r.id,{method:'DELETE'});toast('Удалено');draw()}catch(x){toast(x.message)}}},svgIcon(TRASH,17));
     const asgBtn=el('button',{class:'del-ib',type:'button',title:'Кому присвоить аккаунт','aria-label':'Кому присвоить аккаунт',onclick:assignDialog},svgIcon(ASSIGNI,17));
+    const infoBtn=el('button',{type:'button',title:'История статуса','aria-label':'История статуса',style:'background:none;border:0;color:var(--mut);cursor:pointer;padding:0 2px;display:inline-grid',onclick:statusHist},svgIcon(INFOI,13));
     return el('div',{class:'tt-card'+((r.status||'new')==='banned'?' tt-banned':'')},
       el('div',{class:'tt-hd'},avBox,
         el('div',{style:'min-width:0;flex:1'},el('div',{style:'display:flex;align-items:center;gap:6px;min-width:0'},el('div',{class:'tt-n'},r.login||r.email),r.login?el('button',{type:'button',class:'tt-open',title:'Открыть профиль в TikTok','aria-label':'Открыть профиль в TikTok',onclick:()=>window.open('https://www.tiktok.com/@'+encodeURIComponent(r.login.replace(/^@/,'')),'_blank','noopener')},svgIcon(OPENI,15)):null),el('div',{class:'tt-fol'},folTxt),asgLine),
-        el('div',{style:'display:flex;align-items:center;gap:2px'},asgBtn,delBtn)),
-      el('div',{class:'tt-row'},el('span',{class:'tt-k'},'Статус'),stat),
+        el('div',{style:'display:flex;align-items:center;gap:2px'},canManage()?asgBtn:null,canDelete()?delBtn:null)),
+      el('div',{class:'tt-row'},el('span',{class:'tt-k',style:'display:inline-flex;align-items:center;gap:3px'},'Статус',infoBtn),stat),
       row('Почта',r.email,'Почта',async()=>r.email),
       row('Пароль почты','••••••••••','Пароль почты',()=>secret(r.id,'email_pass')),
       row('Логин ТТ',r.login||'—','Логин',async()=>r.login||''),
@@ -3596,8 +3611,9 @@ async function ttAccBody(){
     document.body.append(ov);setTimeout(()=>ta.focus(),50);
   };
   let flt='all';
-  const FLT=[['all','Все'],['free','Свободные'],['asg','У стримера'],['new','Новые'],['warming','На прогреве'],['working','В работе'],['banned','Заблокированные']];
-  const matchFlt=(r,k)=>k==='all'?true:k==='free'?!r.assigned_to:k==='asg'?!!r.assigned_to:(r.status||'new')===k;
+  // Статусы и фильтр одинаковые: Все, Новый, На прогреве, Свободен, У стримера, Заблокирован
+  const FLT=[['all','Все'],['new','Новый'],['warming','На прогреве'],['free','Свободен'],['assigned','У стримера'],['banned','Заблокирован']];
+  const matchFlt=(r,k)=>k==='all'||(r.status||'new')===k;
   // Список сотрудников для присвоения: по ролям и командам (как в «Сотрудниках»)
   const assignGroups=staff=>{const byName=(a,b)=>String(a.name).localeCompare(String(b.name),'ru');const tls=staff.filter(r=>r.role==='teamlead').sort(byName),tlIds=new Set(tls.map(t=>t.id));const g=[];const push=(t,l)=>{if(l.length)g.push([t,l])};
     push('Админы',staff.filter(r=>r.role==='admin').sort(byName));push('Аналитики',staff.filter(r=>r.role==='analyst').sort(byName));push('Медиабайеры',staff.filter(r=>r.role==='buyer').sort(byName));
@@ -3611,22 +3627,22 @@ async function ttAccBody(){
     const items=d.items.filter(r=>matchFlt(r,flt));
     // «У стримера» — группируем по сотруднику, как в прокси
     let body;
-    if(!n){body=el('div',{class:'card mut'},'Аккаунтов пока нет. Нажмите «+ Добавить аккаунт» и вставьте строку, как выдали.');}
-    else if(!items.length){body=el('div',{class:'card mut'},flt==='free'?'Свободных аккаунтов нет — все у стримеров.':flt==='asg'?'Пока ни один аккаунт не выдан.':'Нет аккаунтов в этой группе.');}
-    else if(flt==='asg'){
+    if(!n){body=el('div',{class:'card mut'},canManage()?'Аккаунтов пока нет. Нажмите «+ Добавить аккаунт» и вставьте строку, как выдали.':'Вам пока не выдали ни одного аккаунта.');}
+    else if(!items.length){body=el('div',{class:'card mut'},flt==='free'?'Свободных аккаунтов нет.':flt==='assigned'?'Пока ни один аккаунт не выдан.':'Нет аккаунтов в этой группе.');}
+    else if(flt==='assigned'){
       const by=new Map();items.forEach(r=>{if(!by.has(r.assigned_to))by.set(r.assigned_to,[]);by.get(r.assigned_to).push(r)});
       const groups=[...by.values()].sort((a,b)=>String(a[0].assigned_name||'').localeCompare(String(b[0].assigned_name||''),'ru'));
       body=el('div',{},...groups.map(list=>el('div',{style:'margin-bottom:18px'},el('div',{class:'mut',style:'font-weight:700;margin-bottom:8px'},(list[0].assigned_name||'—')+' · '+list.length),el('div',{class:'tt-grid'},...list.map(r=>card(r,staff))))));
     } else {body=el('div',{class:'tt-grid'},...items.map(r=>card(r,staff)));}
     box.replaceChildren(
-      el('div',{style:'display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px'},el('span',{class:'mut'},n+' '+(n%10===1&&n%100!==11?'аккаунт':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'аккаунта':'аккаунтов')),el('button',{class:'btn',type:'button',onclick:addDialog},'+ Добавить аккаунт')),
-      d.key?null:el('div',{class:'err',style:'margin-bottom:12px'},'На сервере нет ключа шифрования CODES_KEY — добавлять аккаунты нельзя.'),
+      el('div',{style:'display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px'},el('span',{class:'mut'},n+' '+(n%10===1&&n%100!==11?'аккаунт':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'аккаунта':'аккаунтов')),canManage()?el('button',{class:'btn',type:'button',onclick:addDialog},'+ Добавить аккаунт'):null),
+      d.key||!canManage()?null:el('div',{class:'err',style:'margin-bottom:12px'},'На сервере нет ключа шифрования CODES_KEY — добавлять аккаунты нельзя.'),
       n?el('div',{class:'tt-flt'},...FLT.map(([k,t])=>el('button',{type:'button',class:flt===k?'on':'',onclick:()=>{flt=k;draw()}},t+(k==='all'?' '+n:' '+cnt(k))))):null,
       body);
   };
   // ===== Прокси =====
   const pbox=el('div',{});
-  const fmtLeft=ms=>{if(ms<=0)return 'истёк';const m=Math.floor(ms/60000);const d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return (d?d+' д ':'')+(h||d?h+' ч ':'')+(d?'':mi+' мин');};
+  const fmtLeft=ms=>{if(ms<=0)return 'истёк';const m=Math.floor(ms/60000);const d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return [d?d+' д':'',(h||d)?h+' ч':'',mi+' мин'].filter(Boolean).join(' ');};
   const proxAdd=()=>{document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
     const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});const close=()=>ov.remove();ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});
     const ta=el('textarea',{class:'big',rows:'6',autocomplete:'off',spellcheck:'false',placeholder:'# Residential static - UA\nsocks5://login:pass@ip:port UA'});
@@ -3659,9 +3675,9 @@ async function ttAccBody(){
       el('div',{class:'tt-hd'},
         el('div',{style:'min-width:0;flex:1'},el('div',{class:'tt-n'},(r.scheme||'socks5').replace(/^./,c=>c.toUpperCase())),el('div',{class:'mut sm'},r.type||'Proxy'),el('div',{class:'tt-fol'},timeTxt),asg),
         el('div',{style:'display:flex;align-items:center;gap:2px'},
-          el('button',{class:'del-ib',type:'button',title:'Таймер прокси','aria-label':'Таймер прокси',onclick:timerDialog},svgIcon(CLOCKI,17)),
-          el('button',{class:'del-ib',type:'button',title:'Выдать прокси стримеру','aria-label':'Выдать прокси стримеру',onclick:assignDialog},svgIcon(ASSIGNI,17)),
-          el('button',{class:'del-ib',type:'button',title:'Удалить прокси','aria-label':'Удалить прокси',onclick:async()=>{if(!await askC('Удалить прокси '+r.ip+':'+r.port+'?'))return;try{await api('/tt/proxies/'+r.id,{method:'DELETE'});toast('Удалено');drawProx()}catch(x){toast(x.message)}}},svgIcon(TRASH,17)))),
+          canManage()?el('button',{class:'del-ib',type:'button',title:'Таймер прокси','aria-label':'Таймер прокси',onclick:timerDialog},svgIcon(CLOCKI,17)):null,
+          canManage()?el('button',{class:'del-ib',type:'button',title:'Выдать прокси стримеру','aria-label':'Выдать прокси стримеру',onclick:assignDialog},svgIcon(ASSIGNI,17)):null,
+          canDelete()?el('button',{class:'del-ib',type:'button',title:'Удалить прокси','aria-label':'Удалить прокси',onclick:async()=>{if(!await askC('Удалить прокси '+r.ip+':'+r.port+'?'))return;try{await api('/tt/proxies/'+r.id,{method:'DELETE'});toast('Удалено');drawProx()}catch(x){toast(x.message)}}},svgIcon(TRASH,17)):null)),
       prow('Логин',r.login||'—','Логин',async()=>r.login||''),
       prow('Пароль','••••••••••','Пароль',()=>api('/tt/proxies/'+r.id+'/secret?f=pass').then(x=>x.v)),
       prow('Айпи',r.ip||'—','Айпи',async()=>r.ip||''),
@@ -3677,7 +3693,7 @@ async function ttAccBody(){
     const items=pFlt==='all'?d.items:d.items.filter(r=>pState(r)===pFlt);
     // «У стримера» — группируем карточки по сотруднику; остальные виды — простой грид
     let body;
-    if(!n){body=el('div',{class:'card mut'},'Прокси пока нет. Нажмите «+ Добавить прокси» и вставьте строки, как выдали.');}
+    if(!n){body=el('div',{class:'card mut'},canManage()?'Прокси пока нет. Нажмите «+ Добавить прокси» и вставьте строки, как выдали.':'Вам пока не выдали ни одного прокси.');}
     else if(!items.length){body=el('div',{class:'card mut'},pFlt==='free'?'Свободных прокси нет — все у стримеров.':pFlt==='asg'?'Пока ни один прокси не выдан.':pFlt==='exp'?'Неактивных прокси нет.':'Нет прокси в этой группе.');}
     else if(pFlt==='asg'){
       const by=new Map();items.forEach(r=>{if(!by.has(r.assigned_to))by.set(r.assigned_to,[]);by.get(r.assigned_to).push(r)});
@@ -3685,8 +3701,8 @@ async function ttAccBody(){
       body=el('div',{},...groups.map(list=>el('div',{style:'margin-bottom:18px'},el('div',{class:'mut',style:'font-weight:700;margin-bottom:8px'},(list[0].assigned_name||'—')+' · '+list.length),el('div',{class:'tt-grid'},...list.map(r=>proxCard(r,staff))))));
     } else {body=el('div',{class:'tt-grid'},...items.map(r=>proxCard(r,staff)));}
     pbox.replaceChildren(
-      el('div',{style:'display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px'},el('span',{class:'mut'},n+' прокси'),el('button',{class:'btn',type:'button',onclick:proxAdd},'+ Добавить прокси')),
-      d.key?null:el('div',{class:'err',style:'margin-bottom:12px'},'На сервере нет ключа шифрования CODES_KEY — добавлять прокси нельзя.'),
+      el('div',{style:'display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px'},el('span',{class:'mut'},n+' прокси'),canManage()?el('button',{class:'btn',type:'button',onclick:proxAdd},'+ Добавить прокси'):null),
+      d.key||!canManage()?null:el('div',{class:'err',style:'margin-bottom:12px'},'На сервере нет ключа шифрования CODES_KEY — добавлять прокси нельзя.'),
       n?el('div',{class:'tt-flt'},...PFLT.map(([k,t])=>el('button',{type:'button',class:pFlt===k?'on':'',onclick:()=>{pFlt=k;drawProx()}},t+(k==='all'?' '+n:' '+cnt(k))))):null,
       body);
   };

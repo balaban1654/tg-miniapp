@@ -1466,10 +1466,21 @@ CREATE TABLE IF NOT EXISTS tt_accounts (
   created_at  TIMESTAMPTZ DEFAULT now()
 );
 ALTER TABLE tt_accounts ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'new';
+-- Статус «В работе» убран; аккаунты в работе считаем выданными стримеру
+UPDATE tt_accounts SET status = 'assigned' WHERE status = 'working';
 ALTER TABLE tt_accounts ADD COLUMN IF NOT EXISTS followers INT;
 ALTER TABLE tt_accounts ADD COLUMN IF NOT EXISTS avatar TEXT;
 ALTER TABLE tt_accounts ADD COLUMN IF NOT EXISTS profile_at TIMESTAMPTZ;
 ALTER TABLE tt_accounts ADD COLUMN IF NOT EXISTS assigned_to INT;
+CREATE TABLE IF NOT EXISTS tt_status_log (
+  id         SERIAL PRIMARY KEY,
+  account_id INT NOT NULL,
+  status     TEXT NOT NULL,
+  at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  by_staff   INT
+);
+CREATE INDEX IF NOT EXISTS tt_status_log_acc ON tt_status_log(account_id);
+
 CREATE TABLE IF NOT EXISTS tt_proxies (
   id          SERIAL PRIMARY KEY,
   type        TEXT,

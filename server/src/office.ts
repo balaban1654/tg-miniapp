@@ -1,6 +1,6 @@
 import { erpRoutes } from './erp.js';
 import { pcodesRoutes } from './pcodes.js';
-import { ttaccRoutes, ownerId } from './ttacc.js';
+import { ttaccRoutes, ownerId, ttLevelOf } from './ttacc.js';
 import { recalcByMainPocket } from './postback.js';
 import { clearTgCaches, onlineNow, freshChannelInfo } from './app.js';
 import QRCode from 'qrcode';
@@ -296,8 +296,10 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/me', { preHandler: auth }, async (req) => {
     const me = req.staff!;
-    // Владелец (раздел «Аккаунты ТТ» пока только у него)
-    if (me.role === 'admin' && !me.actor && me.id === (await ownerId())) Object.assign(me, { owner: true });
+    // Владелец (в разделе «ТТ + Proxy» может всё, включая удаление)
+    const ttLevel = await ttLevelOf(me);
+    if (ttLevel === 'owner') Object.assign(me, { owner: true });
+    Object.assign(me, { ttLevel }); // owner | lead (тимлид/админ: всё кроме удаления) | member (только присвоенное, менять лишь статус)
     // Стримеры, тимлидеры, аналитики и медиабайеры видят меню, которое для их роли настроил админ
     if (NAV_ROLES.includes(me.role)) {
       const d = (await db.query(`SELECT layout FROM nav_defaults WHERE role = $1`, [me.role])).rows[0];

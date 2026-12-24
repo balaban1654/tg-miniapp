@@ -171,7 +171,7 @@ async function latestCode(id: number, email: string): Promise<{ code: string; at
 }
 
 // ---------- Профиль TikTok: аватарка и подписчики ----------
-export const TT_STATUSES = ['new', 'warming', 'working', 'banned'] as const;
+export const TT_STATUSES = ['new', 'warming', 'free', 'assigned', 'banned'] as const;
 type TtStatus = (typeof TT_STATUSES)[number];
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
@@ -218,19 +218,43 @@ async function refreshProfile(id: number, login: string): Promise<{ followers: n
 // ---------- Маршруты ----------
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[]) => any): Promise<void> {
-  const owner = async (req: FastifyRequest, reply: FastifyReply) => {
-    if (req.staff!.actor || req.staff!.id !== (await ownerId())) return reply.code(403).send({ error: 'Раздел доступен только владельцу' });
-  };
-  const pre = { preHandler: [need('admin'), owner] };
+/** Уровень доступа к разделу: владелец — всё; тимлид и админ — всё кроме удаления; остальные — только присвоенное, менять лишь статус */
+type Lvl = 'owner' | 'lead' | 'member';
+export async function ttLevelOf(staff: { id: number; role: Role; actor?: unknown }): Promise<Lvl> {
+  if (!staff.actor && staff.role === 'admin' && staff.id === (await ownerId())) return 'owner';
+  if (staff.role === 'teamlead' || staff.role === 'admin') return 'lead';
+  return 'member';
+}
 
-  app.get('/tt/accounts', pre, async () => {
+export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[]) => any): Promise<void> {
+  const levelOf = (req: FastifyRequest) => ttLevelOf(req.staff!);
+  const needManage = async (req: FastifyRequest, reply: FastifyReply) => {
+    if ((await levelOf(req)) === 'member') return reply.code(403).send({ error: 'Можно только менять статус присвоенного аккаунта' });
+  };
+  const needOwner = async (req: FastifyRequest, reply: FastifyReply) => {
+    if ((await levelOf(req)) !== 'owner') return reply.code(403).send({ error: 'Удалять может только владелец' });
+  };
+  const ownsAcc = async (req: FastifyRequest, id: number) => {
+    const r = await db.query('SELECT assigned_to FROM tt_accounts WHERE id = $1', [id]);
+    return !!r.rows[0] && r.rows[0].assigned_to === req.staff!.id;
+  };
+  const ownsProxy = async (req: FastifyRequest, id: number) => {
+    const r = await db.query('SELECT assigned_to FROM tt_proxies WHERE id = $1', [id]);
+    return !!r.rows[0] && r.rows[0].assigned_to === req.staff!.id;
+  };
+  const anyStaff = { preHandler: [need('admin', 'teamlead', 'streamer', 'buyer', 'analyst')] };
+  const preManage = { preHandler: [need('admin', 'teamlead', 'streamer', 'buyer', 'analyst'), needManage] };
+  const preOwner = { preHandler: [need('admin', 'teamlead', 'streamer', 'buyer', 'analyst'), needOwner] };
+
+  app.get('/tt/accounts', anyStaff, async (req) => {
+    const level = await levelOf(req);
+    const mine = level === 'member';
     const r = await db.query(`SELECT t.id, t.email, t.login, t.created_at, t.last_code, t.last_code_at, t.status, t.followers, t.avatar, t.profile_at, t.assigned_to, s.name AS assigned_name, (t.refresh IS NOT NULL) AS has_token
-      FROM tt_accounts t LEFT JOIN staff s ON s.id = t.assigned_to ORDER BY t.sort, t.id DESC`);
-    return { items: r.rows, key: !!process.env.CODES_KEY };
+      FROM tt_accounts t LEFT JOIN staff s ON s.id = t.assigned_to ${mine ? 'WHERE t.assigned_to = $1' : ''} ORDER BY t.sort, t.id DESC`, mine ? [req.staff!.id] : []);
+    return { items: r.rows, key: !!process.env.CODES_KEY, level };
   });
 
-  app.post('/tt/accounts', pre, async (req, reply) => {
+  app.post('/tt/accounts', preManage, async (req, reply) => {
     const text = String((req.body as { text?: unknown })?.text ?? '').slice(0, 200_000);
     const { ok, bad } = parseTt(text);
     if (!ok.length) return reply.code(400).send({ error: 'Не нашёл ни одной строки вида email | emailpass | login | pass | ref token | client ID' });
@@ -249,27 +273,54 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
     return { added, dup, bad };
   });
 
-  app.patch<{ Params: { id: string } }>('/tt/accounts/:id', pre, async (req, reply) => {
+  app.patch<{ Params: { id: string } }>('/tt/accounts/:id', anyStaff, async (req, reply) => {
     const b = (req.body ?? {}) as { status?: unknown; assigned?: unknown };
     const id = Number(req.params.id);
+    const level = await levelOf(req);
     if ('assigned' in b) {
+      if (level === 'member') return reply.code(403).send({ error: 'Выдавать аккаунты может только владелец или тимлид' });
       const assigned = b.assigned === null || b.assigned === '' ? null : Number(b.assigned);
       if (assigned !== null && (!Number.isInteger(assigned) || !(await db.query('SELECT 1 FROM staff WHERE id = $1', [assigned])).rowCount))
         return reply.code(400).send({ error: 'Сотрудник не найден' });
-      const r = await db.query('UPDATE tt_accounts SET assigned_to = $2 WHERE id = $1 RETURNING (SELECT name FROM staff WHERE id = $2) AS assigned_name', [id, assigned]);
-      if (!r.rowCount) return reply.code(404).send({ error: 'Аккаунт не найден' });
-      return { ok: true, assigned_to: assigned, assigned_name: r.rows[0].assigned_name ?? null };
+      // Выдача меняет статус: присвоили → «У стримера», сняли → «Свободен» (историю статуса пишем, если поменялся)
+      const cur = (await db.query('SELECT status FROM tt_accounts WHERE id = $1', [id])).rows[0];
+      if (!cur) return reply.code(404).send({ error: 'Аккаунт не найден' });
+      const newStatus = assigned ? 'assigned' : 'free';
+      const r = await db.query('UPDATE tt_accounts SET assigned_to = $2, status = $3 WHERE id = $1 RETURNING (SELECT name FROM staff WHERE id = $2) AS assigned_name', [id, assigned, newStatus]);
+      if (cur.status !== newStatus) await db.query('INSERT INTO tt_status_log (account_id, status, by_staff) VALUES ($1,$2,$3)', [id, newStatus, req.staff!.id]);
+      return { ok: true, assigned_to: assigned, assigned_name: r.rows[0].assigned_name ?? null, status: newStatus };
     }
     const status = String(b.status ?? '');
     if (!(TT_STATUSES as readonly string[]).includes(status)) return reply.code(400).send({ error: 'Неизвестный статус' });
-    const r = await db.query('UPDATE tt_accounts SET status = $2 WHERE id = $1', [id, status as TtStatus]);
-    if (!r.rowCount) return reply.code(404).send({ error: 'Аккаунт не найден' });
+    if (level === 'member' && !(await ownsAcc(req, id))) return reply.code(403).send({ error: 'Этот аккаунт вам не присвоен' });
+    const cur = (await db.query('SELECT status FROM tt_accounts WHERE id = $1', [id])).rows[0];
+    if (!cur) return reply.code(404).send({ error: 'Аккаунт не найден' });
+    if (cur.status !== status) {
+      await db.query('UPDATE tt_accounts SET status = $2 WHERE id = $1', [id, status as TtStatus]);
+      await db.query('INSERT INTO tt_status_log (account_id, status, by_staff) VALUES ($1,$2,$3)', [id, status, req.staff!.id]);
+    }
+    return { ok: true };
+  });
+
+  // История статусов аккаунта (кто и когда менял)
+  app.get<{ Params: { id: string } }>('/tt/accounts/:id/status-log', anyStaff, async (req, reply) => {
+    const id = Number(req.params.id);
+    if ((await levelOf(req)) === 'member' && !(await ownsAcc(req, id))) return reply.code(403).send({ error: 'Этот аккаунт вам не присвоен' });
+    const r = await db.query('SELECT l.status, l.at, s.name AS by_name FROM tt_status_log l LEFT JOIN staff s ON s.id = l.by_staff WHERE l.account_id = $1 ORDER BY l.at DESC, l.id DESC', [id]);
+    return { items: r.rows };
+  });
+
+  // Очистить историю статусов — только владелец
+  app.delete<{ Params: { id: string } }>('/tt/accounts/:id/status-log', preOwner, async (req) => {
+    await db.query('DELETE FROM tt_status_log WHERE account_id = $1', [Number(req.params.id)]);
     return { ok: true };
   });
 
   // Обновить аватарку и число подписчиков со страницы TikTok
-  app.post<{ Params: { id: string } }>('/tt/accounts/:id/profile', pre, async (req, reply) => {
-    const a = (await db.query('SELECT login FROM tt_accounts WHERE id = $1', [Number(req.params.id)])).rows[0];
+  app.post<{ Params: { id: string } }>('/tt/accounts/:id/profile', anyStaff, async (req, reply) => {
+    const id = Number(req.params.id);
+    if ((await levelOf(req)) === 'member' && !(await ownsAcc(req, id))) return reply.code(403).send({ error: 'Этот аккаунт вам не присвоен' });
+    const a = (await db.query('SELECT login FROM tt_accounts WHERE id = $1', [id])).rows[0];
     if (!a) return reply.code(404).send({ error: 'Аккаунт не найден' });
     try {
       const p = await refreshProfile(Number(req.params.id), a.login);
@@ -277,18 +328,21 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
     } catch (e) { return reply.code(422).send({ error: (e as Error).message }); }
   });
 
-  app.get<{ Params: { id: string }; Querystring: { f?: string } }>('/tt/accounts/:id/secret', pre, async (req, reply) => {
+  app.get<{ Params: { id: string }; Querystring: { f?: string } }>('/tt/accounts/:id/secret', anyStaff, async (req, reply) => {
     const col = req.query.f === 'pass' ? 'pass' : req.query.f === 'email_pass' ? 'email_pass' : null;
     if (!col) return reply.code(400).send({ error: 'Что скопировать?' });
-    const r = (await db.query(`SELECT ${col} AS v FROM tt_accounts WHERE id = $1`, [Number(req.params.id)])).rows[0];
+    const id = Number(req.params.id);
+    if ((await levelOf(req)) === 'member' && !(await ownsAcc(req, id))) return reply.code(403).send({ error: 'Этот аккаунт вам не присвоен' });
+    const r = (await db.query(`SELECT ${col} AS v FROM tt_accounts WHERE id = $1`, [id])).rows[0];
     if (!r) return reply.code(404).send({ error: 'Аккаунт не найден' });
     return { v: r.v ? decrypt(r.v) : '' };
   });
 
   // Код TikTok из почты: по умолчанию одна быстрая проверка (код показывается сразу). С ?wait=1 ждём новое письмо
   // до ~30 сек, если последнее старше 2 минут — для случая «запросил код в TikTok и жду, пока письмо придёт».
-  app.post<{ Params: { id: string }; Querystring: { wait?: string } }>('/tt/accounts/:id/code', pre, async (req, reply) => {
+  app.post<{ Params: { id: string }; Querystring: { wait?: string } }>('/tt/accounts/:id/code', anyStaff, async (req, reply) => {
     const id = Number(req.params.id);
+    if ((await levelOf(req)) === 'member' && !(await ownsAcc(req, id))) return reply.code(403).send({ error: 'Этот аккаунт вам не присвоен' });
     const a = (await db.query('SELECT email FROM tt_accounts WHERE id = $1', [id])).rows[0];
     if (!a) return reply.code(404).send({ error: 'Аккаунт не найден' });
     const from = Date.now() - 120_000, until = Date.now() + 30_000;
@@ -306,19 +360,21 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
     return { code: last.code, at: last.at, via: last.via, fresh: last.at.getTime() >= from };
   });
 
-  app.delete<{ Params: { id: string } }>('/tt/accounts/:id', pre, async (req) => {
+  app.delete<{ Params: { id: string } }>('/tt/accounts/:id', preOwner, async (req) => {
     await db.query('DELETE FROM tt_accounts WHERE id = $1', [Number(req.params.id)]);
     return { ok: true };
   });
 
   // ---------- Прокси ----------
-  app.get('/tt/proxies', pre, async () => {
+  app.get('/tt/proxies', anyStaff, async (req) => {
+    const level = await levelOf(req);
+    const mine = level === 'member';
     const r = await db.query(`SELECT p.id, p.type, p.scheme, p.login, p.ip, p.port, p.country, p.assigned_to, p.expires_at, s.name AS assigned_name, p.created_at
-      FROM tt_proxies p LEFT JOIN staff s ON s.id = p.assigned_to ORDER BY p.sort, p.id DESC`);
-    return { items: r.rows, key: !!process.env.CODES_KEY };
+      FROM tt_proxies p LEFT JOIN staff s ON s.id = p.assigned_to ${mine ? 'WHERE p.assigned_to = $1' : ''} ORDER BY p.sort, p.id DESC`, mine ? [req.staff!.id] : []);
+    return { items: r.rows, key: !!process.env.CODES_KEY, level };
   });
 
-  app.post('/tt/proxies', pre, async (req, reply) => {
+  app.post('/tt/proxies', preManage, async (req, reply) => {
     const text = String((req.body as { text?: unknown })?.text ?? '').slice(0, 200_000);
     const { ok, bad } = parseProxy(text);
     if (!ok.length) return reply.code(400).send({ error: 'Не нашёл ни одного прокси вида scheme://login:pass@ip:port' });
@@ -336,7 +392,7 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
     return { added, dup, bad };
   });
 
-  app.patch<{ Params: { id: string } }>('/tt/proxies/:id', pre, async (req, reply) => {
+  app.patch<{ Params: { id: string } }>('/tt/proxies/:id', preManage, async (req, reply) => {
     const b = (req.body ?? {}) as { assigned?: unknown; minutes?: unknown };
     const id = Number(req.params.id);
     if ('assigned' in b) {
@@ -358,14 +414,16 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
     return reply.code(400).send({ error: 'Нечего менять' });
   });
 
-  app.get<{ Params: { id: string }; Querystring: { f?: string } }>('/tt/proxies/:id/secret', pre, async (req, reply) => {
+  app.get<{ Params: { id: string }; Querystring: { f?: string } }>('/tt/proxies/:id/secret', anyStaff, async (req, reply) => {
     if (req.query.f !== 'pass') return reply.code(400).send({ error: 'Что скопировать?' });
-    const r = (await db.query('SELECT pass FROM tt_proxies WHERE id = $1', [Number(req.params.id)])).rows[0];
+    const id = Number(req.params.id);
+    if ((await levelOf(req)) === 'member' && !(await ownsProxy(req, id))) return reply.code(403).send({ error: 'Этот прокси вам не присвоен' });
+    const r = (await db.query('SELECT pass FROM tt_proxies WHERE id = $1', [id])).rows[0];
     if (!r) return reply.code(404).send({ error: 'Прокси не найден' });
     return { v: r.pass ? decrypt(r.pass) : '' };
   });
 
-  app.delete<{ Params: { id: string } }>('/tt/proxies/:id', pre, async (req) => {
+  app.delete<{ Params: { id: string } }>('/tt/proxies/:id', preOwner, async (req) => {
     await db.query('DELETE FROM tt_proxies WHERE id = $1', [Number(req.params.id)]);
     return { ok: true };
   });
