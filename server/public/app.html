@@ -348,7 +348,7 @@ svg{max-width:100%}
 .hp-rt{display:grid;border:1px solid var(--line);border-radius:14px;overflow:hidden}.hp-rr{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr .8fr .9fr;gap:6px;padding:10px 12px;border-top:1px solid var(--line);font-size:13px;align-items:center}.hp-rr:first-child{border-top:0}.hp-rr.hp-rh{font-size:11px;color:var(--mut);background:var(--bg2)}.hp-rr.on{background:var(--card2);box-shadow:inset 3px 0 0 var(--acc)}.hp-rr>span:not(:first-child){text-align:right}
 .hp-h{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.hp-h:first-of-type{border-top:0}.hp-h .p{font-family:var(--fm);font-weight:700;color:var(--ok);flex:none}.hp-h .m{color:var(--bad)}
 /* Колесо фортуны — всегда тёмное, в любой теме */
-html[data-theme=light] .wf{--bg:#0d0817;--bg2:#150d26;--card:#1c1233;--card2:#251847;--line:#34255c;--fg:#f1ebff;--mut:#a89cc8;--acc:#9b5cff;--acc2:#c9a6ff;--acc3:#6a2fe0;--ok:#3ddc97;--warn:#ffb84d;color-scheme:dark}
+html[data-theme=light] .wf,html[data-theme=light] .wf-pop{--bg:#0d0817;--bg2:#150d26;--card:#1c1233;--card2:#251847;--line:#34255c;--fg:#f1ebff;--mut:#a89cc8;--acc:#9b5cff;--acc2:#c9a6ff;--acc3:#6a2fe0;--ok:#3ddc97;--warn:#ffb84d;color-scheme:dark}
 .wf{padding-top:max(env(safe-area-inset-top,0px),var(--fs-t,0px));position:fixed;inset:0;z-index:70;overflow:auto;color:#f1ebff;background:radial-gradient(90% 55% at 50% 46%,#3a1d86 0,#1a0d3a 55%,#0d0817 100%) #0d0817}
 .wf-in{width:min(420px,100%);margin:0 auto;padding:10px 12px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow:hidden}
 .wf button{font-family:var(--fb);cursor:pointer}.wf button:disabled{cursor:default}
@@ -369,7 +369,7 @@ html[data-theme=light] .wf{--bg:#0d0817;--bg2:#150d26;--card:#1c1233;--card2:#25
 .wf-spin{justify-self:center;margin-top:8px;width:min(230px,100%);min-height:64px;border:0;border-radius:18px;background:linear-gradient(100deg,#e3a52b,#fff0bd 50%,#e3a52b);color:#2b1700;font-weight:800;font-size:21px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 24px #e3a52b44}.wf-spin:disabled{filter:saturate(.35) brightness(.72);box-shadow:none}.wf-pr{display:inline-flex;gap:6px;align-items:center;font-size:23px;line-height:1}.wf-pr svg{width:27px;height:27px}
 .wf-rest{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font-size:14px;color:#c9bde8}.wf-rest b{color:#ffd268;font-size:16px}
 .wf-demo{justify-self:center;border:1px solid #6a4bc0;background:#251847;color:#f1ebff;border-radius:20px;padding:10px 20px;font-weight:700;font-size:13px}.wf-demo:disabled{opacity:.5}
-.wf-pop{position:fixed;inset:0;z-index:90;background:#07040fa8;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(18px + max(env(safe-area-inset-bottom,0px),var(--fs-b,0px)));overflow:hidden}.wf-win{position:relative;width:min(388px,100%);max-height:88vh;overflow:auto;box-sizing:border-box;background:#1c1233;border:1px solid #e9b949;border-radius:26px;padding:20px 20px 16px;text-align:center;box-shadow:0 0 50px #ff6f8f33;display:grid;gap:8px}
+.wf-pop{color:#f1ebff;position:fixed;inset:0;z-index:90;background:#07040fa8;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(18px + max(env(safe-area-inset-bottom,0px),var(--fs-b,0px)));overflow:hidden}.wf-win{position:relative;width:min(388px,100%);max-height:88vh;overflow:auto;box-sizing:border-box;background:#1c1233;border:1px solid #e9b949;border-radius:26px;padding:20px 20px 16px;text-align:center;box-shadow:0 0 50px #ff6f8f33;display:grid;gap:8px}
 .wf-win h3{font:800 22px/1.25 var(--fd)}.wf-win p{margin:0;font-size:13.5px;line-height:1.45;color:#a89cc8}.wf-wi{font-size:52px;line-height:1.1}.wf-wi svg{width:60px;height:60px}.wf-wt{color:#c9a6ff;font-weight:600;font-size:14px}.wf-lnk{background:none;border:0;padding:10px;font-weight:700;font-size:14px;color:#c9a6ff}
 .wf-win .wf-spin{width:100%;min-height:52px;font-size:17px}.wf-win .wf-pr{font-size:19px}.wf-win .wf-pr svg{width:22px;height:22px}.wf-sb{display:grid;justify-items:center;gap:2px}.wf-sb.lg>span{font-size:16.5px;white-space:nowrap;line-height:1.4}.wf-sb>span{display:flex;align-items:center;gap:10px}.wf-sb small{font:700 11.5px var(--fb);opacity:.75;font-variant-numeric:tabular-nums}
 .wf.wf-ru{z-index:90;overflow:hidden;display:flex;flex-direction:column;text-align:left;overscroll-behavior:contain}
@@ -3055,7 +3055,7 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
   function css(){
     var s=document.createElement('style');
     s.textContent=
-      '.ny-snow{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}'+
+      '.ny-snow{position:fixed;inset:0;pointer-events:none;z-index:71;overflow:hidden}'+
       '.ny-snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;will-change:transform;animation:nyFall linear infinite}'+
       '@keyframes nyFall{0%{transform:translate3d(0,-10px,0)}25%{transform:translate3d(var(--sx),25vh,0)}50%{transform:translate3d(0,50vh,0)}75%{transform:translate3d(calc(var(--sx)*-1),75vh,0)}100%{transform:translate3d(0,105vh,0)}}'+
       '.ny-gar{position:absolute;left:0;right:0;height:30px;pointer-events:none;z-index:6;overflow:visible}'+
@@ -3070,6 +3070,7 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
       '.ny-on .card.hero>.btn:not(.o)::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,#fff 0 1.3px,transparent 2px) 18% 28%/7px 7px no-repeat,radial-gradient(circle,#fff 0 1px,transparent 1.7px) 34% 74%/6px 6px no-repeat,radial-gradient(circle,#fff 0 1.4px,transparent 2.2px) 71% 24%/8px 8px no-repeat,radial-gradient(circle,#fff 0 1px,transparent 1.7px) 84% 70%/6px 6px no-repeat,linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%) -60% 0/45% 100% no-repeat;animation:nyGlint 4.5s ease-in-out infinite}'+
       '@keyframes nyGlint{0%,50%{background-position:18% 28%,34% 74%,71% 24%,84% 70%,-60% 0;opacity:.45}60%{opacity:1}85%{background-position:18% 28%,34% 74%,71% 24%,84% 70%,160% 0;opacity:1}100%{background-position:18% 28%,34% 74%,71% 24%,84% 70%,160% 0;opacity:.45}}'+
       '@media (prefers-reduced-motion:reduce){.ny-on .card.hero>.btn:not(.o)::after{animation:none}}'+
+      'html[data-theme=light] body:has(.wf) .ny-snow i{background:#fff}'+
       '@media (prefers-reduced-motion:reduce){.ny-snow{display:none}.ny-gar .b{animation:none}}';
     document.head.appendChild(s);
   }
