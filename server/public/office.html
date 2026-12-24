@@ -560,11 +560,13 @@ textarea.big{background:var(--bg2);border:1px solid var(--line);border-radius:10
 .tt-hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}.tt-av{flex:none;width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#25f4ee,#fe2c55);display:grid;place-items:center;font-weight:800;color:#000}
 .tt-n{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 img.tt-av{object-fit:cover}
+.tt-avbox{flex:none;display:block}
 .tt-fol{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);margin-top:2px}
 .tt-fol-r{flex:none;width:20px;height:20px;border-radius:6px;border:0;background:rgba(139,92,246,.16);color:var(--acc2,#c4b0ff);cursor:pointer;font-size:12px;line-height:1;padding:0}
 .tt-statrow{margin:4px 0 2px}
-.tt-stat{width:100%;padding:7px 10px;border-radius:9px;border:1px solid var(--line,#2a1f40);background:var(--card,#150f22);color:var(--fg,#ece8f5);font-size:13px;font-weight:600;cursor:pointer}
-.tt-stat.s-new{border-color:#3a4a63;color:#9db6dd}.tt-stat.s-warm{border-color:#5a4a1f;color:#f3c64b}.tt-stat.s-working,.tt-stat.s-work{border-color:#1f5a3a;color:#5be08f}
+.tt-stat{flex:1;min-width:0;text-align:right;text-align-last:right;padding:2px 2px;border:0;background:transparent;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+.tt-stat.s-new{color:#c4b0ff}.tt-stat.s-warm{color:#ff9f43}.tt-stat.s-working,.tt-stat.s-work{color:#5be08f}
+.tt-stat option{color:var(--fg,#ece8f5);background:var(--card,#150f22);font-weight:600}
 .tt-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line,#21182f);font-size:13px}.tt-k{flex:none;width:96px;color:var(--mut);font-size:12px}
 .tt-v{flex:1;min-width:0;font-family:ui-monospace,monospace;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tt-cp{flex:none;width:28px;height:28px;border-radius:8px;border:0;background:rgba(139,92,246,.16);color:var(--acc2,#c4b0ff);display:grid;place-items:center;cursor:pointer;font-size:14px}.tt-cp:hover{background:rgba(139,92,246,.3)}
@@ -3526,18 +3528,28 @@ async function ttAccBody(){
       catch(x){codeBox.replaceChildren(el('div',{class:'err',style:'margin-top:10px'},x.message),btn)}};
     btn.onclick=()=>get(false);
     if(r.last_code&&Date.now()-new Date(r.last_code_at)<15*60000)showCode(r.last_code,r.last_code_at,false);else codeBox.replaceChildren(btn);
-    // Статус аккаунта: Новый / На прогреве / В работе
-    const stat=el('select',{class:'tt-stat s-'+(r.status||'new'),title:'Статус аккаунта',onchange:async()=>{const v=stat.value;stat.className='tt-stat s-'+v;try{await api('/tt/accounts/'+r.id,{method:'PATCH',body:{status:v}});r.status=v;toast('Статус: '+TT_STAT.find(s=>s[0]===v)[1])}catch(x){toast(x.message)}}},...TT_STAT.map(s=>el('option',{value:s[0]},s[1])));
+    // Статус аккаунта: Новый (фиолетовый) / На прогреве (оранжевый) / В работе (зелёный) — строкой, без рамки
+    const stat=el('select',{class:'tt-stat s-'+(r.status||'new'),title:'Статус аккаунта','aria-label':'Статус аккаунта',onchange:async()=>{const v=stat.value;stat.className='tt-stat s-'+v;try{await api('/tt/accounts/'+r.id,{method:'PATCH',body:{status:v}});r.status=v;toast('Статус: '+TT_STAT.find(s=>s[0]===v)[1])}catch(x){toast(x.message)}}},...TT_STAT.map(s=>el('option',{value:s[0]},s[1])));
     stat.value=r.status||'new';
-    // Подписчики + кнопка обновить профиль с TikTok (аватарка и число)
-    const folTxt=el('span',{},r.followers!=null?fmtFol(r.followers)+' подписчиков':'подписчики не загружены');
-    const refr=el('button',{type:'button',class:'tt-fol-r',title:'Обновить аватарку и подписчиков с TikTok','aria-label':'Обновить профиль',onclick:async()=>{refr.textContent='…';try{await api('/tt/accounts/'+r.id+'/profile',{method:'POST',body:{}});toast('Профиль обновлён');draw()}catch(x){refr.textContent='↻';toast(x.message)}}},'↻');
-    const avatar=r.avatar?el('img',{class:'tt-av',src:r.avatar,alt:'',loading:'lazy'}):el('div',{class:'tt-av'},(r.login||r.email||'T')[0].toUpperCase());
+    // Аватарка (подменяемая) и подписчики — тянутся с TikTok
+    const avBox=el('span',{class:'tt-avbox'});
+    const setAv=url=>avBox.replaceChildren(url?el('img',{class:'tt-av',src:url,alt:'',loading:'lazy'}):el('div',{class:'tt-av'},(r.login||r.email||'T')[0].toUpperCase()));
+    setAv(r.avatar);
+    const folTxt=el('span',{});
+    const setFol=n=>folTxt.textContent=n!=null?fmtFol(n)+' подписчиков':'подписчики не загружены';
+    setFol(r.followers);
+    const pullProfile=async(manual)=>{if(refr.textContent==='…')return;refr.textContent='…';
+      try{const p=await api('/tt/accounts/'+r.id+'/profile',{method:'POST',body:{}});r.profile_at=Date.now();if(p.followers!=null){r.followers=p.followers;setFol(p.followers)}if(p.avatar){r.avatar=p.avatar;setAv(p.avatar)}if(manual)toast('Профиль обновлён')}
+      catch(x){if(manual)toast(x.message)}
+      finally{refr.textContent='↻'}};
+    const refr=el('button',{type:'button',class:'tt-fol-r',title:'Обновить аватарку и подписчиков с TikTok','aria-label':'Обновить профиль',onclick:()=>pullProfile(true)},'↻');
+    // При открытии страницы подтягиваем автоматически, если профиль не обновляли больше 2 часов (не чаще — чтобы TikTok не блокировал)
+    if(r.login){const stale=!r.profile_at||Date.now()-new Date(r.profile_at)>7200000;const seen=(window.__ttProf=window.__ttProf||new Set());if(stale&&!seen.has(r.id)){seen.add(r.id);pullProfile(false).finally(()=>seen.delete(r.id))}}
     return el('div',{class:'tt-card'},
-      el('div',{class:'tt-hd'},avatar,
+      el('div',{class:'tt-hd'},avBox,
         el('div',{style:'min-width:0;flex:1'},el('div',{class:'tt-n'},r.login||r.email),el('div',{class:'tt-fol'},folTxt,refr)),
         el('button',{type:'button',class:'tt-cp',title:'Удалить аккаунт','aria-label':'Удалить аккаунт',onclick:async()=>{if(!await askC('Удалить аккаунт «'+(r.login||r.email)+'» из Office?\nДанные аккаунта удалятся без возможности вернуть.'))return;try{await api('/tt/accounts/'+r.id,{method:'DELETE'});toast('Удалено');draw()}catch(x){toast(x.message)}}},'🗑')),
-      el('div',{class:'tt-statrow'},stat),
+      el('div',{class:'tt-row'},el('span',{class:'tt-k'},'Статус'),stat),
       row('Почта',r.email,'Почта',async()=>r.email),
       row('Пароль почты','••••••••••','Пароль почты',()=>secret(r.id,'email_pass')),
       row('Логин ТТ',r.login||'—','Логин',async()=>r.login||''),

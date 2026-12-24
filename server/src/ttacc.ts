@@ -244,7 +244,7 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
     if (!a) return reply.code(404).send({ error: 'Аккаунт не найден' });
     try {
       const p = await refreshProfile(Number(req.params.id), a.login);
-      return { followers: p.followers, hasAvatar: !!p.avatar };
+      return { followers: p.followers, avatar: p.avatar };
     } catch (e) { return reply.code(422).send({ error: (e as Error).message }); }
   });
 
