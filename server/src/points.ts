@@ -179,6 +179,11 @@ async function refBalance(tgId: number): Promise<number> {
 type Prize = { type: 'item' | 'tok' | 'none'; p: number; color: string; short: string; n: number; item_id: number; label: string };
 type PrizeView = Prize & { icon: string; name: string; val: number; auto: boolean };
 const COLORS = ['', 'gold', 'red', 'green'];
+// Коротко: «Кешбэк на баланс Pocket Option» + «Кешбэк $25» → «Кешбэк $25» (подпись варианта уже говорит, что это); «VIP-чат» + «месяц» → «VIP-чат — месяц»
+const giftName = (name: string, label: string) => {
+  const w = name.trim().split(/\s+/)[0].toLowerCase();
+  return !label ? name : w && label.toLowerCase().includes(w) ? label : name + ' — ' + label;
+};
 async function wheelPrizes(it: any): Promise<PrizeView[]> {
   const items = new Map<number, any>((await db.query(`SELECT id, icon, name, price, opts, auto FROM points_items WHERE kind = 'item'`)).rows.map((x: any) => [x.id, x]));
   return ((Array.isArray(it.prizes) ? it.prizes : []) as Prize[]).map((z) => {
@@ -186,7 +191,7 @@ async function wheelPrizes(it: any): Promise<PrizeView[]> {
     const x = z.type === 'item' ? items.get(z.item_id) : null;
     if (!x) return { ...z, type: 'none', icon: '', name: 'Без выигрыша', val: 0, auto: true };
     const o = (Array.isArray(x.opts) ? x.opts : []).find((y: any) => y.label === z.label);
-    return { ...z, icon: x.icon, name: x.name + (z.label ? ' — ' + z.label : ''), val: Number(o ? o.price : x.price), auto: !!x.auto };
+    return { ...z, icon: x.icon, name: giftName(x.name, z.label), val: Number(o ? o.price : x.price), auto: !!x.auto };
   });
 }
 // Версия колеса: поменяли цену, подарки или шансы, пока у клиента открыт экран, — прокрут не засчитываем, экран обновится
@@ -203,7 +208,7 @@ async function wheelOf(tgId: number, id: number) {
     `SELECT w.prize_name AS prize, w.prize_icon AS icon, w.tokens AS n, d.first_name AS name FROM points_spins w JOIN leads d ON d.tg_id = w.tg_id
       WHERE w.prize_type <> 'none' AND ($1 OR coalesce(d.lead_role, 'lead') = 'lead') AND d.removed_at IS NULL AND d.banned_at IS NULL
       ORDER BY w.id DESC LIMIT 20`, [adm])).rows
-    .map((x: any) => ({ icon: x.icon, prize: x.prize, n: x.n, name: (String(x.name ?? '').trim().split(/\s+/)[0] ?? '').replace(/[@./:]/g, '').slice(0, 14) || 'Клиент' }));
+    .map((x: any) => ({ icon: x.icon, prize: giftName(...((t: string) => { const i = t.indexOf(' — '); return (i < 0 ? [t, ''] : [t.slice(0, i), t.slice(i + 3)]) as [string, string]; })(String(x.prize ?? ''))), n: x.n, name: (String(x.name ?? '').trim().split(/\s+/)[0] ?? '').replace(/[@./:]/g, '').slice(0, 14) || 'Клиент' }));
   return {
     id: it.id, name: it.name, descr: it.descr, price: it.price, balance, live, ver: wheelVer(it, z),
     lock: rank < it.rank ? s.ranks[Math.min(it.rank, s.ranks.length - 1)].name : null,
