@@ -152,6 +152,51 @@ async function latestCode(id: number, email: string): Promise<{ code: string; at
   return m ? { code: m.c!, at: m.x.at, via } : null;
 }
 
+// ---------- Профиль TikTok: аватарка и подписчики ----------
+export const TT_STATUSES = ['new', 'warming', 'working'] as const;
+type TtStatus = (typeof TT_STATUSES)[number];
+
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
+
+/** Публичная страница TikTok @login: достаём число подписчиков и ссылку на аватарку из встроенного JSON */
+async function fetchProfile(login: string): Promise<{ followers: number | null; avatar: string | null }> {
+  const handle = login.replace(/^@/, '').trim();
+  if (!handle) throw new Error('У аккаунта не указан логин TikTok');
+  const res = await fetch('https://www.tiktok.com/@' + encodeURIComponent(handle), {
+    headers: { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', accept: 'text/html' },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (res.status === 404) throw new Error('TikTok не нашёл профиль @' + handle);
+  const html = await res.text();
+  let user: any = null;
+  const uni = html.match(/id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/);
+  if (uni) { try { user = JSON.parse(uni[1])?.__DEFAULT_SCOPE__?.['webapp.user-detail']?.userInfo; } catch { /* ignore */ } }
+  if (!user) {
+    const sigi = html.match(/id="SIGI_STATE"[^>]*>([\s\S]*?)<\/script>/);
+    if (sigi) { try { const d = JSON.parse(sigi[1]); const u = d?.UserModule?.users?.[handle]; const s = d?.UserModule?.stats?.[handle]; if (u) user = { user: u, stats: s }; } catch { /* ignore */ } }
+  }
+  if (!user?.user) throw new Error('TikTok не отдал данные профиля (возможно, он блокирует сервер или профиль закрыт)');
+  const followers = typeof user.stats?.followerCount === 'number' ? user.stats.followerCount : null;
+  let avatar: string | null = null;
+  const url = user.user.avatarLarger || user.user.avatarMedium || user.user.avatarThumb;
+  if (url) {
+    try {
+      const a = await fetch(url, { headers: { 'user-agent': UA, referer: 'https://www.tiktok.com/' }, signal: AbortSignal.timeout(15_000) });
+      if (a.ok) {
+        const buf = Buffer.from(await a.arrayBuffer());
+        if (buf.length && buf.length < 2_000_000) avatar = 'data:' + (a.headers.get('content-type') || 'image/jpeg') + ';base64,' + buf.toString('base64');
+      }
+    } catch { /* аватарку могли не отдать — не страшно */ }
+  }
+  return { followers, avatar };
+}
+
+async function refreshProfile(id: number, login: string): Promise<{ followers: number | null; avatar: string | null }> {
+  const p = await fetchProfile(login);
+  await db.query('UPDATE tt_accounts SET followers = coalesce($2, followers), avatar = coalesce($3, avatar), profile_at = now() WHERE id = $1', [id, p.followers, p.avatar]);
+  return p;
+}
+
 // ---------- Маршруты ----------
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -162,7 +207,7 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
   const pre = { preHandler: [need('admin'), owner] };
 
   app.get('/tt/accounts', pre, async () => {
-    const r = await db.query(`SELECT id, email, login, created_at, last_code, last_code_at, (refresh IS NOT NULL) AS has_token FROM tt_accounts ORDER BY sort, id DESC`);
+    const r = await db.query(`SELECT id, email, login, created_at, last_code, last_code_at, status, followers, avatar, profile_at, (refresh IS NOT NULL) AS has_token FROM tt_accounts ORDER BY sort, id DESC`);
     return { items: r.rows, key: !!process.env.CODES_KEY };
   });
 
@@ -174,13 +219,33 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
     let added = 0, dup = 0;
     for (const a of ok) {
       if ((await db.query('SELECT 1 FROM tt_accounts WHERE lower(email) = lower($1)', [a.email])).rowCount) { dup++; continue; }
-      await db.query(
-        `INSERT INTO tt_accounts (email, email_pass, login, pass, refresh, client_id, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      const ins = await db.query(
+        `INSERT INTO tt_accounts (email, email_pass, login, pass, refresh, client_id, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
         [a.email, a.emailPass ? encrypt(a.emailPass) : null, a.login, a.pass ? encrypt(a.pass) : null, a.refresh ? encrypt(a.refresh) : null, a.clientId, req.staff!.id],
       );
       added++;
+      // Аватарку и подписчиков подтягиваем в фоне — добавление их не ждёт и не падает из-за них
+      if (a.login) void refreshProfile(Number(ins.rows[0].id), a.login).catch(() => {});
     }
     return { added, dup, bad };
+  });
+
+  app.patch<{ Params: { id: string } }>('/tt/accounts/:id', pre, async (req, reply) => {
+    const status = String((req.body as { status?: unknown })?.status ?? '');
+    if (!(TT_STATUSES as readonly string[]).includes(status)) return reply.code(400).send({ error: 'Неизвестный статус' });
+    const r = await db.query('UPDATE tt_accounts SET status = $2 WHERE id = $1', [Number(req.params.id), status as TtStatus]);
+    if (!r.rowCount) return reply.code(404).send({ error: 'Аккаунт не найден' });
+    return { ok: true };
+  });
+
+  // Обновить аватарку и число подписчиков со страницы TikTok
+  app.post<{ Params: { id: string } }>('/tt/accounts/:id/profile', pre, async (req, reply) => {
+    const a = (await db.query('SELECT login FROM tt_accounts WHERE id = $1', [Number(req.params.id)])).rows[0];
+    if (!a) return reply.code(404).send({ error: 'Аккаунт не найден' });
+    try {
+      const p = await refreshProfile(Number(req.params.id), a.login);
+      return { followers: p.followers, hasAvatar: !!p.avatar };
+    } catch (e) { return reply.code(422).send({ error: (e as Error).message }); }
   });
 
   app.get<{ Params: { id: string }; Querystring: { f?: string } }>('/tt/accounts/:id/secret', pre, async (req, reply) => {
