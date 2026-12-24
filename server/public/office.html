@@ -3548,14 +3548,14 @@ async function ttAccBody(){
     if(r.login){const seen=(window.__ttProf=window.__ttProf||new Set());if(!seen.has(r.id)){seen.add(r.id);api('/tt/accounts/'+r.id+'/profile',{method:'POST',body:{}}).then(p=>{r.profile_at=Date.now();if(p.followers!=null){r.followers=p.followers;setFol(p.followers)}if(p.avatar){r.avatar=p.avatar;setAv(p.avatar)}}).catch(()=>{})}}
     // Кому присвоен аккаунт — строка + присвоение по иконке
     const asgLine=el('div',{class:'tt-asg'});
-    const setAsg=()=>asgLine.replaceChildren(el('span',{class:'mut sm'},r.assigned_name?'Присвоен: '+r.assigned_name:'Не присвоен'));
+    const setAsg=()=>asgLine.replaceChildren(el('span',{class:'mut sm'},r.assigned_name?'У стримера: '+r.assigned_name:'Свободен'));
     setAsg();
     const assignDialog=()=>{document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
       const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});const close=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)close()};
-      const sel=el('select',{style:'width:100%'},el('option',{value:''},'Не присвоен'),...assignGroups(staff));sel.value=r.assigned_to?String(r.assigned_to):'';
-      const save=el('button',{class:'btn',type:'button',onclick:async()=>{try{const x=await api('/tt/accounts/'+r.id,{method:'PATCH',body:{assigned:sel.value||null}});r.assigned_to=x.assigned_to;r.assigned_name=x.assigned_name;setAsg();toast(x.assigned_name?'Присвоен: '+x.assigned_name:'Присвоение снято');close()}catch(x){toast(x.message)}}},'Сохранить');
+      const sel=el('select',{style:'width:100%'},el('option',{value:''},'— Свободен (вернуть) —'),...assignGroups(staff));sel.value=r.assigned_to?String(r.assigned_to):'';
+      const save=el('button',{class:'btn',type:'button',onclick:async()=>{try{const x=await api('/tt/accounts/'+r.id,{method:'PATCH',body:{assigned:sel.value||null}});r.assigned_to=x.assigned_to;r.assigned_name=x.assigned_name;setAsg();toast(x.assigned_name?'Выдан: '+x.assigned_name:'Аккаунт свободен');close();draw()}catch(x){toast(x.message)}}},'Сохранить');
       ov.append(el('div',{class:'lc',style:'width:min(420px,100%)'},
-        el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Кому присвоить аккаунт'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
+        el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Кому выдать аккаунт'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
         el('div',{class:'lc-field'},el('label',{},r.login||r.email),sel),
         el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),save)));
       document.body.append(ov);};
@@ -3596,7 +3596,8 @@ async function ttAccBody(){
     document.body.append(ov);setTimeout(()=>ta.focus(),50);
   };
   let flt='all';
-  const FLT=[['all','Все'],['new','Новые'],['warming','На прогреве'],['working','В работе'],['banned','Заблокированные']];
+  const FLT=[['all','Все'],['free','Свободные'],['asg','У стримера'],['new','Новые'],['warming','На прогреве'],['working','В работе'],['banned','Заблокированные']];
+  const matchFlt=(r,k)=>k==='all'?true:k==='free'?!r.assigned_to:k==='asg'?!!r.assigned_to:(r.status||'new')===k;
   // Список сотрудников для присвоения: по ролям и командам (как в «Сотрудниках»)
   const assignGroups=staff=>{const byName=(a,b)=>String(a.name).localeCompare(String(b.name),'ru');const tls=staff.filter(r=>r.role==='teamlead').sort(byName),tlIds=new Set(tls.map(t=>t.id));const g=[];const push=(t,l)=>{if(l.length)g.push([t,l])};
     push('Админы',staff.filter(r=>r.role==='admin').sort(byName));push('Аналитики',staff.filter(r=>r.role==='analyst').sort(byName));push('Медиабайеры',staff.filter(r=>r.role==='buyer').sort(byName));
@@ -3606,13 +3607,22 @@ async function ttAccBody(){
   const draw=async()=>{
     let d,staff;try{[d,staff]=await Promise.all([api('/tt/accounts'),api('/staff').catch(()=>[])])}catch(x){box.replaceChildren(el('div',{class:'err'},x.message));return}
     const n=d.items.length;
-    const cnt=s=>d.items.filter(r=>(r.status||'new')===s).length;
-    const items=flt==='all'?d.items:d.items.filter(r=>(r.status||'new')===flt);
+    const cnt=s=>d.items.filter(r=>matchFlt(r,s)).length;
+    const items=d.items.filter(r=>matchFlt(r,flt));
+    // «У стримера» — группируем по сотруднику, как в прокси
+    let body;
+    if(!n){body=el('div',{class:'card mut'},'Аккаунтов пока нет. Нажмите «+ Добавить аккаунт» и вставьте строку, как выдали.');}
+    else if(!items.length){body=el('div',{class:'card mut'},flt==='free'?'Свободных аккаунтов нет — все у стримеров.':flt==='asg'?'Пока ни один аккаунт не выдан.':'Нет аккаунтов в этой группе.');}
+    else if(flt==='asg'){
+      const by=new Map();items.forEach(r=>{if(!by.has(r.assigned_to))by.set(r.assigned_to,[]);by.get(r.assigned_to).push(r)});
+      const groups=[...by.values()].sort((a,b)=>String(a[0].assigned_name||'').localeCompare(String(b[0].assigned_name||''),'ru'));
+      body=el('div',{},...groups.map(list=>el('div',{style:'margin-bottom:18px'},el('div',{class:'mut',style:'font-weight:700;margin-bottom:8px'},(list[0].assigned_name||'—')+' · '+list.length),el('div',{class:'tt-grid'},...list.map(r=>card(r,staff))))));
+    } else {body=el('div',{class:'tt-grid'},...items.map(r=>card(r,staff)));}
     box.replaceChildren(
       el('div',{style:'display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px'},el('span',{class:'mut'},n+' '+(n%10===1&&n%100!==11?'аккаунт':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'аккаунта':'аккаунтов')),el('button',{class:'btn',type:'button',onclick:addDialog},'+ Добавить аккаунт')),
       d.key?null:el('div',{class:'err',style:'margin-bottom:12px'},'На сервере нет ключа шифрования CODES_KEY — добавлять аккаунты нельзя.'),
       n?el('div',{class:'tt-flt'},...FLT.map(([k,t])=>el('button',{type:'button',class:flt===k?'on':'',onclick:()=>{flt=k;draw()}},t+(k==='all'?' '+n:' '+cnt(k))))):null,
-      n?(items.length?el('div',{class:'tt-grid'},...items.map(r=>card(r,staff))):el('div',{class:'card mut'},'Нет аккаунтов с этим статусом.')):el('div',{class:'card mut'},'Аккаунтов пока нет. Нажмите «+ Добавить аккаунт» и вставьте строку, как выдали.'));
+      body);
   };
   // ===== Прокси =====
   const pbox=el('div',{});
