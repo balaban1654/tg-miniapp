@@ -2118,9 +2118,9 @@ function monoWatchModal(pid,acc){
 let shopTab='req',shopReqSt='new',shopPer=null,shopEdit=null;
 const hpF=n=>MONEY_F.format(Math.round(Number(n||0)));
 async function viewShop(){
-  const tabs=[['settings','Настройка'],['items','Продукты'],['req','Запросы',shopPend],['promo','Промокоды'],['rating','Рейтинг']];
+  const tabs=[['settings','Настройка'],['items','Продукты'],['req','Запросы',shopPend],['promo','Промокоды'],['rating','Рейтинг'],['en','English']];
   const bar=el('div',{class:'lc-tabs',role:'tablist'},...tabs.map(([k,t,c])=>el('button',{type:'button',role:'tab','aria-selected':String(k===shopTab),class:'lc-tab'+(k===shopTab?' on':''),onclick:()=>{shopTab=k;shopEdit=null;render({soft:true})}},t,c?el('span',{class:'nbadge pulse tb'},String(c)):null)));
-  const body=shopTab==='settings'?await shopSettings():shopTab==='items'?await shopItems():shopTab==='rating'?await shopRating():shopTab==='promo'?await shopPromos():await shopRequests();
+  const body=shopTab==='settings'?await shopSettings():shopTab==='items'?await shopItems():shopTab==='rating'?await shopRating():shopTab==='promo'?await shopPromos():shopTab==='en'?await shopEnglish():await shopRequests();
   return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Магазин Hunter Points')),bar,...body];
 }
 const shopNum=(v,attrs)=>el('input',{type:'number',min:'0',step:'any',value:String(v??''),style:'width:120px',...(attrs||{})});
@@ -2316,6 +2316,15 @@ async function shopRequests(){
   return[flt,table(['Дата','Клиент','Трейдер','Продукт',['Токенов','n'],'Статус',''],rows.map(r=>[td(fmt(r.created_at)),
     el('td',{},el('button',{type:'button',class:'lnk',style:'background:none;border:0;color:var(--acc2);cursor:pointer;font:inherit;padding:0',onclick:()=>openLeadCard(Number(r.tg_id))},r.lead_name),r.username?el('div',{class:'mut sm'},'@'+r.username):null),
     td(r.owner_name||'—'),td(r.title),r.spin_id?el('td',{class:'sm',style:'text-align:right;color:var(--acc2)'},'🎡 выигрыш'):td(hpF(r.price),'n'),el('td',{},el('span',{class:'pill '+ST[r.status][1]},ST[r.status][0])),act(r)]),shopReqSt==='new'?'Новых запросов нет':'Пусто')];
+}
+// English: перевод текстов магазина (товары, описания, варианты, подписи на колесе, ранги) для клиентов с английским языком
+async function shopEnglish(){
+  const list=await api('/points/en'),miss=list.filter(x=>!x.en).length;
+  const rows=[...list].sort((a,b)=>(a.en?1:0)-(b.en?1:0)).map(x=>{const i=el('input',{value:x.en,maxlength:'300',placeholder:'Перевода нет — клиент увидит по-русски',style:'width:100%;min-width:260px'+(x.en?'':';border-color:var(--warn)'),'aria-label':'По-английски: '+x.ru});return{x,i}});
+  const save=async()=>{try{await api('/points/en',{method:'PUT',body:{items:rows.map(r=>({ru:r.x.ru,en:r.i.value}))}});toast('Сохранено');render({soft:true})}catch(e){toast(e.message)}};
+  return[el('div',{class:'mut sm'},'Так магазин видят клиенты, у которых в профиле выбран английский. Добавили или переименовали товар — впишите перевод здесь. '+(miss?'Без перевода: '+miss+'.':'Всё переведено.')),
+    table(['Где','По-русски','По-английски'],rows.map(r=>[el('td',{class:'mut sm'},r.x.where),td(r.x.ru),el('td',{},r.i)]),'Текстов пока нет'),
+    el('div',{},el('button',{class:'btn',type:'button',onclick:save},'Сохранить'))];
 }
 // Промокоды: код → токены; клиент вводит в магазине Mini App, один раз на клиента
 async function shopPromos(){

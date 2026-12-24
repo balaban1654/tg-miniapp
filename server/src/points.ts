@@ -223,7 +223,7 @@ async function wheelOf(tgId: number, id: number) {
       ORDER BY w.id DESC LIMIT 20`, [adm])).rows
     .map((x: any) => ({ icon: x.icon, prize: giftName(...((t: string) => { const i = t.indexOf(' — '); return (i < 0 ? [t, ''] : [t.slice(0, i), t.slice(i + 3)]) as [string, string]; })(String(x.prize ?? ''))), n: x.n, name: (String(x.name ?? '').trim().split(/\s+/)[0] ?? '').replace(/[@./:]/g, '').slice(0, 14) || 'Клиент' }));
   return {
-    id: it.id, name: it.name, descr: it.descr, price: it.price, balance, live, ver: wheelVer(it, z),
+    en: await shopEn(), id: it.id, name: it.name, descr: it.descr, price: it.price, balance, live, ver: wheelVer(it, z),
     free: !!it.free, freeLeft: it.free ? await freeLeft(tgId) : 0, minPayout: (await refRates()).minPayout,
     lock: rank < it.rank ? s.ranks[Math.min(it.rank, s.ranks.length - 1)].name : null,
     prizes: z.map(({ type, icon, name, short, color, n, p }) => ({ type, icon, name, short, color, n, p })),
@@ -231,6 +231,54 @@ async function wheelOf(tgId: number, id: number) {
 }
 // Покупки, прокруты, обмен и вывод одного клиента — строго по очереди (общий замок с выводом $ в referral.ts)
 const spending = moneyLock;
+
+/**
+ * Английские версии текстов магазина, которые пишет админ (товары, описания, варианты, подписи на колесе, ранги, бонусы рангов):
+ * русский текст → английский. Готовые — SHOP_EN, остальное вписывают в Office → Магазин → English (app_settings.shop_en, важнее готовых).
+ */
+const SHOP_EN: Record<string, string> = {
+  'Новичок': 'Rookie', 'Бронза': 'Bronze', 'Серебро': 'Silver', 'Золото': 'Gold', 'Диамант': 'Diamond',
+  'разбор с трейдером раз в месяц': 'monthly review with a trader', 'VIP-чат и худи': 'VIP chat and hoodie',
+  'Анализ без паузы на 24 ч': 'Analysis with no wait for 24 h', 'Билет в розыгрыш $500': '$500 giveaway ticket',
+  'Разбор сделок с трейдером, 15 мин': 'Trade review with a trader, 15 min', 'Кешбэк $25 на счёт': '$25 cashback to your account',
+  'VIP-чат на месяц': 'VIP chat for a month', 'Худи Hunter AI': 'Hunter AI hoodie', 'Колесо фортуны': 'Wheel of Fortune',
+  'Крутите колесо и забирайте подарки': 'Spin the wheel and win prizes',
+  'Разбор 15 минут': '15 min review', 'VIP-чат месяц': 'VIP chat 1 month', '24 часа без паузы': '24 h no wait', 'Без выигрыша': 'No prize',
+};
+// «Кешбэк $50» и подобное переводится само
+const autoEn = (t: string): string | null => {
+  const m = /^кешб[эе]к(?: на)?\s*(\$\s*[\d.,]+|[\d.,]+\s*\$)$/i.exec(t.trim());
+  return m ? 'Cashback $' + m[1].replace(/[\s$]/g, '') : null;
+};
+const ownEn = async (): Promise<Record<string, string>> => {
+  try { return JSON.parse((await db.query(`SELECT value FROM app_settings WHERE key = 'shop_en'`)).rows[0]?.value ?? '{}'); } catch { return {}; }
+};
+/** Все тексты магазина от админа, где есть русские буквы, с переводом (en пусто — перевода нет) */
+async function shopTexts(): Promise<{ ru: string; en: string; own: boolean; where: string }[]> {
+  const own = await ownEn();
+  const out = new Map<string, { ru: string; en: string; own: boolean; where: string }>();
+  const add = (v: unknown, where: string) => {
+    const ru = String(v ?? '').trim();
+    if (!/[а-яё]/i.test(ru) || out.has(ru)) return;
+    out.set(ru, { ru, en: own[ru] ?? SHOP_EN[ru] ?? autoEn(ru) ?? '', own: !!own[ru], where });
+  };
+  for (const x of (await db.query(`SELECT name, descr, opts, prizes, active FROM points_items ORDER BY sort, id`)).rows) {
+    add(x.name, 'Продукт');
+    add(x.descr, 'Описание · ' + x.name);
+    for (const o of x.opts ?? []) add(o.label, 'Вариант · ' + x.name);
+    for (const p of x.prizes ?? []) add(p.short, 'Подпись на колесе');
+  }
+  for (const r of (await pointsSettings()).ranks) { add(r.name, 'Ранг'); add(r.perk, 'Бонус ранга · ' + r.name); }
+  return [...out.values()];
+}
+/** Словарь для Mini App и сообщений бота: русский текст → английский. Вписанное в Office действует и для удалённых товаров (история) */
+async function shopEn(): Promise<Record<string, string>> {
+  const m: Record<string, string> = { ...SHOP_EN, ...(await ownEn()) };
+  for (const x of await shopTexts()) if (x.en) m[x.ru] = x.en;
+  return m;
+}
+const toEn = (t: string, m: Record<string, string>): string =>
+  Object.keys(m).sort((a, b) => b.length - a.length).reduce((a, k) => a.split(k).join(m[k]), t);
 
 /** Магазин клиента для Mini App: суммы в $ не уходят */
 export async function pointsOf(tgId: number) {
@@ -241,7 +289,7 @@ export async function pointsOf(tgId: number) {
   const ref = s.refOn ? await refBalance(tgId) : 0;
   const hist = list.filter((x) => x.n !== 0 || x.kind === 'ret' || x.kind === 'win').sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 60).map(({ at, n, unit, text, kind }) => ({ at, n, unit, text, gift: kind === 'win' }));
   return {
-    pts, balance, rank, reg: s.reg, ftd: s.ftd, items, history: hist,
+    en: await shopEn(), pts, balance, rank, reg: s.reg, ftd: s.ftd, items, history: hist,
     ranks: s.ranks.map(({ icon, name, from, mult, cash, perk }) => ({ icon, name, from, mult, cash, perk })),
     ref: s.refOn && ref > 0 ? { usd: ref, tok: Math.floor(ref * s.refRate), rate: s.refRate } : null,
   };
@@ -416,6 +464,7 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
     const shop = await allowed(req);
     const list = shop ? ((await ledgers([tgId], s)).get(String(tgId)) ?? []) : [];
     return {
+      en: await shopEn(),
       usd: b,
       minPayout: (await refRates()).minPayout,
       canPayout: Boolean((await db.query(`SELECT 1 FROM leads d WHERE d.tg_id = $1 AND d.banned_at IS NULL AND ${REF_ALLOWED()}`, [tgId])).rowCount),
@@ -523,6 +572,23 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     (await db.query(
       `SELECT u.tg_id, ${name('d')} AS lead_name, d.username, s.name AS owner_name, u.tokens, u.created_at FROM promo_uses u JOIN leads d ON d.tg_id = u.tg_id
          LEFT JOIN staff s ON s.id = d.owner_id WHERE u.code_id = $1 ORDER BY u.created_at DESC LIMIT 1000`, [Number(req.params.id)])).rows);
+
+  // Вкладка English: тексты магазина и их перевод
+  app.get('/points/en', { preHandler: admin }, async () => shopTexts());
+  app.put('/points/en', { preHandler: admin }, async (req, reply) => {
+    const b = ((req.body ?? {}) as { items?: { ru: string; en: string }[] }).items;
+    if (!Array.isArray(b) || b.length > 500) return reply.code(400).send({ error: 'Нет данных' });
+    const own = await ownEn();
+    for (const x of b) {
+      const ru = h.str(x?.ru, 300).trim(), en = h.str(x?.en, 300).trim();
+      if (!ru) continue;
+      if (!en || en === (SHOP_EN[ru] ?? autoEn(ru))) delete own[ru]; else own[ru] = en;
+    }
+    await db.query(`INSERT INTO app_settings (key, value) VALUES ('shop_en', $1) ON CONFLICT (key) DO UPDATE SET value = $1`, [JSON.stringify(own)]);
+    return shopTexts();
+  });
+  // В лог деплоя: тексты магазина, у которых ещё нет английской версии
+  for (const x of await shopTexts()) if (!x.en) console.log('Магазин EN нет: ' + JSON.stringify([x.where, x.ru]));
 
   app.get('/points/settings', { preHandler: admin }, async () => pointsSettings());
   app.put('/points/settings', { preHandler: admin }, async (req, reply) => {
@@ -640,6 +706,7 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
       [Number(req.params.id), action, answer, me.id])).rows[0];
     if (!r) return reply.code(409).send({ error: 'Запрос уже обработан' });
     const en = (await db.query('SELECT lang FROM leads WHERE tg_id = $1', [r.tg_id])).rows[0]?.lang === 'en';
+    if (en) r.title = toEn(String(r.title), await shopEn());
     const text = r.spin_id
       ? action === 'done'
         ? (en ? `🎁 Your Wheel of Fortune prize «${r.title}» is ready.` : `🎁 Ваш выигрыш в «Колесе фортуны» готов: «${r.title}».`) + (answer ? '\n\n' + answer : '')
@@ -703,7 +770,8 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     const tg = Number(b.tg_id);
     if (!(await db.query(`SELECT 1 FROM leads WHERE tg_id = $1`, [tg])).rowCount) return reply.code(404).send({ error: 'Клиент не найден' });
     await db.query(`INSERT INTO points_adj (tg_id, hp, kind, unit, comment, created_by) VALUES ($1, $2, 'manual', $3, $4, $5)`, [tg, n, unit, comment, me.id]);
-    if (n > 0) await deliver(String(tg), `🎁 Вам начислено ${n} ${unit === 'pts' ? ptsW(n) : tokW(n)}: ${comment}`).catch(() => {});
+    const en = n > 0 && (await db.query('SELECT lang FROM leads WHERE tg_id = $1', [tg])).rows[0]?.lang === 'en';
+    if (n > 0) await deliver(String(tg), en ? `🎁 You received ${n} ${unit === 'pts' ? 'point' : 'token'}${n === 1 ? '' : 's'}: ${comment}` : `🎁 Вам начислено ${n} ${unit === 'pts' ? ptsW(n) : tokW(n)}: ${comment}`).catch(() => {});
     return { ok: true };
   });
 }
