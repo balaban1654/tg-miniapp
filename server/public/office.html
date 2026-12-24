@@ -3629,12 +3629,12 @@ async function ttAccBody(){
       el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),ok)));
     document.body.append(ov);setTimeout(()=>ta.focus(),50);};
   const proxCard=(r,staff)=>{
-    const asg=el('div',{class:'tt-asg'});const setAsg=()=>asg.replaceChildren(el('span',{class:'mut sm'},r.assigned_name?'Присвоен: '+r.assigned_name:'Не присвоен'));setAsg();
+    const asg=el('div',{class:'tt-asg'});const setAsg=()=>asg.replaceChildren(el('span',{class:'mut sm'},r.assigned_name?'У стримера: '+r.assigned_name:'Свободен'));setAsg();
     const timeTxt=el('span',{class:'mut sm'});const setTime=()=>{const ms=r.expires_at?new Date(r.expires_at)-Date.now():0;timeTxt.textContent=r.expires_at?(ms<=0?'Прокси истёк':'Осталось: '+fmtLeft(ms)):'Срок не задан';timeTxt.style.color=r.expires_at&&ms<=2*864e5?'var(--bad)':'';};setTime();
     const assignDialog=()=>{document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});const close=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)close()};
-      const sel=el('select',{style:'width:100%'},el('option',{value:''},'Не присвоен'),...assignGroups(staff));sel.value=r.assigned_to?String(r.assigned_to):'';
-      const save=el('button',{class:'btn',type:'button',onclick:async()=>{try{const x=await api('/tt/proxies/'+r.id,{method:'PATCH',body:{assigned:sel.value||null}});r.assigned_to=x.assigned_to;r.assigned_name=x.assigned_name;setAsg();toast(x.assigned_name?'Присвоен: '+x.assigned_name:'Присвоение снято');close()}catch(x){toast(x.message)}}},'Сохранить');
-      ov.append(el('div',{class:'lc',style:'width:min(420px,100%)'},el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Кому присвоить прокси'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),el('div',{class:'lc-field'},el('label',{},r.ip+':'+r.port),sel),el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),save)));
+      const sel=el('select',{style:'width:100%'},el('option',{value:''},'— Свободен (вернуть) —'),...assignGroups(staff));sel.value=r.assigned_to?String(r.assigned_to):'';
+      const save=el('button',{class:'btn',type:'button',onclick:async()=>{try{const x=await api('/tt/proxies/'+r.id,{method:'PATCH',body:{assigned:sel.value||null}});r.assigned_to=x.assigned_to;r.assigned_name=x.assigned_name;setAsg();toast(x.assigned_name?'Выдан: '+x.assigned_name:'Прокси свободен');close();drawProx()}catch(x){toast(x.message)}}},'Сохранить');
+      ov.append(el('div',{class:'lc',style:'width:min(420px,100%)'},el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Кому выдать прокси'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),el('div',{class:'lc-field'},el('label',{},r.ip+':'+r.port),sel),el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),save)));
       document.body.append(ov);};
     const timerDialog=()=>{document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});const close=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)close()};
       let tot=r.expires_at?Math.max(0,Math.round((new Date(r.expires_at)-Date.now())/60000)):30*1440;
@@ -3650,7 +3650,7 @@ async function ttAccBody(){
         el('div',{style:'min-width:0;flex:1'},el('div',{class:'tt-n'},(r.scheme||'socks5').replace(/^./,c=>c.toUpperCase())),el('div',{class:'mut sm'},r.type||'Proxy'),el('div',{class:'tt-fol'},timeTxt),asg),
         el('div',{style:'display:flex;align-items:center;gap:2px'},
           el('button',{class:'del-ib',type:'button',title:'Таймер прокси','aria-label':'Таймер прокси',onclick:timerDialog},svgIcon(CLOCKI,17)),
-          el('button',{class:'del-ib',type:'button',title:'Кому присвоить прокси','aria-label':'Кому присвоить прокси',onclick:assignDialog},svgIcon(ASSIGNI,17)),
+          el('button',{class:'del-ib',type:'button',title:'Выдать прокси стримеру','aria-label':'Выдать прокси стримеру',onclick:assignDialog},svgIcon(ASSIGNI,17)),
           el('button',{class:'del-ib',type:'button',title:'Удалить прокси','aria-label':'Удалить прокси',onclick:async()=>{if(!await askC('Удалить прокси '+r.ip+':'+r.port+'?'))return;try{await api('/tt/proxies/'+r.id,{method:'DELETE'});toast('Удалено');drawProx()}catch(x){toast(x.message)}}},svgIcon(TRASH,17)))),
       prow('Логин',r.login||'—','Логин',async()=>r.login||''),
       prow('Пароль','••••••••••','Пароль',()=>api('/tt/proxies/'+r.id+'/secret?f=pass').then(x=>x.v)),
@@ -3658,18 +3658,27 @@ async function ttAccBody(){
       prow('Порт',String(r.port||'—'),'Порт',async()=>String(r.port||'')));
   };
   let pFlt='all';
-  const PFLT=[['all','Все'],['asg','Присвоены'],['free','Не присвоены'],['exp','Не активны']];
+  const PFLT=[['all','Все'],['free','Свободные'],['asg','У стримера'],['exp','Не активны']];
   const pState=r=>(r.expires_at&&new Date(r.expires_at)-Date.now()<=0)?'exp':(r.assigned_to?'asg':'free');
   const drawProx=async()=>{
     let d,staff;try{[d,staff]=await Promise.all([api('/tt/proxies'),api('/staff').catch(()=>[])])}catch(x){pbox.replaceChildren(el('div',{class:'err'},x.message));return}
     const n=d.items.length;
     const cnt=s=>d.items.filter(r=>pState(r)===s).length;
     const items=pFlt==='all'?d.items:d.items.filter(r=>pState(r)===pFlt);
+    // «У стримера» — группируем карточки по сотруднику; остальные виды — простой грид
+    let body;
+    if(!n){body=el('div',{class:'card mut'},'Прокси пока нет. Нажмите «+ Добавить прокси» и вставьте строки, как выдали.');}
+    else if(!items.length){body=el('div',{class:'card mut'},pFlt==='free'?'Свободных прокси нет — все у стримеров.':pFlt==='asg'?'Пока ни один прокси не выдан.':pFlt==='exp'?'Неактивных прокси нет.':'Нет прокси в этой группе.');}
+    else if(pFlt==='asg'){
+      const by=new Map();items.forEach(r=>{if(!by.has(r.assigned_to))by.set(r.assigned_to,[]);by.get(r.assigned_to).push(r)});
+      const groups=[...by.values()].sort((a,b)=>String(a[0].assigned_name||'').localeCompare(String(b[0].assigned_name||''),'ru'));
+      body=el('div',{},...groups.map(list=>el('div',{style:'margin-bottom:18px'},el('div',{class:'mut',style:'font-weight:700;margin-bottom:8px'},(list[0].assigned_name||'—')+' · '+list.length),el('div',{class:'tt-grid'},...list.map(r=>proxCard(r,staff))))));
+    } else {body=el('div',{class:'tt-grid'},...items.map(r=>proxCard(r,staff)));}
     pbox.replaceChildren(
       el('div',{style:'display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px'},el('span',{class:'mut'},n+' прокси'),el('button',{class:'btn',type:'button',onclick:proxAdd},'+ Добавить прокси')),
       d.key?null:el('div',{class:'err',style:'margin-bottom:12px'},'На сервере нет ключа шифрования CODES_KEY — добавлять прокси нельзя.'),
       n?el('div',{class:'tt-flt'},...PFLT.map(([k,t])=>el('button',{type:'button',class:pFlt===k?'on':'',onclick:()=>{pFlt=k;drawProx()}},t+(k==='all'?' '+n:' '+cnt(k))))):null,
-      n?(items.length?el('div',{class:'tt-grid'},...items.map(r=>proxCard(r,staff))):el('div',{class:'card mut'},'Нет прокси в этой группе.')):el('div',{class:'card mut'},'Прокси пока нет. Нажмите «+ Добавить прокси» и вставьте строки, как выдали.'));
+      body);
   };
   // ===== Вкладки =====
   let tab='acc';const content=el('div',{});
