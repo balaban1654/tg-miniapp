@@ -47,7 +47,13 @@ jobs:
             chmod 644 /etc/cron.d/hunter-backup
             find /var/backups/hunter -maxdepth 1 -name "hunter_*.sql.gz" -mtime +3 -delete 2>/dev/null || true
             find /var/backups/hunter -maxdepth 1 -name "before-change_*.sql.gz" -mtime +14 -delete 2>/dev/null || true
-            du -sh /var/backups/hunter 2>/dev/null || true'
+            du -sh /var/backups/hunter 2>/dev/null || true
+            # Системный журнал Linux — не больше 300 МБ (логов Hunter там нет)
+            mkdir -p /etc/systemd/journald.conf.d
+            printf "[Journal]\nSystemMaxUse=300M\n" > /etc/systemd/journald.conf.d/hunter-size.conf
+            systemctl restart systemd-journald 2>/dev/null || true
+            journalctl --vacuum-size=300M >/dev/null 2>&1 || true
+            journalctl --disk-usage 2>/dev/null || true'
 
       # Разовая копия перед рискованными изменениями данных: срабатывает, если в сообщении коммита есть [backup].
       # Копия вида before-change_*.sql.gz хранится 14 дней (обычные hunter_* — 3 дня, все копии есть в группе Telegram)
@@ -79,5 +85,5 @@ jobs:
         run: |
           sleep 40
           ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
-            "cd /opt/hunter && docker compose -f docker-compose.prod.yml logs --since 10m server 2>&1 | grep -E 'Бонус|Правила чатов|Норма дня|Пост ERP|Штраф чат' || echo 'строк нет'"
+            "cd /opt/hunter && docker compose -f docker-compose.prod.yml logs --since 10m server 2>&1 | grep -E 'Бонус|Правила чатов|Норма дня|Пост ERP|Штраф чат|Удалены' || echo 'строк нет'"
 

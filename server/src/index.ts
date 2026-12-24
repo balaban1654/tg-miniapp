@@ -21,7 +21,7 @@ import { officeRoutes } from './office.js';
 import { autoCloseMonth, autoPurgeShots } from './accounting.js';
 import { postbackRoutes } from './postback.js';
 import { appRoutes } from './app.js';
-import { seedDefaultRules, startScheduler } from './push.js';
+import { purgeBroadcastPhotos, seedDefaultRules, startScheduler } from './push.js';
 import { seedTemplates } from './templates.js';
 import { seedReplies } from './replies.js';
 import { applyFill } from './i18nFill.js';
@@ -190,6 +190,10 @@ setInterval(closeTick, 10 * 60_000);
 // Каждый понедельник после 03:00 по Киеву: скриншоты проверенных отчётов о сменах за прошлые дни удаляются (см. autoPurgeShots)
 const purgeTick = () => void autoPurgeShots().then((r) => r && r.n && app.log.info(`Удалены скриншоты отчётов за ${r.period}: ${r.n} шт., ${r.mb} МБ`)).catch((e) => app.log.error(e, 'Ошибка очистки скриншотов'));
 setInterval(purgeTick, 30 * 60_000);
+// Картинки разосланных рассылок удаляются из базы (см. purgeBroadcastPhotos)
+const bcPhotoTick = () => void purgeBroadcastPhotos().then((r) => r.n && app.log.info(`Удалены картинки рассылок: ${r.n} шт., ${r.mb} МБ`)).catch((e) => app.log.error(e, 'Ошибка очистки картинок рассылок'));
+setInterval(bcPhotoTick, 60 * 60_000);
+setTimeout(bcPhotoTick, 30_000);
 // Автоштрафы по чатам поддержки: нет ответа час — $10, не закрыл чат 30 минут после ответа — $5 (chatfines.ts)
 const chatFineTick = () => void chatFinesTick().then((n) => n && app.log.info(`Штрафы по чатам: ${n}`)).catch((e) => app.log.error(e, 'Ошибка штрафов по чатам'));
 setInterval(chatFineTick, 2 * 60_000);

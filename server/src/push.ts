@@ -354,6 +354,26 @@ export async function createBroadcast(b: { text: string; textEn?: string; button
 // Картинки рассылок с их file_id: загружаются в Telegram один раз на рассылку, а не на каждого получателя
 const bcPhotos = new Map<number, Photo | null>();
 
+/**
+ * Картинка рассылки нужна только на время отправки: когда у рассылки не осталось ожидающих отправки сообщений
+ * (и прошло больше часа с создания — чтобы не задеть рассылку, у которой очередь ещё создаётся), картинка
+ * удаляется из базы (решение владельца 24.12, место на сервере). Текст, кнопки и статистика рассылки остаются,
+ * у клиентов сообщения остаются в Telegram. Office картинку рассылки не показывает.
+ */
+export async function purgeBroadcastPhotos(): Promise<{ n: number; mb: number }> {
+  const r = (await db.query(
+    `WITH old AS (SELECT id, octet_length(photo) AS b FROM broadcasts b
+                   WHERE photo IS NOT NULL AND created_at < now() - interval '1 hour'
+                     AND NOT EXISTS (SELECT 1 FROM broadcast_jobs j WHERE j.broadcast_id = b.id AND j.status = 'pending')),
+          x AS (UPDATE broadcasts s SET photo = NULL FROM old WHERE s.id = old.id RETURNING old.b)
+     SELECT count(*)::int AS n, coalesce(sum(b), 0)::float AS b FROM x`,
+  )).rows[0];
+  // Место на диске: VACUUM FULL переписывает таблицу без удалённых картинок (без картинок она маленькая)
+  if (r.n) await db.query('VACUUM FULL broadcasts').catch((e) => console.error('VACUUM broadcasts', e));
+  for (const k of bcPhotos.keys()) bcPhotos.delete(k);
+  return { n: r.n, mb: Math.round((Number(r.b) / 1048576) * 10) / 10 };
+}
+
 async function runBroadcasts(): Promise<boolean> {
   // Отправляем пачками, пока очередь не опустеет: сигнал не должен ждать следующего прохода планировщика
   for (let round = 0; round < 40; round++) {
