@@ -87,11 +87,3 @@ jobs:
           ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
             "cd /opt/hunter && docker compose -f docker-compose.prod.yml logs --since 10m server 2>&1 | grep -E 'Бонус|Правила чатов|Норма дня|Пост ERP|Штраф чат|Удалены' || echo 'строк нет'"
 
-      - name: Временно - проверка очистки места (только просмотр)
-        run: |
-          sleep 120
-          ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" '
-            df -h / | tail -1
-            cd /opt/hunter && docker compose -f docker-compose.prod.yml logs --since 3h server 2>&1 | grep -iE "рассыл|VACUUM" | tail -10
-            docker compose -f docker-compose.prod.yml exec -T db psql -U hunter -d hunter -At -c "SET default_transaction_read_only = on;" -c "select pg_size_pretty(pg_database_size(current_database())), pg_size_pretty(pg_total_relation_size(chr(98)||chr(114)||chr(111)||chr(97)||chr(100)||chr(99)||chr(97)||chr(115)||chr(116)||chr(115))), (select count(photo) from broadcasts), (select count(*) from broadcasts)"
-            docker system df | head -5' || true
