@@ -3056,7 +3056,7 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
       '.ny-gar svg{display:block;width:100%;height:30px;overflow:visible}'+
       '.ny-gar .b{animation:nyTw 2.4s ease-in-out infinite}'+
       '@keyframes nyTw{0%,100%{opacity:1}45%{opacity:.35}55%{opacity:.4}}'+
-      'body>.ny-gar{position:fixed;z-index:45}.ny-on .hd{margin-bottom:18px}'+
+      'body>.ny-gar{position:absolute;z-index:4}.ny-on .hd{margin-bottom:18px}'+
       '#main>.ny-gar{top:0;z-index:45}.ny-on #main{position:relative;padding-top:40px}'+
       'html[data-theme=light] .ny-snow i{background:#a9b8d4}'+
 '.ny-on .card.hero>.btn:not(.o),.ny-on .card.hero .btn.ny-main{position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),inset 0 0 18px rgba(220,235,255,.35),0 6px 20px rgba(155,92,255,.35)}'+
@@ -3094,9 +3094,9 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
     if(!W||(old&&old.dataset.w==W))return;if(old)old.remove();
     var el=document.createElement('div');el.className='ny-gar';el.dataset.w=W;el.setAttribute('aria-hidden','true');el.innerHTML=garSvg(W);host.appendChild(el);garBulbs(el.firstChild);
   }
-  // Mini App: гирлянда на верхнем слое страницы под липкой шапкой — поверх любых блоков и текста, лампочки не обрезаются
-  function dress(){var hd=document.querySelector('.hd');
-    if(hd){var b=hd.getBoundingClientRect();garFor(document.body,b.width,b.left);var g=document.querySelector('body>.ny-gar');if(g){g.style.top=b.bottom+'px';g.style.left=b.left+'px';g.style.right='auto';g.style.width=b.width+'px'}return}
+  // Mini App: гирлянда закреплена на странице под шапкой: уезжает вместе с ней при прокрутке (под липкую шапку), лежит поверх блоков и текста
+  function dress(){var hd=document.querySelector('.hd'),gr=document.querySelector('body>.ny-gar');if(gr)gr.style.display=hd?'':'none';
+    if(hd){var b=hd.getBoundingClientRect();garFor(document.body,b.width,b.left);var g=document.querySelector('body>.ny-gar');if(g){g.style.top=Math.round(hd.parentNode.getBoundingClientRect().top+scrollY+hd.offsetHeight)+'px';g.style.left=b.left+'px';g.style.right='auto';g.style.width=b.width+'px'}return}
     var m=document.getElementById('main');if(m)garFor(m)}
   function snow(){
     var L=document.createElement('div');L.className='ny-snow';L.setAttribute('aria-hidden','true');
