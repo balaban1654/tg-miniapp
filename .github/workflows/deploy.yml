@@ -81,19 +81,3 @@ jobs:
           ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
             "cd /opt/hunter && docker compose -f docker-compose.prod.yml logs --since 10m server 2>&1 | grep -E 'Бонус|Правила чатов|Норма дня|Пост ERP|Штраф чат' || echo 'строк нет'"
 
-      - name: Временно - что занимает диск (только просмотр)
-        run: |
-          ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" '
-            echo "== df"; df -h / ; df -i / | tail -1
-            echo "== top /"; sudo -n du -xh --max-depth=1 / 2>/dev/null | sort -rh | head -15
-            echo "== /var"; sudo -n du -xh --max-depth=2 /var 2>/dev/null | sort -rh | head -20
-            echo "== /opt"; sudo -n du -xh --max-depth=2 /opt 2>/dev/null | sort -rh | head -10
-            echo "== /home /root /tmp"; sudo -n du -xsh /home/* /root /tmp 2>/dev/null | sort -rh | head
-            echo "== backups"; ls -lah /var/backups/hunter 2>/dev/null | tail -25
-            echo "== journal"; journalctl --disk-usage 2>/dev/null
-            echo "== docker"; docker system df; docker system df -v 2>/dev/null | head -60
-            echo "== container logs"; sudo -n sh -c "ls -la --block-size=M /var/lib/docker/containers/*/*-json.log" 2>/dev/null
-            echo "== big files"; sudo -n find / -xdev -type f -size +200M -printf "%s %p\n" 2>/dev/null | sort -rn | head -20 | awk "{printf \"%.0f MB %s\n\", \$1/1048576, \$2}"
-            echo "== db"; cd /opt/hunter && docker compose -f docker-compose.prod.yml exec -T db psql -U hunter -d hunter -Atc "SET default_transaction_read_only = on;" -c "select pg_size_pretty(pg_database_size(current_database()))" -c "select relname, pg_size_pretty(pg_total_relation_size(c.oid)) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=\x27public\x27 and c.relkind=\x27r\x27 order by pg_total_relation_size(c.oid) desc limit 15" -c "select count(*) filter (where screenshot is not null), count(*) from shift_reports" -c "select key, value from app_settings where key like \x27shots_purge%\x27"
-            echo "== apt"; sudo -n du -sh /var/cache/apt /var/lib/apt 2>/dev/null
-            echo "== whoami"; whoami' || true
