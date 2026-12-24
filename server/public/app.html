@@ -62,7 +62,7 @@ button{font:inherit;color:inherit}
 .ava img,.avb img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
 .pillb{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:none;border-radius:99px;padding:6px 12px;font-size:12px;color:var(--mut);cursor:pointer}
 .avb{overflow:hidden;width:32px;height:32px;border-radius:50%;border:2px solid var(--acc);background:var(--card2);color:var(--acc2);font:700 12px var(--fd);cursor:pointer;display:grid;place-items:center;padding:0}
-main{flex:1;padding:6px 16px 96px;display:grid;gap:12px;align-content:start}
+main{flex:1;padding:6px 16px calc(96px + max(env(safe-area-inset-bottom,0px),var(--fs-b,0px)));display:grid;gap:12px;align-content:start}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
 .card.hero{border-color:var(--acc);display:grid;gap:10px;position:relative;overflow:hidden;
   background:linear-gradient(180deg,#2a1857dd,var(--card) 70%)}
@@ -267,6 +267,7 @@ main{flex:1;padding:6px 16px 96px;display:grid;gap:12px;align-content:start}
 .tabs div{max-width:480px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .tabs button{background:none;border:0;display:grid;justify-items:center;gap:2px;font-size:11px;color:var(--mut);padding:4px;cursor:pointer;min-width:0;white-space:nowrap}
 .tabs button.on{color:var(--acc2);font-weight:700} .tabs svg{width:24px;height:24px}
+.tabs div{align-items:end}.tabs button.main{font-size:13.5px;font-weight:700;padding-bottom:3px}.tabs button.main svg{width:34px;height:34px}
 .pill{display:inline-block;border-radius:99px;padding:2px 10px;font:600 11px var(--fm)}
 .p-ok{background:#3ddc9722;color:var(--ok)}.p-bad{background:#ff6b8a22;color:var(--bad)}.p-pur{background:#9b5cff33;color:var(--acc2)}.p-warn{background:#ffb84d22;color:var(--warn)}
 .bars{display:flex;gap:6px;align-items:flex-end;height:80px}
@@ -299,7 +300,7 @@ svg{max-width:100%}
 .err{color:var(--bad)}
 @media(max-width:385px){.pc{gap:10px!important}.pc-row{gap:4px}.since{font-size:12px;gap:6px}.since svg{width:28px;height:28px}.my-deals{font-size:13px;padding-left:4px;gap:1px}}
 @media(max-width:350px){.pc .ava.lg{width:56px;height:56px}.pc .since svg{width:24px;height:24px}.pc .since{font-size:11px;gap:4px}.my-deals{font-size:12px}}
-@media(max-width:350px){.stat{padding:8px 6px}.stat b{font-size:17px}.stat span{font-size:10px}main{padding-inline:12px}.hd{padding-inline:12px}}
+@media(max-width:350px){.tabs button{font-size:10px;padding-inline:0}.tabs button.main{font-size:12.5px}.stat{padding:8px 6px}.stat b{font-size:17px}.stat span{font-size:10px}main{padding-inline:12px}.hd{padding-inline:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .rv-head{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
 .rv-sum{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.rv-sum b{color:var(--fg);font-size:15px}
@@ -745,8 +746,8 @@ function support(){
 let liveSignalOn=false;
 function clearTimers(){timers.forEach(clearInterval);timers.forEach(clearTimeout);timers=[];liveSignalOn=false}
 
-const ICON={home:'<path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/>',deals:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',trainer:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',media:'<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2l5 2.8-5 2.8z"/>',shop:'<path d="M5 8h14l-1.2 12.2H6.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>'};
-const TABS_ALL=[['home','Главная'],['trainer','Тренажёр'],['shop','Магазин'],['media','Медиа']];
+const ICON={home:'<path d="M19.07 4.93A10 10 0 1 0 22 12"/><path d="M15.6 7.05A6.1 6.1 0 1 0 18.1 12"/><path d="M12 12l7.07-7.07"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/><circle cx="8.6" cy="14.4" r="1.1" fill="currentColor" stroke="none"/>',tasks:'<rect x="4.5" y="4.5" width="15" height="16.5" rx="3"/><path d="M9 4.5V3h6v1.5"/><path d="M8.8 13.2l2.3 2.3 4.3-4.8"/>',deals:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',trainer:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',media:'<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2l5 2.8-5 2.8z"/>',shop:'<path d="M5 8h14l-1.2 12.2H6.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>'};
+const TABS_ALL=[['tasks','Задания'],['shop','Магазин'],['home','Сигнал'],['trainer','Тренажёр'],['media','Медиа']];
 // «Магазин» (Hunter Points) пока только админам Mini App (и в режиме «смотреть как»); me.points — открыт всем
 const shopOn=()=>!!(me&&(me.points||me.leadRole==='admin'||me.leadRole==='streamer'||VIEW_AS));
 const tabsList=()=>TABS_ALL.filter(([k])=>k!=='shop'||shopOn());
@@ -766,7 +767,7 @@ function shell(title,body){
     fdBar(),
     (me.profileHint||VIEW_AS||title==='Профиль'?null:(clearTimeout(phTimer),phTimer=setTimeout(profileHint,1000),null)),
     el('main',{},body),
-    el('nav',{class:'tabs'},el('div',{},tabsList().map(([k,t])=>el('button',{type:'button',class:k===(tab==='deals'?'home':tab)?'on':'',onclick:()=>go(k)},svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg>'),t)))));
+    el('nav',{class:'tabs'},el('div',{},tabsList().map(([k,t])=>el('button',{type:'button',class:(k==='home'?'main ':'')+(k===(tab==='deals'?'home':tab)?'on':''),onclick:()=>go(k)},svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg>'),t)))));
 }
 let wfClose=null; // открыто колесо фортуны — нижнее меню сначала закрывает его
 function go(t){if(wfClose)return wfClose(t);tab=t;render()}
@@ -1012,6 +1013,12 @@ async function openWheel(id){
   const tick=setInterval(()=>{if(!d.free)return;if(isFree()!==wasFree)return drawBtn();if(left)left.textContent=T('Бесплатно через ','Free in ')+hms()},1000);
 }
 
+// «Задания»: пока заглушка
+function viewTasks(){
+  shell('Задания',[el('div',{class:'card',style:'display:grid;justify-items:center;gap:10px;padding:44px 22px;text-align:center'},
+    svgEl('<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="var(--acc2)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON.tasks+'</svg>'),
+    el('b',{style:'font:700 18px var(--fd)'},'Раздел в разработке'),el('div',{class:'sm',style:'font-size:14px;line-height:20px'},'Скоро здесь появятся задания.'))]);
+}
 async function render(){
   clearTimers();
   try{
@@ -1020,6 +1027,7 @@ async function render(){
     else if(tab==='trainer')await viewTrainer();
     else if(tab==='media')await viewMedia();
     else if(tab==='shop')await viewShop();
+    else if(tab==='tasks')viewTasks();
     else if(tab==='profile')viewProfile();
     else if(tab==='referral')viewReferral();
     else if(tab==='balance')await viewBalance();
@@ -1037,7 +1045,7 @@ const profileCard=()=>el('div',{class:'row pc',style:'justify-content:flex-start
   el('div',{style:'flex:1;min-width:0'},el('b',{style:'font:700 17px var(--fd);display:block;overflow-wrap:anywhere'},me.name),
     el('div',{class:'pc-row'},
       el('div',{class:'sm since'},svgEl('<svg viewBox="2 2 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'),el('div',{},el('span',{},'В команде с'),el('span',{},dmy(me.since)))),
-      el('button',{type:'button',class:'my-deals',onclick:()=>go('deals')},'Мои сделки',svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>')))));
+      el('button',{type:'button',class:'my-deals',onclick:()=>{dealRng={preset:'all',from:null,to:null};go('deals')}},'Мои сделки',svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>')))));
 
 /**
  * Декоративный «живой» график: последняя свеча тикает, каждые несколько секунд появляется новая, всё едет влево.
@@ -1362,7 +1370,7 @@ function signalRated(sg,result,step){
       el('b',{style:'font-size:20px;color:var(--'+(win?'ok':'bad')+')'},win?'Плюс':'Минус'),
       el('div',{class:'sm'},sg.pair+(win?' · '+(step===1?'со входа':'с перекрытия '+(step-1)):'')),
       el('div',{class:'sm'},sg.demo?'Демонстрация: в статистику не записано.':'Оценка записана в статистику.')),
-    ...(!more?[el('button',{class:'btn',type:'button',onclick:()=>{tab='home';render()}},'На главную')]:[
+    ...(!more?[el('button',{class:'btn',type:'button',onclick:()=>{tab='home';render()}},'К сигналу')]:[
     el('button',{class:'btn o',type:'button',onclick:()=>signalPrep(sg.pair,sg.expiry_sec||sg.expiry_min*60)},'Повторить анализ · '+sg.pair),
     el('button',{class:'btn',type:'button',onclick:()=>signalPairs()},'Запросить новый анализ'),
     el('button',{class:'btn o',type:'button',onclick:()=>{toast('Торговля завершена');tab='home';render()}},'Завершить торговлю')]),
@@ -1371,7 +1379,7 @@ function signalRated(sg,result,step){
 function signalResult(r){
   clearTimers();
   shell('Сигнал',[signalLive(r.signal,r.skew!==undefined?r.skew:Date.parse(r.now)-Date.now(),r.cfg),
-    el('button',{class:'btn o',type:'button',onclick:()=>{tab='home';render()}},'На главную'),
+    el('button',{class:'btn o',type:'button',onclick:()=>{tab='home';render()}},'К сигналу'),
     el('p',{class:'sm',style:'margin:0'},'Это мнение аналитика, а не гарантия результата. Торгуйте только той суммой, которую готовы потерять.')]);
 }
 
@@ -1749,7 +1757,7 @@ function presetRange(k){
   if(k==='prev')return{from:ymd(new Date(t.getFullYear(),t.getMonth()-1,1)),to:ymd(new Date(t.getFullYear(),t.getMonth(),0))};
   return{from:null,to:null};
 }
-let dealRng={preset:'7',...presetRange('7')};
+let dealRng={preset:'all',from:null,to:null};
 const rangeText=r=>{
   if(r.preset==='all')return 'Всё время';
   const name=(PRESETS.find(p=>p[0]===r.preset)||[])[1];
@@ -1840,7 +1848,7 @@ async function viewDeals(){
     el('div',{class:'days',style:'margin-top:4px'},ws.map((c,i)=>el('span',{},i?'Пер. '+i:'Вход'))));
   const hist=d.deals.length?el('div',{style:'display:grid;gap:8px'},d.deals.slice(0,3).map(x=>el('div',{class:'card row'},el('div',{},el('b',{},x.pair),el('div',{class:'sm'},(x.direction==='up'?'Вверх':'Вниз')+' · '+fmtDur(x.expiry_sec)+' · '+hm(x.created_at))),
     x.result==='win'?el('span',{class:'pill p-ok'},'плюс'):x.result==='loss'?el('span',{class:'pill p-bad'},'минус'):x.result==='skip'?el('span',{class:'pill p-pur'},'не входил'):el('span',{class:'pill p-warn'},'ждёт итога')))):
-    el('div',{class:'card',style:'padding:20px 22px;color:var(--mut)'},'Сделок за этот период нет. Когда появится сигнал, он будет на главной, а ваша сделка появится здесь.');
+    el('div',{class:'card',style:'padding:20px 22px;color:var(--mut)'},'Сделок за этот период нет. Когда появится сигнал, он будет в разделе «Сигнал», а ваша сделка появится здесь.');
   // Корзина справа от периода: спрашиваем, за выбранный период чистить или за всё время
   const confirmBox=el('div',{});
   const TRASH='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>';
@@ -1851,7 +1859,7 @@ async function viewDeals(){
       isAll?null:el('button',{class:'btn r',type:'button',onclick:()=>clear('/deals?'+dealQuery())},'За выбранный период'+(dealRng.from?' ('+(dealRng.from===dealRng.to?drDmy(dealRng.from):drDmy(dealRng.from)+' – '+drDmy(dealRng.to))+')':'')),
       el('button',{class:'btn r',type:'button',style:isAll?'':'background:none;border:1px solid var(--bad);color:var(--bad)',onclick:()=>clear('/deals?all=1')},'За всё время'),
       el('button',{class:'btn o',type:'button',onclick:()=>confirmBox.replaceChildren()},'Отмена')))}},svgEl(TRASH));
-  shell('Мои сделки',[el('button',{class:'back',type:'button',onclick:()=>go('home')},'‹ На главную'),el('div',{style:'display:flex;gap:8px;align-items:center'},pickBtn,trash),confirmBox,sum,chart,el('b',{},'История'),hist,el('b',{},'Перекрытия'),ovr]);
+  shell('Мои сделки',[el('button',{class:'back',type:'button',onclick:()=>go('home')},'‹ К сигналу'),el('div',{style:'display:flex;gap:8px;align-items:center'},pickBtn,trash),confirmBox,sum,chart,el('b',{},'История'),hist,el('b',{},'Перекрытия'),ovr]);
 }
 
 let lessons=null;
@@ -2904,7 +2912,7 @@ function viewProfile(){
     me.tourReplay&&!VIEW_AS?el('button',{class:'back',type:'button',onclick:async e=>{const b=e.currentTarget;b.disabled=true;
       try{await api('/profile-tour/replay',{method:'POST'});me.tourReplay=false;b.remove();scrollTo({top:0});setTimeout(()=>profileTour(true),300)}catch(x){toast(x.message);b.remove()}}},'💡 Показать подсказки ещё раз'):null,
     me.leadRole==='admin'?el('button',{class:'btn gw-open',type:'button',onclick:()=>viewGiveaway()},'🎁 Провести розыгрыш'):null,
-    el('button',{class:'back',type:'button',onclick:()=>go('home')},'‹ На главную')]);
+    el('button',{class:'back',type:'button',onclick:()=>go('home')},'‹ К сигналу')]);
 }
 /** Виджет HUNTER TEAM для Pocket Option: личный загрузчик для расширения «User JavaScript and CSS».
  *  Показывается тем, кому виджет положен (подключённые клиенты и сотрудники); сам код виджета на сервере и обновляется у всех сразу */
