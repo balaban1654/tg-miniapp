@@ -274,9 +274,26 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
   });
 
   app.patch<{ Params: { id: string } }>('/tt/accounts/:id', anyStaff, async (req, reply) => {
-    const b = (req.body ?? {}) as { status?: unknown; assigned?: unknown };
+    const b = (req.body ?? {}) as { status?: unknown; assigned?: unknown; field?: unknown; value?: unknown };
     const id = Number(req.params.id);
     const level = await levelOf(req);
+    // Правка полей аккаунта (почта, пароль почты, логин, пароль ТТ) — владелец и тимлид
+    if ('field' in b) {
+      if (level === 'member') return reply.code(403).send({ error: 'Менять данные аккаунта может только владелец или тимлид' });
+      const field = String(b.field);
+      const value = String(b.value ?? '').trim();
+      if (!['email', 'login', 'email_pass', 'pass'].includes(field)) return reply.code(400).send({ error: 'Неизвестное поле' });
+      if (field === 'email' && !/@/.test(value)) return reply.code(400).send({ error: 'Почта должна содержать @' });
+      if ((field === 'email' || field === 'login') && !value) return reply.code(400).send({ error: 'Пустое значение' });
+      if (field === 'email' && (await db.query('SELECT 1 FROM tt_accounts WHERE lower(email) = lower($1) AND id <> $2', [value, id])).rowCount)
+        return reply.code(400).send({ error: 'Аккаунт с такой почтой уже есть' });
+      if ((field === 'email_pass' || field === 'pass') && value && !process.env.CODES_KEY) return reply.code(400).send({ error: 'На сервере нет ключа шифрования CODES_KEY' });
+      const stored = field === 'email_pass' || field === 'pass' ? (value ? encrypt(value) : null) : value;
+      const col = field === 'email' ? 'email' : field === 'login' ? 'login' : field === 'email_pass' ? 'email_pass' : 'pass';
+      const r = await db.query(`UPDATE tt_accounts SET ${col} = $2 WHERE id = $1`, [id, stored]);
+      if (!r.rowCount) return reply.code(404).send({ error: 'Аккаунт не найден' });
+      return { ok: true };
+    }
     if ('assigned' in b) {
       if (level === 'member') return reply.code(403).send({ error: 'Выдавать аккаунты может только владелец или тимлид' });
       const assigned = b.assigned === null || b.assigned === '' ? null : Number(b.assigned);

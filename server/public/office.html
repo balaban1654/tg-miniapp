@@ -3515,7 +3515,7 @@ async function ttAccBody(){
   const copy=async(v,what)=>{try{await navigator.clipboard.writeText(v);toast(what+' скопирован'+(what.endsWith('а')?'а':''))}catch{toast('Не удалось скопировать — выделите вручную')}};
   const cpBtn=(title,get)=>el('button',{type:'button',class:'tt-cp',title:'Скопировать: '+title,'aria-label':'Скопировать: '+title,onclick:async()=>{try{await copy(await get(),title)}catch(x){toast(x.message)}}},svgIcon(COPYI,15));
   const secret=(id,f)=>api('/tt/accounts/'+id+'/secret?f='+f).then(x=>x.v);
-  const row=(k,v,title,get)=>el('div',{class:'tt-row'},el('span',{class:'tt-k'},k),el('span',{class:'tt-v'},v),cpBtn(title,get));
+  const row=(k,v,title,get,ed)=>el('div',{class:'tt-row'},el('span',{class:'tt-k'},k),el('span',{class:'tt-v'},v),ed||null,cpBtn(title,get));
   const TT_STAT=[['new','Новый'],['warming','На прогреве'],['free','Свободен'],['assigned','У стримера'],['banned','Заблокирован']];
   const OPENI='<path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/>';
   const ASSIGNI='<path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>';
@@ -3576,15 +3576,26 @@ async function ttAccBody(){
     const delBtn=el('button',{class:'del-ib',type:'button',title:'Удалить аккаунт','aria-label':'Удалить аккаунт',onclick:async()=>{if(!await askC('Удалить аккаунт «'+(r.login||r.email)+'» из Office?\nДанные аккаунта удалятся без возможности вернуть.'))return;try{await api('/tt/accounts/'+r.id,{method:'DELETE'});toast('Удалено');draw()}catch(x){toast(x.message)}}},svgIcon(TRASH,17));
     const asgBtn=el('button',{class:'del-ib',type:'button',title:'Кому присвоить аккаунт','aria-label':'Кому присвоить аккаунт',onclick:assignDialog},svgIcon(ASSIGNI,17));
     const infoBtn=el('button',{type:'button',title:'История статуса','aria-label':'История статуса',style:'background:none;border:0;color:var(--mut);cursor:pointer;padding:0 2px;display:inline-grid',onclick:statusHist},svgIcon(INFOI,13));
+    // Изменить поле аккаунта (почта/пароль почты/логин/пароль ТТ) — владелец и тимлид; со временем данные могут меняться
+    const editField=(field,label,isPass)=>{document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
+      const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true'});const close=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)close()};
+      const inp=el('input',{type:'text',autocomplete:'off',spellcheck:'false',style:'width:100%'});
+      if(field==='email')inp.value=r.email||'';else if(field==='login')inp.value=r.login||'';
+      else{inp.placeholder='Загрузка…';secret(r.id,field).then(v=>inp.value=v).catch(()=>inp.placeholder='(не удалось загрузить — впишите новый)');}
+      const err=el('div',{class:'err',role:'alert'});
+      const save=el('button',{class:'btn',type:'button',onclick:async()=>{err.textContent='';save.disabled=true;try{await api('/tt/accounts/'+r.id,{method:'PATCH',body:{field:field,value:inp.value}});if(field==='email')r.email=inp.value.trim();if(field==='login')r.login=inp.value.trim();toast(label+' изменён'+(label.endsWith('а')?'а':''));close();draw()}catch(x){err.textContent=x.message;save.disabled=false}}},'Сохранить');
+      ov.append(el('div',{class:'lc',style:'width:min(440px,100%)'},el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Изменить: '+label),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),el('div',{class:'lc-field'},el('label',{},label),inp),isPass?el('div',{class:'mut sm'},'Пароль хранится на сервере зашифрованным.'):null,err,el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),save)));
+      document.body.append(ov);setTimeout(()=>inp.focus(),50);};
+    const edBtn=(field,label,isPass)=>canManage()?el('button',{type:'button',class:'tt-cp',title:'Изменить: '+label,'aria-label':'Изменить: '+label,onclick:()=>editField(field,label,isPass)},svgIcon(PENCIL,14)):null;
     return el('div',{class:'tt-card'+((r.status||'new')==='banned'?' tt-banned':'')},
       el('div',{class:'tt-hd'},avBox,
         el('div',{style:'min-width:0;flex:1'},el('div',{style:'display:flex;align-items:center;gap:6px;min-width:0'},el('div',{class:'tt-n'},r.login||r.email),r.login?el('button',{type:'button',class:'tt-open',title:'Открыть профиль в TikTok','aria-label':'Открыть профиль в TikTok',onclick:()=>window.open('https://www.tiktok.com/@'+encodeURIComponent(r.login.replace(/^@/,'')),'_blank','noopener')},svgIcon(OPENI,15)):null),el('div',{class:'tt-fol'},folTxt),asgLine),
         el('div',{style:'display:flex;align-items:center;gap:2px'},canManage()?asgBtn:null,canDelete()?delBtn:null)),
       el('div',{class:'tt-row'},el('span',{class:'tt-k',style:'display:inline-flex;align-items:center;gap:3px'},'Статус',infoBtn),stat),
-      row('Почта',r.email,'Почта',async()=>r.email),
-      row('Пароль почты','••••••••••','Пароль почты',()=>secret(r.id,'email_pass')),
-      row('Логин ТТ',r.login||'—','Логин',async()=>r.login||''),
-      row('Пароль ТТ','••••••••••','Пароль ТТ',()=>secret(r.id,'pass')),
+      row('Почта',r.email,'Почта',async()=>r.email,edBtn('email','Почта')),
+      row('Пароль почты','••••••••••','Пароль почты',()=>secret(r.id,'email_pass'),edBtn('email_pass','Пароль почты',true)),
+      row('Логин ТТ',r.login||'—','Логин',async()=>r.login||'',edBtn('login','Логин ТТ')),
+      row('Пароль ТТ','••••••••••','Пароль ТТ',()=>secret(r.id,'pass'),edBtn('pass','Пароль ТТ',true)),
       codeBox);
   };
   const addDialog=()=>{
