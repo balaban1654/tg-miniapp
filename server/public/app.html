@@ -144,7 +144,9 @@ main{flex:1;padding:6px 16px 96px;display:grid;gap:12px;align-content:start}
 .ps{overflow:hidden;transition:height .45s cubic-bezier(.2,.8,.2,1),opacity .45s ease}.ps-in{padding:14px 16px;display:grid;gap:8px}.ps+.ps{border-top:1px solid #ffffff10}
 .pbadge{border:1px solid;border-radius:8px;padding:4px 12px;font-size:13px;font-weight:600;white-space:nowrap}
 .pbadge.w{color:var(--ok);border-color:var(--ok);background:#3ddc9712}.pbadge.l{color:var(--bad);border-color:var(--bad);background:#ff6b8a12}.pbadge.n{color:var(--mut);border-color:var(--line)}
-.since{display:flex;align-items:baseline;gap:8px;font-size:13px;line-height:18px}.since svg{width:17px;height:17px;flex:none;display:block;transform:translateY(2.1px)}
+.pc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px}
+.since{display:flex;align-items:center;gap:8px;font-size:13px;line-height:17px;white-space:nowrap}.since svg{width:32px;height:32px;flex:none;display:block}.since span{display:block}
+.my-deals{flex:none;display:flex;align-items:center;gap:3px;background:none;border:0;padding:10px 0 10px 8px;margin:-6px 0;color:var(--acc2);font:600 14px var(--fb);white-space:nowrap;cursor:pointer}.my-deals svg{width:16px;height:16px;flex:none}
 .ic svg{width:44px;height:44px;color:var(--acc2)}
 .card.grad{background:linear-gradient(135deg,var(--acc3),#3a1c8a);border:0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -295,6 +297,8 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:8px}
 @keyframes toastOut{0%{opacity:1}40%{opacity:.6}100%{opacity:0}}
 svg{max-width:100%}
 .err{color:var(--bad)}
+@media(max-width:385px){.pc{gap:10px!important}.pc-row{gap:4px}.since{font-size:12px;gap:6px}.since svg{width:28px;height:28px}.my-deals{font-size:13px;padding-left:4px;gap:1px}}
+@media(max-width:350px){.pc .ava.lg{width:56px;height:56px}.pc .since svg{width:24px;height:24px}.pc .since{font-size:11px;gap:4px}.my-deals{font-size:12px}}
 @media(max-width:350px){.stat{padding:8px 6px}.stat b{font-size:17px}.stat span{font-size:10px}main{padding-inline:12px}.hd{padding-inline:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .rv-head{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
@@ -742,7 +746,7 @@ let liveSignalOn=false;
 function clearTimers(){timers.forEach(clearInterval);timers.forEach(clearTimeout);timers=[];liveSignalOn=false}
 
 const ICON={home:'<path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/>',deals:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',trainer:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',media:'<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2l5 2.8-5 2.8z"/>',shop:'<path d="M5 8h14l-1.2 12.2H6.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>'};
-const TABS_ALL=[['home','Главная'],['deals','Сделки'],['trainer','Тренажёр'],['shop','Магазин'],['media','Медиа']];
+const TABS_ALL=[['home','Главная'],['trainer','Тренажёр'],['shop','Магазин'],['media','Медиа']];
 // «Магазин» (Hunter Points) пока только админам Mini App (и в режиме «смотреть как»); me.points — открыт всем
 const shopOn=()=>!!(me&&(me.points||me.leadRole==='admin'||me.leadRole==='streamer'||VIEW_AS));
 const tabsList=()=>TABS_ALL.filter(([k])=>k!=='shop'||shopOn());
@@ -762,7 +766,7 @@ function shell(title,body){
     fdBar(),
     (me.profileHint||VIEW_AS||title==='Профиль'?null:(clearTimeout(phTimer),phTimer=setTimeout(profileHint,1000),null)),
     el('main',{},body),
-    el('nav',{class:'tabs'},el('div',{},tabsList().map(([k,t])=>el('button',{type:'button',class:k===tab?'on':'',onclick:()=>go(k)},svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg>'),t)))));
+    el('nav',{class:'tabs'},el('div',{},tabsList().map(([k,t])=>el('button',{type:'button',class:k===(tab==='deals'?'home':tab)?'on':'',onclick:()=>go(k)},svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg>'),t)))));
 }
 let wfClose=null; // открыто колесо фортуны — нижнее меню сначала закрывает его
 function go(t){if(wfClose)return wfClose(t);tab=t;render()}
@@ -1028,9 +1032,12 @@ const stats4=s=>el('div',{class:'stats'},
   el('div',{class:'stat'},el('b',{class:'bad'},s.losses),el('span',{class:'sm'},'минус')),
   el('div',{class:'stat'},el('b',{style:'color:var(--acc2)'},s.rate===null?'—':s.rate+'%'),el('span',{class:'sm'},'успешных')));
 
-const profileCard=()=>el('div',{class:'row',style:'justify-content:flex-start;gap:14px;padding:2px 2px 0'},
+const profileCard=()=>el('div',{class:'row pc',style:'justify-content:flex-start;gap:14px;padding:2px 2px 0'},
   withPhoto(el('div',{class:'ava lg'},(me.name||'?').trim().slice(0,1).toUpperCase())),
-  el('div',{},el('b',{style:'font:700 17px var(--fd)'},me.name),el('div',{class:'sm since'},svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'),'В команде с '+dmy(me.since))));
+  el('div',{style:'flex:1;min-width:0'},el('b',{style:'font:700 17px var(--fd);display:block;overflow-wrap:anywhere'},me.name),
+    el('div',{class:'pc-row'},
+      el('div',{class:'sm since'},svgEl('<svg viewBox="2 2 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'),el('div',{},el('span',{},'В команде с'),el('span',{},dmy(me.since)))),
+      el('button',{type:'button',class:'my-deals',onclick:()=>go('deals')},'Мои сделки',svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>')))));
 
 /**
  * Декоративный «живой» график: последняя свеча тикает, каждые несколько секунд появляется новая, всё едет влево.
@@ -1844,7 +1851,7 @@ async function viewDeals(){
       isAll?null:el('button',{class:'btn r',type:'button',onclick:()=>clear('/deals?'+dealQuery())},'За выбранный период'+(dealRng.from?' ('+(dealRng.from===dealRng.to?drDmy(dealRng.from):drDmy(dealRng.from)+' – '+drDmy(dealRng.to))+')':'')),
       el('button',{class:'btn r',type:'button',style:isAll?'':'background:none;border:1px solid var(--bad);color:var(--bad)',onclick:()=>clear('/deals?all=1')},'За всё время'),
       el('button',{class:'btn o',type:'button',onclick:()=>confirmBox.replaceChildren()},'Отмена')))}},svgEl(TRASH));
-  shell('Мои сделки',[el('div',{style:'display:flex;gap:8px;align-items:center'},pickBtn,trash),confirmBox,sum,chart,el('b',{},'История'),hist,el('b',{},'Перекрытия'),ovr]);
+  shell('Мои сделки',[el('button',{class:'back',type:'button',onclick:()=>go('home')},'‹ На главную'),el('div',{style:'display:flex;gap:8px;align-items:center'},pickBtn,trash),confirmBox,sum,chart,el('b',{},'История'),hist,el('b',{},'Перекрытия'),ovr]);
 }
 
 let lessons=null;

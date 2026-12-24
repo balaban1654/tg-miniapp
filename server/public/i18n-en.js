@@ -353,7 +353,7 @@ window.HUNTER_EN = {
   'Выставьте время экспирации так же, как в сигнале.': 'Set the expiry time the same as in the signal.',
   'Сумма сделки: не больше 1–2% от вашего депозита. Это правило важнее любого сигнала.': 'Trade amount: no more than 1–2% of your deposit. This rule matters more than any signal.',
   'Дождитесь, когда таймер свечи покажет 0:45, и нажмите «Вверх» или «Вниз», как в сигнале.': 'Wait until the candle timer shows 0:45 and tap “Up” or “Down” as in the signal.',
-  'Когда сделка закроется, вернитесь в приложение и отметьте результат в разделе «Сделки».': 'When the trade closes, come back to the app and mark the result in “Trades”.',
+  'Когда сделка закроется, вернитесь в приложение и отметьте результат в разделе «Мои сделки».': 'When the trade closes, come back to the app and mark the result in “My trades”.',
   'что делать, если сделка ушла в минус': 'what to do if a trade goes into loss',
   'Минус в серии сделок бывает у всех. Это обычная часть торговли.': 'Everyone has losses in a series of trades. It is a normal part of trading.',
   'Чтобы перекрыть минус, повторно зайдите на 0:15 и увеличьте сумму в 2 раза: выплата 92% от удвоенной ставки покроет прошлый минус.': 'To cover a loss, enter again at 0:15 and double the amount: a 92% payout on the doubled stake covers the previous loss.',
