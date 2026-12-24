@@ -36,6 +36,24 @@ export function parseTt(text: string): { ok: Parsed[]; bad: number } {
   return { ok, bad };
 }
 
+// ---------- Прокси ----------
+type ParsedProxy = { type: string; scheme: string; login: string; pass: string; ip: string; port: number; country: string };
+/** Прокси строками: строка «# <тип>» задаёт тип для идущих ниже, строка «scheme://login:pass@ip:port CC» — сам прокси */
+export function parseProxy(text: string): { ok: ParsedProxy[]; bad: number } {
+  const ok: ParsedProxy[] = [];
+  let bad = 0, label = '';
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith('#')) { label = line.replace(/^#+\s*/, '').trim(); continue; }
+    const m = line.match(/^(socks5|socks4|https?):\/\/([^:@\s]+):([^@\s]+)@([^:\s]+):(\d+)(?:\s+(\S+))?$/i);
+    if (!m) { bad++; continue; }
+    const country = (m[6] || '').trim() || (label.match(/\b([A-Z]{2})\b\s*$/)?.[1] ?? '');
+    ok.push({ type: label || 'Proxy', scheme: m[1].toLowerCase(), login: m[2], pass: m[3], ip: m[4], port: Number(m[5]), country });
+  }
+  return { ok, bad };
+}
+
 // ---------- Почта ----------
 type Mail = { at: Date; subject: string; text: string; from: string };
 /** Понятный текст ошибки Microsoft без служебных Trace ID / Timestamp */
@@ -292,4 +310,101 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
     await db.query('DELETE FROM tt_accounts WHERE id = $1', [Number(req.params.id)]);
     return { ok: true };
   });
+
+  // ---------- Прокси ----------
+  app.get('/tt/proxies', pre, async () => {
+    const r = await db.query(`SELECT p.id, p.type, p.scheme, p.login, p.ip, p.port, p.country, p.assigned_to, p.expires_at, s.name AS assigned_name, p.created_at
+      FROM tt_proxies p LEFT JOIN staff s ON s.id = p.assigned_to ORDER BY p.sort, p.id DESC`);
+    return { items: r.rows, key: !!process.env.CODES_KEY };
+  });
+
+  app.post('/tt/proxies', pre, async (req, reply) => {
+    const text = String((req.body as { text?: unknown })?.text ?? '').slice(0, 200_000);
+    const { ok, bad } = parseProxy(text);
+    if (!ok.length) return reply.code(400).send({ error: 'Не нашёл ни одного прокси вида scheme://login:pass@ip:port' });
+    if (!process.env.CODES_KEY) return reply.code(400).send({ error: 'На сервере нет ключа шифрования CODES_KEY' });
+    let added = 0, dup = 0;
+    for (const a of ok) {
+      if ((await db.query('SELECT 1 FROM tt_proxies WHERE ip = $1 AND port = $2 AND login = $3', [a.ip, a.port, a.login])).rowCount) { dup++; continue; }
+      await db.query(
+        `INSERT INTO tt_proxies (type, scheme, login, pass, ip, port, country, expires_at, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7, now() + interval '30 days', $8)`,
+        [a.type, a.scheme, a.login, a.pass ? encrypt(a.pass) : null, a.ip, a.port, a.country || null, req.staff!.id],
+      );
+      added++;
+    }
+    return { added, dup, bad };
+  });
+
+  app.patch<{ Params: { id: string } }>('/tt/proxies/:id', pre, async (req, reply) => {
+    const b = (req.body ?? {}) as { assigned?: unknown; minutes?: unknown };
+    const id = Number(req.params.id);
+    if ('assigned' in b) {
+      const assigned = b.assigned === null || b.assigned === '' ? null : Number(b.assigned);
+      if (assigned !== null && (!Number.isInteger(assigned) || !(await db.query('SELECT 1 FROM staff WHERE id = $1', [assigned])).rowCount))
+        return reply.code(400).send({ error: 'Сотрудник не найден' });
+      const r = await db.query('UPDATE tt_proxies SET assigned_to = $2 WHERE id = $1 RETURNING (SELECT name FROM staff WHERE id = $2) AS assigned_name', [id, assigned]);
+      if (!r.rowCount) return reply.code(404).send({ error: 'Прокси не найден' });
+      return { ok: true, assigned_to: assigned, assigned_name: r.rows[0].assigned_name ?? null };
+    }
+    if ('minutes' in b) {
+      const minutes = Math.round(Number(b.minutes));
+      if (!Number.isFinite(minutes) || minutes < 0 || minutes > 60 * 24 * 3650) return reply.code(400).send({ error: 'Неверный срок' });
+      // Новый срок от сейчас; сбрасываем метку напоминания, чтобы напомнило заново
+      const r = await db.query(`UPDATE tt_proxies SET expires_at = now() + ($2 || ' minutes')::interval, notified = 0 WHERE id = $1 RETURNING expires_at`, [id, String(minutes)]);
+      if (!r.rowCount) return reply.code(404).send({ error: 'Прокси не найден' });
+      return { ok: true, expires_at: r.rows[0].expires_at };
+    }
+    return reply.code(400).send({ error: 'Нечего менять' });
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { f?: string } }>('/tt/proxies/:id/secret', pre, async (req, reply) => {
+    if (req.query.f !== 'pass') return reply.code(400).send({ error: 'Что скопировать?' });
+    const r = (await db.query('SELECT pass FROM tt_proxies WHERE id = $1', [Number(req.params.id)])).rows[0];
+    if (!r) return reply.code(404).send({ error: 'Прокси не найден' });
+    return { v: r.pass ? decrypt(r.pass) : '' };
+  });
+
+  app.delete<{ Params: { id: string } }>('/tt/proxies/:id', pre, async (req) => {
+    await db.query('DELETE FROM tt_proxies WHERE id = $1', [Number(req.params.id)]);
+    return { ok: true };
+  });
+}
+
+/**
+ * Напоминание об истечении прокси: когда остаётся ≤ 2 дней — один раз, и когда прокси закончился — ещё раз.
+ * Шлётся в ту же группу/ветку, что уведомления поддержки (/notify). Метка `notified`: 0 — не напоминали, 1 — предупредили, 2 — истёк.
+ */
+export async function proxyExpiryTick(): Promise<number> {
+  const { bot } = await import('./bot.js');
+  const { config } = await import('./config.js');
+  if (config.disableBot) return 0;
+  const st = Object.fromEntries((await db.query(`SELECT key, value FROM app_settings WHERE key IN ('support_notify_chat','support_notify_thread')`)).rows.map((r) => [r.key, r.value]));
+  const chat = st.support_notify_chat || config.supportNotifyChat;
+  const thread = st.support_notify_chat ? Number(st.support_notify_thread) || undefined : config.supportNotifyThread;
+  if (!chat) return 0;
+  const rows = (await db.query(
+    `SELECT p.id, p.type, p.ip, p.port, p.expires_at, p.notified, s.name AS who
+       FROM tt_proxies p LEFT JOIN staff s ON s.id = p.assigned_to
+      WHERE p.expires_at IS NOT NULL AND (
+        (p.notified < 2 AND p.expires_at <= now()) OR
+        (p.notified < 1 AND p.expires_at <= now() + interval '2 days'))
+      ORDER BY p.expires_at`,
+  )).rows;
+  let sent = 0;
+  const esc = (x: string) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const site = /^https:\/\//.test(config.publicUrl) ? config.publicUrl.replace(/\/$/, '') : 'https://hunterai.space';
+  for (const p of rows) {
+    const expired = new Date(p.expires_at).getTime() <= Date.now();
+    const stage = expired ? 2 : 1;
+    const who = p.who ? ` (у ${esc(p.who)})` : '';
+    const left = expired ? 'закончился' : 'заканчивается менее чем через 2 дня';
+    const text = `🧦 <b>Прокси ${left}</b>${who}\n${esc(p.type)} · <code>${esc(p.ip)}:${p.port}</code>\n\n<a href="${site}/crm#/ttacc">Открыть ТТ + Proxy</a>`;
+    try {
+      await bot.api.sendMessage(chat, text, { parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(thread ? { message_thread_id: thread } : {}) });
+      await db.query('UPDATE tt_proxies SET notified = $2 WHERE id = $1', [p.id, stage]);
+      sent++;
+    } catch { /* в следующий тик */ }
+  }
+  return sent;
 }

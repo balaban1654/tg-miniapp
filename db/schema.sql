@@ -1470,3 +1470,19 @@ ALTER TABLE tt_accounts ADD COLUMN IF NOT EXISTS followers INT;
 ALTER TABLE tt_accounts ADD COLUMN IF NOT EXISTS avatar TEXT;
 ALTER TABLE tt_accounts ADD COLUMN IF NOT EXISTS profile_at TIMESTAMPTZ;
 ALTER TABLE tt_accounts ADD COLUMN IF NOT EXISTS assigned_to INT;
+CREATE TABLE IF NOT EXISTS tt_proxies (
+  id          SERIAL PRIMARY KEY,
+  type        TEXT,
+  scheme      TEXT,
+  login       TEXT,
+  pass        TEXT,
+  ip          TEXT,
+  port        INT,
+  country     TEXT,
+  assigned_to INT,
+  expires_at  TIMESTAMPTZ,
+  notified    SMALLINT NOT NULL DEFAULT 0,
+  sort        INT NOT NULL DEFAULT 0,
+  created_by  INT,
+  created_at  TIMESTAMPTZ DEFAULT now()
+);
