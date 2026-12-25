@@ -23,6 +23,18 @@ export async function payReview(id: number): Promise<void> {
      SELECT tg_id, CASE WHEN photo IS NULL THEN $2::int ELSE $3::int END, photo IS NOT NULL FROM reviews
       WHERE id = $1 AND tg_id IS NOT NULL AND NOT by_admin AND status = 'published' ON CONFLICT (tg_id) DO NOTHING`, [id, REVIEW_TOK, REVIEW_TOK_PHOTO]);
 }
+/** Разово (решение владельца 25.12): токены и тем, чей отзыв был опубликован до запуска, — за самый первый опубликованный, 10 или 15 с фото */
+async function payOldReviews(): Promise<void> {
+  const r = (await db.query(
+    `WITH m AS (INSERT INTO app_settings (key, value) VALUES ('review_rewards_old_1', now()::text) ON CONFLICT (key) DO NOTHING RETURNING 1),
+     f AS (SELECT DISTINCT ON (tg_id) tg_id, photo IS NOT NULL AS ph FROM reviews
+            WHERE tg_id IS NOT NULL AND NOT by_admin AND status = 'published' ORDER BY tg_id, created_at, id),
+     u AS (UPDATE review_rewards w SET tokens = CASE WHEN f.ph THEN $2::int ELSE $1::int END, photo = f.ph, created_at = now()
+             FROM f WHERE f.tg_id = w.tg_id AND w.tokens = 0 AND EXISTS (SELECT 1 FROM m) RETURNING w.tg_id, w.tokens, w.photo)
+     SELECT (SELECT count(*) FROM m)::int AS run, count(u.*)::int AS n, coalesce(sum(u.tokens), 0)::int AS tok, count(*) FILTER (WHERE u.photo)::int AS ph,
+            count(*) FILTER (WHERE NOT ${LESSON_REG('d')})::int AS wait FROM u JOIN leads d ON d.tg_id = u.tg_id`, [REVIEW_TOK, REVIEW_TOK_PHOTO])).rows[0];
+  if (r.run) console.log(`Бонус за прежние отзывы: клиентов ${r.n} (с фото ${r.ph}), токенов ${r.tok}, ждут регистрации ${r.wait}`);
+}
 /** state: open — ещё можно получить; check — первый отзыв на проверке; paid — уже оплачен (got — сколько; 0 — отзыв был до запуска) */
 export async function reviewBonus(tgId: number) {
   const r = (await db.query(
@@ -631,6 +643,7 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     return shopTexts();
   });
   // В лог деплоя: тексты магазина, у которых ещё нет английской версии
+  await payOldReviews();
   for (const x of await shopTexts()) if (!x.en) console.log('Магазин EN нет: ' + JSON.stringify([x.where, x.ru]));
 
   app.get('/points/settings', { preHandler: admin }, async () => pointsSettings());
