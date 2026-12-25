@@ -994,9 +994,10 @@ async function openWheel(id){
     order.forEach((x,i)=>{const p=d.prizes[x],a=i*st-st/2;o+='<path d="M170 170L'+pt(a,150)+'A150 150 0 0 1 '+pt(a+st,150)+'Z" fill="url(#wf-'+(p.color||'n'+i%2)+')" stroke="#e9b949" stroke-opacity=".45"/>'});
     order.forEach((x,i)=>{const p=d.prizes[x];o+='<g transform="rotate('+(i*st)+' 170 170)" text-anchor="middle" fill="'+(p.color==='gold'?'#2b1700':'#fff')+'">';
       if(p.type==='tok'){const s='+'+p.n;o+='<g transform="translate(159 36)">'+tokIco().innerHTML.replace('width="18" height="18"','width="22" height="22"')+'</g><text x="170" y="80" font-weight="800" font-size="'+Math.min(22,wAt(94)*.85/(s.length*.62)).toFixed(1)+'">'+s+'</text>'}
+      else if(p.type==='usd'){const s=usdS(p.n);o+='<text x="170" y="66" font-weight="800" font-size="'+Math.min(28,wAt(104)*.85/(s.length*.62)).toFixed(1)+'">'+esc(s)+'</text>'}
       else if(p.type==='none')o+='<text x="170" y="56" font-weight="700" font-size="'+Math.min(13,wAt(112)*.85/3.4).toFixed(1)+'" fill="#b9a9e6">'+T('Пусто','Empty')+'</text>';
-      else{const l=two(shE(p.short)||nm(p).slice(0,24)),f=Math.max(6,Math.min(p.type==='usd'?20:13,wAt(l.length>1?80:92)*.86/(Math.max(...l.map(s=>s.length))*.66)));
-        o+='<text x="170" y="58" font-size="'+Math.min(25,wAt(120)*.6).toFixed(1)+'">'+esc(p.icon)+'</text>'+l.map((s,k)=>'<text x="170" y="'+(75+(p.type==='usd'?4:0)+k*(f+1)).toFixed(1)+'" font-weight="'+(k?700:800)+'" font-size="'+f.toFixed(1)+'">'+esc(s)+'</text>').join('')}
+      else{const l=two(shE(p.short)||nm(p).slice(0,24)),f=Math.max(6,Math.min(13,wAt(l.length>1?80:92)*.86/(Math.max(...l.map(s=>s.length))*.66)));
+        o+='<text x="170" y="58" font-size="'+Math.min(25,wAt(120)*.6).toFixed(1)+'">'+esc(p.icon)+'</text>'+l.map((s,k)=>'<text x="170" y="'+(75+k*(f+1)).toFixed(1)+'" font-weight="'+(k?700:800)+'" font-size="'+f.toFixed(1)+'">'+esc(s)+'</text>').join('')}
       o+='</g>'});
     return svgEl(o+'</svg>')};
   const rim=()=>{let o='<svg viewBox="0 0 340 340" class="wf-rim" aria-hidden="true"><defs><linearGradient id="wf-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0bd"/><stop offset=".5" stop-color="#c98a1c"/><stop offset="1" stop-color="#ffe7a0"/></linearGradient></defs><circle cx="170" cy="170" r="165.5" fill="none" stroke="url(#wf-rim)" stroke-width="4"/><circle cx="170" cy="170" r="157.5" fill="none" stroke="#150a30" stroke-width="13"/><circle cx="170" cy="170" r="151" fill="none" stroke="url(#wf-rim)" stroke-width="2.5"/>';
@@ -1010,7 +1011,7 @@ async function openWheel(id){
   let disc=null;
   let liveTop=d.live.length?0:-1;
   const drawLive=()=>{live.replaceChildren();if(!d.live.length){live.append(el('div',{class:'wf-live'},el('span',{class:'wf-lb'},el('i'),'LIVE'),el('span',{class:'wf-l0'},T('Станьте первым, кто заберёт подарок','Be the first to win a prize'))));return}
-    const tr=el('div',{class:'wf-tr'},d.live.map(x=>el('div',{class:'wf-lp'},el('span',{class:'e'},x.n?tokIco():x.icon),el('div',{},el('b',{'data-raw':''},x.name),el('span',{},x.n?'+'+tk(x.n):shE(x.prize)))))),box=el('div',{class:'wf-lr'},tr);
+    const tr=el('div',{class:'wf-tr'},d.live.map(x=>el('div',{class:'wf-lp'},x.n||x.icon?el('span',{class:'e'},x.n?tokIco():x.icon):null,el('div',{},el('b',{'data-raw':''},x.name),el('span',{},x.n?'+'+tk(x.n):shE(x.prize)))))),box=el('div',{class:'wf-lr'},tr);
     live.append(el('div',{class:'wf-live'},el('span',{class:'wf-lb'},el('i'),'LIVE'),box));
     // Лента стоит на месте; появился новый выигрыш — он въезжает слева и сдвигает остальные вправо
     const fresh=liveTop?d.live.filter(x=>x.id>liveTop).length:0;liveTop=d.live[0].id;
@@ -1051,7 +1052,7 @@ async function openWheel(id){
       // Деньги и токены — одной плашкой «$25–$100», остальные подарки поштучно
       el('div',{class:'wf-pz'},[...['usd','tok'].map(k=>{const v=list.filter(p=>p.type===k);if(!v.length)return null;
           const a=Math.min(...v.map(p=>p.n)),b=Math.max(...v.map(p=>p.n)),f=k==='usd'?usdS:hpN;
-          return el('span',{'data-raw':''},k==='tok'?tokIco():el('i',{style:'font-style:normal'},v[0].icon),v.length<2||a===b?nm(v[0]):(k==='usd'?'':T('Токены ','Tokens '))+f(a)+'–'+f(b))}),
+          return el('span',{'data-raw':''},k==='tok'?tokIco():null,v.length<2||a===b?nm(v[0]):(k==='usd'?'':T('Токены ','Tokens '))+f(a)+'–'+f(b))}),
         ...list.filter(p=>p.type!=='usd'&&p.type!=='tok').map(p=>el('span',{'data-raw':''},el('i',{style:'font-style:normal'},p.icon),nm(p)))]),
       list.some(p=>p.type==='usd')?el('p',{},T('Денежные призы копятся на балансе в профиле. Вывести их на счёт Pocket Option можно от ','Cash prizes add up on the balance in your profile. You can withdraw them to your Pocket Option account from ')+usdS(d.minPayout)+'.'):null,
       el('p',{},T('Токены начисляются сразу','Tokens are credited at once')+(list.some(p=>p.type==='item')?T(', остальные призы выдаёт команда Hunter Team',', other prizes are handed out by the Hunter Team'):'')+T('. Один прокрут — ','. One spin costs ')+tk(d.price)+T('. На колесе есть и секторы без выигрыша. В демо токены не списываются и призы не выдаются.','. The wheel also has sectors with no prize. In the demo no tokens are spent and no prizes are given.')),
@@ -1059,10 +1060,10 @@ async function openWheel(id){
   const result=(p,demo,auto)=>{const x=()=>{if(pop===sh)pop=null;sh.remove()},no=p.type==='none';
     const again=demo||isFree()||(!d.lock&&d.balance>=d.price);
     const conf=no||demo||calm?null:el('div',{class:'wt-conf','aria-hidden':'true'},Array.from({length:36},(_,i)=>el('i',{style:'left:'+Math.random()*100+'%;background:'+['#3ddc97','#c9a6ff','#ffc24d','#9b5cff','#ff6f8f'][i%5]+';animation-delay:'+(Math.random()*2).toFixed(2)+'s;animation-duration:'+(2.6+Math.random()*2).toFixed(2)+'s'})));
-    const ico=el('div',{class:'wf-wi'},no?'🍀':p.type==='tok'?tokIco():p.icon);
+    const ico=p.type==='usd'?null:el('div',{class:'wf-wi'},no?'🍀':p.type==='tok'?tokIco():p.icon);
     const sh=el('div',{class:'wf-pop',role:'dialog','aria-modal':'true'},conf,el('div',{class:'wf-win'},ico,
       el('div',{class:'wf-wt'},demo?T('Демо — подарок не выдаётся','Demo — no prize is given'):no?T('В этот раз пусто','Nothing this time'):T('Вы выиграли!','You won!')),
-      el('h3',{},no?T('Повезёт в следующий раз','Better luck next time'):nm(p)),
+      el('h3',p.type==='usd'?{style:'font-size:46px;line-height:1.15;color:#3ddc97'}:{},no?T('Повезёт в следующий раз','Better luck next time'):nm(p)),
       demo||no?null:el('p',{},p.type==='tok'?T('Токены уже на вашем балансе.','The tokens are already on your balance.'):p.type==='usd'?T('Деньги уже на балансе в профиле. Вывести можно от ','The money is already on the balance in your profile. You can withdraw from ')+usdS(d.minPayout)+'.':auto?T('Выигрыш записан в истории магазина.','The prize is in your shop history.'):T('Подарок уже у команды Hunter Team. Напишем вам в бота, как только всё будет готово.','The Hunter Team has your prize request. We will message you in the bot when it is ready.')),
       again?el('button',{type:'button',class:'wf-spin',onclick:()=>{x();spin(demo)}},demo?T('Крутить демо ещё','Spin the demo again'):T('Крутить ещё','Spin again'),demo||isFree()?null:el('span',{class:'wf-pr'},tokIco(),hpN(d.price))):null,
       el('button',{type:'button',class:'wf-lnk',onclick:x},demo||no?T('Закрыть','Close'):T('Забрать и закрыть','Take it and close'))));
