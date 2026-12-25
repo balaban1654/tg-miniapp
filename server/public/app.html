@@ -1043,7 +1043,11 @@ async function openWheel(id){
       row(d.free?5:4,el('b',{},T('Промокоды','Promo codes')),el('span',{},T('Иногда мы раздаём промокоды. Введите код в магазине — токены начислятся сразу.','Sometimes we give out promo codes. Enter one in the shop and the tokens are credited at once.')),
         el('button',{type:'button',class:'wf-lnk',onclick:()=>{close('shop');let n=0;const t=setInterval(()=>{const i=document.getElementById('promoIn');if(i){i.scrollIntoView({block:'center'});i.focus()}if(i||++n>40)clearInterval(t)},100)}},T('Ввести промокод ›','Enter a promo code ›'))),
       el('h4',{},T('Призы в колесе','Prizes on the wheel')),
-      el('div',{class:'wf-pz'},list.map(p=>el('span',{'data-raw':''},p.type==='tok'?tokIco():el('i',{style:'font-style:normal'},p.icon),nm(p)))),
+      // Деньги и токены — одной плашкой «$25–$100», остальные подарки поштучно
+      el('div',{class:'wf-pz'},[...['usd','tok'].map(k=>{const v=list.filter(p=>p.type===k);if(!v.length)return null;
+          const a=Math.min(...v.map(p=>p.n)),b=Math.max(...v.map(p=>p.n)),f=k==='usd'?usdS:hpN;
+          return el('span',{'data-raw':''},k==='tok'?tokIco():el('i',{style:'font-style:normal'},v[0].icon),v.length<2||a===b?nm(v[0]):(k==='usd'?T('Кешбэк ','Cashback '):T('Токены ','Tokens '))+f(a)+'–'+f(b))}),
+        ...list.filter(p=>p.type!=='usd'&&p.type!=='tok').map(p=>el('span',{'data-raw':''},el('i',{style:'font-style:normal'},p.icon),nm(p)))]),
       list.some(p=>p.type==='usd')?el('p',{},T('Денежные призы копятся на балансе в профиле. Вывести их на счёт Pocket Option можно от ','Cash prizes add up on the balance in your profile. You can withdraw them to your Pocket Option account from ')+usdS(d.minPayout)+'.'):null,
       el('p',{},T('Токены начисляются сразу','Tokens are credited at once')+(list.some(p=>p.type==='item')?T(', остальные призы выдаёт команда Hunter Team',', other prizes are handed out by the Hunter Team'):'')+T('. Один прокрут — ','. One spin costs ')+tk(d.price)+T('. На колесе есть и секторы без выигрыша. В демо токены не списываются и призы не выдаются.','. The wheel also has sectors with no prize. In the demo no tokens are spent and no prizes are given.')),
       )),el('div',{class:'wf-ruf'},el('button',{type:'button',class:'wf-spin',onclick:x},T('Понятно','Got it'))));showPop(sh)};
