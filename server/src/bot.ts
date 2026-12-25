@@ -134,6 +134,24 @@ export async function sendWeekMonthPostOnce(): Promise<void> {
   await db.query(`INSERT INTO app_settings (key, value) VALUES ('week_month_post_1', now()::text) ON CONFLICT (key) DO NOTHING`);
 }
 
+const LIZA_BDAY_POST =
+  '🎉 <b>Лиза @liz_trade, с днём рождения!</b> 🎂\n\n' +
+  'Сегодня вся наша команда поздравляет тебя!\n\n' +
+  'Четыре месяца назад ты пришла к нам, а кажется, что была с нами всегда. За это время ты прошла путь от первых шагов до человека, на которого можно положиться. Ты училась, пробовала, не сдавалась в сложные дни и с каждым месяцем становилась сильнее. Мы это видим и очень ценим 💜\n\n' +
+  'Спасибо тебе, Лиза, за труд, за характер и за настроение, которое ты приносишь в команду. С тобой мы становимся лучше.\n\n' +
+  'Желаем тебе крепкого здоровья, любви, вдохновения и людей рядом, с которыми тепло. Пусть эфиры будут живыми, результаты растут, а мечты сбываются быстрее, чем ты успеваешь их загадать ✨\n\n' +
+  'А от компании подарок: <b>бонус $100 к зарплате</b> 🎁 Потрать его на то, что порадует именно тебя!\n\n' +
+  'С днём рождения! Мы тобой гордимся 🥳\n<i>Твоя команда Hunter Team</i>';
+
+/** Разово (владелец одобрил 25.12): поздравление Лизы в общий чат, ветка t.me/c/3388644445/9289. Метка liza_bday_1 — только если дошло */
+export async function sendLizaBdayOnce(): Promise<string> {
+  if (config.disableBot) return 'бот выключен';
+  if ((await db.query(`SELECT 1 FROM app_settings WHERE key = 'liza_bday_1'`)).rowCount) return 'уже отправлено';
+  const m = await bot.api.sendMessage('-1003388644445', LIZA_BDAY_POST, { parse_mode: 'HTML', message_thread_id: 9289 });
+  await db.query(`INSERT INTO app_settings (key, value) VALUES ('liza_bday_1', now()::text) ON CONFLICT (key) DO NOTHING`);
+  return `отправлено, сообщение ${m.message_id}, ветка ${m.message_thread_id ?? 'без ветки'}`;
+}
+
 /** /erp_post в нужной ветке группы (например, «Важное»): бот публикует туда пост про ERP и убирает саму команду. Только админ группы */
 bot.command('erp_post', async (ctx) => {
   if (ctx.chat.type === 'private') return ctx.reply('Отправьте /erp_post в нужной ветке группы команды.');
