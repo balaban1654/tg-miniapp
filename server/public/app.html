@@ -975,7 +975,7 @@ async function openWheel(id){
   let d=setEn(await api('/points/wheel/'+id));
   const T=(ru,en)=>document.documentElement.lang==='en'?en:ru;
   const tk=n=>T(tokS(n),hpN(n)+(n===1?' token':' tokens'));
-  const nm=p=>p.type==='tok'?'+'+tk(p.n):p.type==='usd'?T('Кешбэк ','Cashback ')+usdS(p.n):p.type==='none'?T('Без выигрыша','No prize'):shE(p.name);
+  const nm=p=>p.type==='tok'?'+'+tk(p.n):p.type==='usd'?usdS(p.n):p.type==='none'?T('Без выигрыша','No prize'):shE(p.name);
   // Бесплатный прокрут раз в 24 часа: сколько осталось — от сервера, дальше считаем сами
   let freeAt=0;const setFree=()=>{freeAt=Date.now()+(d.freeLeft||0)};setFree();
   const freeMs=()=>Math.max(0,freeAt-Date.now()),isFree=()=>d.free&&freeMs()===0;
@@ -995,8 +995,8 @@ async function openWheel(id){
     order.forEach((x,i)=>{const p=d.prizes[x];o+='<g transform="rotate('+(i*st)+' 170 170)" text-anchor="middle" fill="'+(p.color==='gold'?'#2b1700':'#fff')+'">';
       if(p.type==='tok'){const s='+'+p.n;o+='<g transform="translate(159 36)">'+tokIco().innerHTML.replace('width="18" height="18"','width="22" height="22"')+'</g><text x="170" y="80" font-weight="800" font-size="'+Math.min(22,wAt(94)*.85/(s.length*.62)).toFixed(1)+'">'+s+'</text>'}
       else if(p.type==='none')o+='<text x="170" y="56" font-weight="700" font-size="'+Math.min(13,wAt(112)*.85/3.4).toFixed(1)+'" fill="#b9a9e6">'+T('Пусто','Empty')+'</text>';
-      else{const l=two(shE(p.short)||nm(p).slice(0,24)),f=Math.max(6,Math.min(13,wAt(l.length>1?80:92)*.86/(Math.max(...l.map(s=>s.length))*.66)));
-        o+='<text x="170" y="58" font-size="'+Math.min(25,wAt(120)*.6).toFixed(1)+'">'+esc(p.icon)+'</text>'+l.map((s,k)=>'<text x="170" y="'+(75+k*(f+1)).toFixed(1)+'" font-weight="'+(k?700:800)+'" font-size="'+f.toFixed(1)+'">'+esc(s)+'</text>').join('')}
+      else{const l=two(shE(p.short)||nm(p).slice(0,24)),f=Math.max(6,Math.min(p.type==='usd'?20:13,wAt(l.length>1?80:92)*.86/(Math.max(...l.map(s=>s.length))*.66)));
+        o+='<text x="170" y="58" font-size="'+Math.min(25,wAt(120)*.6).toFixed(1)+'">'+esc(p.icon)+'</text>'+l.map((s,k)=>'<text x="170" y="'+(75+(p.type==='usd'?4:0)+k*(f+1)).toFixed(1)+'" font-weight="'+(k?700:800)+'" font-size="'+f.toFixed(1)+'">'+esc(s)+'</text>').join('')}
       o+='</g>'});
     return svgEl(o+'</svg>')};
   const rim=()=>{let o='<svg viewBox="0 0 340 340" class="wf-rim" aria-hidden="true"><defs><linearGradient id="wf-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0bd"/><stop offset=".5" stop-color="#c98a1c"/><stop offset="1" stop-color="#ffe7a0"/></linearGradient></defs><circle cx="170" cy="170" r="165.5" fill="none" stroke="url(#wf-rim)" stroke-width="4"/><circle cx="170" cy="170" r="157.5" fill="none" stroke="#150a30" stroke-width="13"/><circle cx="170" cy="170" r="151" fill="none" stroke="url(#wf-rim)" stroke-width="2.5"/>';
@@ -1051,7 +1051,7 @@ async function openWheel(id){
       // Деньги и токены — одной плашкой «$25–$100», остальные подарки поштучно
       el('div',{class:'wf-pz'},[...['usd','tok'].map(k=>{const v=list.filter(p=>p.type===k);if(!v.length)return null;
           const a=Math.min(...v.map(p=>p.n)),b=Math.max(...v.map(p=>p.n)),f=k==='usd'?usdS:hpN;
-          return el('span',{'data-raw':''},k==='tok'?tokIco():el('i',{style:'font-style:normal'},v[0].icon),v.length<2||a===b?nm(v[0]):(k==='usd'?T('Кешбэк ','Cashback '):T('Токены ','Tokens '))+f(a)+'–'+f(b))}),
+          return el('span',{'data-raw':''},k==='tok'?tokIco():el('i',{style:'font-style:normal'},v[0].icon),v.length<2||a===b?nm(v[0]):(k==='usd'?'':T('Токены ','Tokens '))+f(a)+'–'+f(b))}),
         ...list.filter(p=>p.type!=='usd'&&p.type!=='tok').map(p=>el('span',{'data-raw':''},el('i',{style:'font-style:normal'},p.icon),nm(p)))]),
       list.some(p=>p.type==='usd')?el('p',{},T('Денежные призы копятся на балансе в профиле. Вывести их на счёт Pocket Option можно от ','Cash prizes add up on the balance in your profile. You can withdraw them to your Pocket Option account from ')+usdS(d.minPayout)+'.'):null,
       el('p',{},T('Токены начисляются сразу','Tokens are credited at once')+(list.some(p=>p.type==='item')?T(', остальные призы выдаёт команда Hunter Team',', other prizes are handed out by the Hunter Team'):'')+T('. Один прокрут — ','. One spin costs ')+tk(d.price)+T('. На колесе есть и секторы без выигрыша. В демо токены не списываются и призы не выдаются.','. The wheel also has sectors with no prize. In the demo no tokens are spent and no prizes are given.')),

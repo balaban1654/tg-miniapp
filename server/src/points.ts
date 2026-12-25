@@ -174,7 +174,7 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   for (const w of revs) add(w.tg, { at: w.created_at, kind: 'review', n: w.tokens, unit: 'tok', text: w.photo ? 'Отзыв с фото' : 'Отзыв' });
   for (const p of promos) add(p.tg, { at: p.created_at, kind: 'promo', n: p.tokens, unit: 'tok', text: 'Промокод ' + p.code });
   for (const w of spins) {
-    if (w.usd > 0) add(w.tg, { at: w.created_at, kind: 'win', n: 0, unit: 'tok', text: 'Выигрыш: Кешбэк $' + String(w.usd).replace('.', ',') + ' — на балансе' });
+    if (w.usd > 0) add(w.tg, { at: w.created_at, kind: 'win', n: 0, unit: 'tok', text: 'Выигрыш: $' + String(w.usd).replace('.', ',') + ' — на балансе' });
     if (w.price > 0) add(w.tg, { at: w.created_at, kind: 'buy', n: -w.price, unit: 'tok', text: w.title + ' · прокрут' });
     if (w.tokens > 0) add(w.tg, { at: w.created_at, kind: 'wintok', n: w.tokens, unit: 'tok', text: w.title + ' · выигрыш' });
   }
@@ -243,7 +243,7 @@ async function wheelPrizes(it: any): Promise<PrizeView[]> {
   const items = new Map<number, any>((await db.query(`SELECT id, icon, name, price, opts, auto FROM points_items WHERE kind = 'item'`)).rows.map((x: any) => [x.id, x]));
   return ((Array.isArray(it.prizes) ? it.prizes : []) as Prize[]).map((z) => {
     if (z.type === 'tok') return { ...z, icon: '', name: `+${z.n} ${tokW(z.n)}`, val: z.n, auto: true };
-    if (z.type === 'usd') return { ...z, icon: '💸', name: 'Кешбэк $' + String(z.n).replace('.', ','), val: 0, auto: true };
+    if (z.type === 'usd') return { ...z, icon: '💵', name: '$' + String(z.n).replace('.', ','), val: 0, auto: true };
     const x = z.type === 'item' ? items.get(z.item_id) : null;
     if (!x) return { ...z, type: 'none', icon: '', name: 'Без выигрыша', val: 0, auto: true };
     const o = (Array.isArray(x.opts) ? x.opts : []).find((y: any) => y.label === z.label);
@@ -266,7 +266,7 @@ async function wheelOf(tgId: number, id: number) {
   // Стримеры и аналитики, пока у клиентов нет ни одного выигрыша, видят выигрыши друг друга; клиентам выигрыши сотрудников не показываем никогда
   const role = (await db.query(`SELECT lead_role FROM leads WHERE tg_id = $1`, [tgId])).rows[0]?.lead_role;
   const wins = async (roles: string[] | null) => (await db.query(
-    `SELECT w.id, w.prize_name AS prize, w.prize_icon AS icon, w.tokens AS n, d.first_name AS name FROM points_spins w JOIN leads d ON d.tg_id = w.tg_id
+    `SELECT w.id, CASE WHEN w.prize_type = 'usd' THEN regexp_replace(w.prize_name, '^Кешбэк ', '') ELSE w.prize_name END AS prize, CASE WHEN w.prize_type = 'usd' THEN '💵' ELSE w.prize_icon END AS icon, w.tokens AS n, d.first_name AS name FROM points_spins w JOIN leads d ON d.tg_id = w.tg_id
       WHERE w.prize_type <> 'none' AND ($1::text[] IS NULL OR coalesce(d.lead_role, 'lead') = ANY($1)) AND d.removed_at IS NULL AND d.banned_at IS NULL
       ORDER BY w.id DESC LIMIT 20`, [roles])).rows;
   let won = await wins(role === 'admin' ? null : ['lead']);
