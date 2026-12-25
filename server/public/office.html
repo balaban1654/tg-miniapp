@@ -3827,12 +3827,13 @@ async function pcodesBody(){
   const drawLocked=st=>{
     const inp=el('input',{class:'pc-in',type:'text',inputmode:'numeric',autocomplete:'one-time-code',maxlength:'11',placeholder:'000 000',style:'max-width:180px;font-size:20px;letter-spacing:3px;text-align:center'});
     const err=el('div',{class:'err',role:'alert'});
-    const go=async()=>{err.textContent='';try{await api('/pcodes/unlock',{method:'POST',body:{code:inp.value.replace(/\s/g,'')}});draw()}catch(x){err.textContent=x.message;inp.select()}};
+    let busy=false; // код уходит сам после 6-й цифры; нажатие «Открыть» следом не должно отправить его второй раз — он одноразовый
+    const go=async()=>{if(busy)return;busy=true;err.textContent='';try{await api('/pcodes/unlock',{method:'POST',body:{code:inp.value.replace(/\s/g,'')}});await draw()}catch(x){err.textContent=x.message;inp.select()}finally{busy=false}};
     inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
     inp.addEventListener('input',()=>{const v=inp.value.replace(/\D/g,'');if(v.length===6&&/^\d+$/.test(inp.value.replace(/\s/g,'')))go()});
     root.replaceChildren(el('div',{class:'card',style:'display:grid;gap:12px;max-width:460px'},
       el('h3',{style:'font-size:17px'},'🔒 Коды закрыты'),
-      st.totp?el('div',{class:'mut'},st.actor?'Вы смотрите как сотрудник: введите свой код из аутентификатора Office ('+st.actor+'). Откроются коды, которые видит сотрудник, на '+(st.mins||10)+' минут.':'Введите код из аутентификатора Office — тот же, что при входе. Коды откроются на '+(st.mins||10)+' минут.'):el('div',{class:'mut'},'Чтобы открыть коды, включите двухфакторную защиту Office.'),
+      st.totp?el('div',{class:'mut'},st.actor?'Вы смотрите как сотрудник: введите свой код из аутентификатора Office ('+st.actor+'). Откроются коды, которые видит сотрудник, на '+(st.mins||10)+' минут.':'Введите код из того же аутентификатора, что и при входе в Office. Каждый код действует один раз: если только что вошли, дождитесь следующего. Коды откроются на '+(st.mins||10)+' минут.'):el('div',{class:'mut'},'Чтобы открыть коды, включите двухфакторную защиту Office.'),
       st.totp?el('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'},inp,el('button',{class:'btn',type:'button',onclick:go},'Открыть')):el('div',{},el('button',{class:'btn',type:'button',onclick:()=>twofaDialog(false,()=>draw())},'Включить 2FA')),err));
     if(st.totp)setTimeout(()=>inp.focus(),50);
   };

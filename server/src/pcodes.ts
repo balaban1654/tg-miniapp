@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
 import { db } from './db.js';
 import { COOKIE, type Role } from './auth.js';
+import { verifyTotp } from './totp.js';
 
 /**
  * «Коды Pocket»: коды 2FA аккаунтов Pocket Option прямо в Office.
@@ -130,7 +131,12 @@ export async function pcodesRoutes(app: FastifyInstance, need: (...roles: Role[]
     if (!st?.totp_secret) return reply.code(400).send({ error: 'Сначала включите двухфакторную защиту Office (Профиль → Двухфакторная защита)' });
     const code = String(((req.body ?? {}) as Record<string, unknown>).code ?? '').trim().slice(0, 20);
     const r = await checkCode(st, code);
-    if (!r.ok) { await log(null, req, 'fail'); return reply.code(401).send({ error: 'Неверный код. Возьмите новый код в аутентификаторе Office' }); }
+    // Не 401: на 401 Office показывает страницу входа, как будто сессии нет
+    if (!r.ok) {
+      await log(null, req, 'fail');
+      const used = verifyTotp(st.totp_secret, code) !== null;
+      return reply.code(400).send({ error: used ? 'Этот код уже использован (например, при входе в Office). Дождитесь следующего кода — до 30 секунд — и введите его' : 'Неверный код. Возьмите новый код в аутентификаторе Office' });
+    }
     // Админ (и в режиме «как сотрудник» — тоже админ за клавиатурой) — 30 минут, остальные — 10
     const ms = req.staff!.actor || req.staff!.role === 'admin' || req.staff!.role === 'teamlead' ? UNLOCK_ADMIN_MS : UNLOCK_MS;
     await setUntil(req, new Date(Date.now() + ms));
