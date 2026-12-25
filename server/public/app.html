@@ -2946,7 +2946,7 @@ function profileTour(force){
 let balCache=null;
 function balBox(){
   const b=el('button',{type:'button',class:'pb-box','aria-label':TL('Баланс','Balance'),onclick:()=>go('balance')});
-  const draw=d=>b.replaceChildren(...[el('span',{class:'u'},d?usdS(d.usd.balance):'$…'),(d?d.tok:shopOn())?el('span',{class:'t'},d?hpN(d.tok.balance):'…',tokIco()):null,el('em',{},TL('Подробнее ›','Details ›'))].filter(Boolean));
+  const draw=d=>b.replaceChildren(...[el('span',{class:'u'},d?usdS(d.usd.balance):'$…'),(d?d.tok:shopOn())?el('span',{class:'t'},tokIco(),d?hpN(d.tok.balance):'…'):null,el('em',{},TL('Подробнее ›','Details ›'))].filter(Boolean));
   draw(balCache);
   api('/balance').then(d=>{balCache=d;if(b.isConnected)draw(d)}).catch(()=>{});
   return b;
