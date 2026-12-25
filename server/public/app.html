@@ -762,9 +762,19 @@ function openLink(u){
 }
 const photoUrl=()=>{if(VIEW_AS)return '';try{return tg.initDataUnsafe.user.photo_url||''}catch{return ''}};
 /** Ставит аватарку Telegram в круг. Пока картинка не загрузилась, остаётся буква. */
+/** Фото вместо буквы. Уже загруженное (IMG) ставится сразу, чтобы буква не мелькала */
+const IMG=new Map();
+function loadImg(u,noRef){let i=IMG.get(u);if(!i){i=new Image();i.alt='';if(noRef)i.referrerPolicy='no-referrer';i.src=u;IMG.set(u,i);i.addEventListener('error',()=>IMG.delete(u))}return i}
+function imgInto(node,u,noRef){const i=loadImg(u,noRef),put=()=>node.replaceChildren(i.cloneNode());if(i.complete&&i.naturalWidth)put();else i.addEventListener('load',put)}
+/** Профиль готовим заранее, пока открыт «Сигнал»: баланс, рефералка, фото — чтобы страница открывалась сразу целой */
+function warmProfile(){
+  api('/balance').then(d=>{balCache=balCache||d}).catch(()=>{});
+  if(refOpen()&&refAllowed())api('/referral').then(d=>{refCache=refCache||d}).catch(()=>{});
+  if(photoUrl())loadImg(photoUrl(),true);if(me.managerPhoto)loadImg(me.managerPhoto);
+}
 function withPhoto(node){
   const u=photoUrl();
-  if(u){const img=new Image();img.alt='';img.referrerPolicy='no-referrer';img.onload=()=>node.replaceChildren(img);img.src=u}
+  if(u){imgInto(node,u,true)}
   return node;
 }
 const CHAT_ICON='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 01-12.3 7.6L3.8 20.6l1.1-4.2A8.5 8.5 0 1120.5 12z"/></svg>';
@@ -2833,7 +2843,7 @@ function traderBlock(){
   return el('div',{class:'trd'},
     el('div',{class:'trd-h'},(()=>{const a=el('div',{class:'trd-av'},String(me.manager).trim().slice(0,1).toUpperCase());
       // Фото трейдера из Telegram: показываем, когда загрузилось; нет фото — остаётся буква
-      if(me.managerPhoto){const i=new Image();i.alt='';i.onload=()=>a.replaceChildren(i);i.src=me.managerPhoto}return a})(),
+      if(me.managerPhoto)imgInto(a,me.managerPhoto);return a})(),
       el('div',{style:'min-width:0;flex:1'},el('b',{class:'trd-n'},me.manager),el('div',{class:'sm'},'Ваш трейдер')),
       // Справа от фото: личка — только значок конверта, канал — значок и слово
       (msg||me.managerChannel)?el('div',{class:'trd-b'},
@@ -2910,7 +2920,7 @@ function profileTour(force){
 let balCache=null;
 function balBox(){
   const b=el('button',{type:'button',class:'pb-box','aria-label':TL('Баланс','Balance'),onclick:()=>go('balance')});
-  const draw=d=>b.replaceChildren(...[el('span',{class:'u'},d?usdS(d.usd.balance):'$…'),d&&d.tok?el('span',{class:'t'},hpN(d.tok.balance),tokIco()):null,el('em',{},TL('Подробнее ›','Details ›'))].filter(Boolean));
+  const draw=d=>b.replaceChildren(...[el('span',{class:'u'},d?usdS(d.usd.balance):'$…'),(d?d.tok:shopOn())?el('span',{class:'t'},d?hpN(d.tok.balance):'…',tokIco()):null,el('em',{},TL('Подробнее ›','Details ›'))].filter(Boolean));
   draw(balCache);
   api('/balance').then(d=>{balCache=d;if(b.isConnected)draw(d)}).catch(()=>{});
   return b;
@@ -3007,10 +3017,13 @@ function viewProfile(){
 /** Виджет HUNTER TEAM для Pocket Option: личный загрузчик для расширения «User JavaScript and CSS».
  *  Показывается тем, кому виджет положен (подключённые клиенты и сотрудники); сам код виджета на сервере и обновляется у всех сразу */
 const UJS_URL='https://chromewebstore.google.com/detail/user-javascript-and-css/nbhcbdghjpllgmfilhnhkllmkecfmpld';
+let wgCache=null;
 function widgetTile(){
-  const box=el('div',{class:'card',style:'display:grid;gap:10px',hidden:''});
-  api('/widget').then(d=>{
-    if(!d||!d.ok||!box.isConnected)return;
+  if(!me.widget)return null;
+  // Плитка сразу целая: код (личный ключ) подгружается к кнопке, на высоту не влияет
+  const box=el('div',{class:'card',style:'display:grid;gap:10px'});
+  const load=()=>api('/widget').then(d=>{if(d&&d.ok)wgCache=d;else box.remove()});
+  if(!wgCache)load().catch(()=>{});
     const steps=el('ol',{class:'sm',style:'margin:0;padding-left:18px;display:grid;gap:6px;line-height:1.45',hidden:''},
       el('li',{},'Установите в Chrome расширение ',el('a',{href:UJS_URL,style:'color:var(--acc2)',onclick:e=>{e.preventDefault();openLink(UJS_URL)}},'«User JavaScript and CSS»'),'.'),
       el('li',{},'Откройте его и нажмите «добавить новое».'),
@@ -3022,11 +3035,9 @@ function widgetTile(){
     box.replaceChildren(
       el('b',{style:'font:700 15px var(--fd)'},'🧩 Виджет для Pocket Option'),
       el('div',{class:'sm',style:'line-height:1.45'},'Счётчик WIN и LOSE, пара и часы платформы, баланс сессии. Обновляется сам, переустанавливать не нужно.'),
-      el('button',{class:'btn',type:'button',onclick:async()=>{try{await navigator.clipboard.writeText(d.loader)}catch{const t=el('textarea',{style:'position:fixed;opacity:0'});t.value=d.loader;document.body.append(t);t.select();try{document.execCommand('copy')}catch{}t.remove()}toast('Код виджета скопирован')}},'Скопировать код'),
+      el('button',{class:'btn',type:'button',onclick:async()=>{if(!wgCache){try{await load()}catch(e){toast(e.message);return}if(!wgCache)return}const d=wgCache;try{await navigator.clipboard.writeText(d.loader)}catch{const t=el('textarea',{style:'position:fixed;opacity:0'});t.value=d.loader;document.body.append(t);t.select();try{document.execCommand('copy')}catch{}t.remove()}toast('Код виджета скопирован')}},'Скопировать код'),
       el('div',{class:'sm',style:'color:var(--mut)'},'Код личный: не передавайте его другим.'),
       how,steps);
-    box.hidden=false;
-  }).catch(()=>{});
   return box;
 }
 /** Реферальная программа: пока в разработке, отсчёт до запуска 1-го числа в 22:00 по Киеву (ближайшее, ещё не прошедшее) */
@@ -3066,8 +3077,8 @@ function refTile(){
   const draw=d=>box.replaceChildren(
     el('div',{class:'row',style:'gap:10px;align-items:center'},el('b',{style:'font:700 15px var(--fd);min-width:0'},'🎁 Реферальная программа'),el('button',{type:'button',style:'background:none;border:0;color:var(--acc2);font:600 11px var(--fb);cursor:pointer;padding:0;white-space:nowrap;flex:none',onclick:()=>go('referral')},'Подробнее ›')),
     el('div',{class:'sm'},'Приглашайте друзей и получайте ',el('b',{},'$'+(d?d.perFriend:5)+(shopOn()&&(d?d.perTok:30)?' + '+tkL(d?d.perTok:30):'')),' за каждого после его первого депозита.'),
-    d?refLinkRow(d.link):el('div',{class:'rf-url',style:'opacity:.5'},'Загрузка…'),
-    d?el('div',{class:'sm',style:'display:flex;justify-content:space-between'},el('span',{},'Приглашено: '+d.invited),el('span',{},'Заработано: ',el('b',{},usdS(d.earned)))):null);
+    d?refLinkRow(d.link):(()=>{const r=refLinkRow('https://…');r.style.opacity='.5';r.lastChild.disabled=true;return r})(),
+    el('div',{class:'sm',style:'display:flex;justify-content:space-between'},el('span',{},'Приглашено: '+(d?d.invited:'…')),el('span',{},'Заработано: ',el('b',{},d?usdS(d.earned):'…'))));
   draw(refCache);
   api('/referral').then(d=>{refCache=d;if(box.isConnected)draw(d)}).catch(()=>{});
   return box;
@@ -3142,6 +3153,7 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
     const ping=()=>{if(!document.hidden)api('/ping',{method:'POST'}).catch(()=>{})};
     ping();setInterval(ping,30000);document.addEventListener('visibilitychange',ping);
     if(window.__splash)window.__splash(100);
+    setTimeout(warmProfile,600);
     if(goReview)reviewDialog(()=>{HT=null;render()},true);
   }catch(e){
     if(window.__splashHide)window.__splashHide();

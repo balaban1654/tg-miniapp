@@ -55,6 +55,12 @@ export async function widgetKeyFor(tgId: number): Promise<string | null> {
   return (await db.query('SELECT widget_key FROM leads WHERE tg_id = $1', [tgId])).rows[0].widget_key;
 }
 
+/** Положен ли виджет: плитка в профиле Mini App рисуется сразу, без ожидания ключа */
+export async function widgetAllowed(tgId: number): Promise<boolean> {
+  const r = (await db.query(`SELECT d.widget_blocked, ${ALLOWED} AS ok FROM leads d WHERE d.tg_id = $1`, [tgId])).rows[0];
+  return !!(r && r.ok && !r.widget_blocked);
+}
+
 export async function widgetRoutes(app: FastifyInstance): Promise<void> {
   // Сам виджет по личному ключу. Ответ всегда исполняемый JS: при отказе — табличка с причиной
   app.get<{ Querystring: { key?: string } }>('/widget/w.js', async (req, reply) => {

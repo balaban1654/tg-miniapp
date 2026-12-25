@@ -11,7 +11,7 @@ import { loadDepConfig, leadTierState } from './depbonus.js';
 import { requiredFor } from './connect.js';
 import { parseReviewPhoto, cleanReviewText, cleanRating } from './reviews.js';
 import { mediaTeamOf } from './mediaTeams.js';
-import { widgetKeyFor, loaderCode } from './widget.js';
+import { widgetKeyFor, widgetAllowed, loaderCode } from './widget.js';
 import { GROUPS, poolWhere, drawState, sendClaim, CLAIM_SEC } from './giveaway.js';
 
 export interface TgUser {
@@ -392,6 +392,7 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
       tier,
       pocketId: l.trader_id,
       points: await pointsOpen(),
+      widget: await widgetAllowed(u.id),
       manager: l.manager,
       managerTg: l.manager_tg ?? null,
       managerLink: l.manager_link ?? (l.manager_tg ? 'https://t.me/' + l.manager_tg : null),
