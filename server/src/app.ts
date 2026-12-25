@@ -1,6 +1,6 @@
 import { fraudCheck } from './fraud.js';
 import { referralAppRoutes } from './referral.js';
-import { pointsRoutes, pointsOpen } from './points.js';
+import { pointsRoutes, pointsOpen, LESSON_TOK } from './points.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHash, createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import { db, attachLead } from './db.js';
@@ -554,15 +554,18 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
     return { url: r?.value ? withClickId(r.value, req.tg!.id) ?? r.value : null };
   });
   app.get('/trainer', { preHandler: auth }, async (req) => {
-    const done = new Set((await db.query('SELECT lesson FROM lesson_progress WHERE tg_id = $1', [req.tg!.id])).rows.map((x) => x.lesson));
-    return LESSONS.map((l) => ({ ...l, done: done.has(l.id) }));
+    const done = new Map<number, number>((await db.query('SELECT lesson, tokens FROM lesson_progress WHERE tg_id = $1', [req.tg!.id])).rows.map((x) => [x.lesson, x.tokens]));
+    return LESSONS.map((l) => ({ ...l, done: done.has(l.id), tok: LESSON_TOK, paid: (done.get(l.id) ?? 0) > 0 }));
   });
 
   app.post<{ Params: { id: string } }>('/trainer/:id/done', { preHandler: auth }, async (req, reply) => {
     const id = Number(req.params.id);
     if (!LESSONS.some((l) => l.id === id)) return reply.code(404).send({ error: 'Урок не найден' });
-    await db.query('INSERT INTO lesson_progress (tg_id, lesson) VALUES ($1,$2) ON CONFLICT DO NOTHING', [req.tg!.id, id]);
-    return { ok: true };
+    // Токены — один раз за урок: повторное прохождение начисляет, только если за него ещё не платили (прошёл до 25.12)
+    const r = await db.query(
+      `INSERT INTO lesson_progress (tg_id, lesson, tokens, tok_at) VALUES ($1,$2,$3,now())
+       ON CONFLICT (tg_id, lesson) DO UPDATE SET tokens = excluded.tokens, tok_at = now() WHERE lesson_progress.tokens = 0`, [req.tg!.id, id, LESSON_TOK]);
+    return { ok: true, tokens: r.rowCount ? LESSON_TOK : 0 };
   });
 
   // Активные сигналы клиента. Общий (от аналитика) работает так же, как сигнал по запросу: свёрнутая карточка, полный экран с

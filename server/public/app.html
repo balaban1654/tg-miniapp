@@ -312,6 +312,7 @@ html[data-theme=light] .ht-r .ht-h{color:#a16207}html[data-theme=light] .ht-o{co
 
 .ext{display:grid;place-items:center;color:var(--mut,#9d8fc4);flex:none}
 .lesson{display:flex;gap:12px;align-items:center;cursor:pointer;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px;color:inherit}
+.ls-tk{flex:none;display:inline-flex;align-items:center;gap:5px;font:800 14px var(--fd);color:var(--acc2)}.ls-tk.got{color:var(--mut);opacity:.75}.ls-t{display:flex;align-items:center;gap:7px;margin:10px 0 0;color:var(--fg);font-weight:600}
 .lesson:active{background:var(--card2);border-color:var(--acc)}
 @media(hover:hover){.lesson:hover{background:var(--card2);border-color:var(--acc)}}
 .num{width:34px;height:34px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font:700 14px var(--fm);flex:none;color:var(--acc2)}
@@ -916,7 +917,7 @@ function shopInfo(d){
       el('div',{class:'hp-info'},el('b',{},TL('💠 Поинты — ваш ранг','💠 Points — your rank')),
         el('span',{class:'sm'},TL('Начисляются за каждое пополнение счёта Pocket Option'+(d.reg?', +'+ptsS(d.reg)+' за регистрацию':'')+(d.ftd?', +'+ptsS(d.ftd)+' за первое пополнение':'')+'. Поинты не тратятся — они только копятся и поднимают ранг. Чем выше ранг, тем больше кешбэк и множитель.','You get them for every deposit to your Pocket Option account'+(d.reg?', +'+ptsS(d.reg)+' for registration':'')+(d.ftd?', +'+ptsS(d.ftd)+' for the first deposit':'')+'. Points are never spent — they only add up and raise your rank. The higher the rank, the bigger the cashback and multiplier.'))),
       el('div',{class:'hp-info'},el('b',{},TL('🪙 Токены — валюта магазина','🪙 Tokens — the shop currency')),
-        el('span',{class:'sm'},TL('Начисляются кешбэком с вашей торговли: процент кешбэка вашего ранга, умноженный на множитель. Токены копятся с каждой сделкой, на них покупаются товары в магазине.','You get them as cashback from your trading: your rank’s cashback rate times the multiplier. Tokens add up with every trade and are spent on items in the shop.'))),
+        el('span',{class:'sm'},TL('Начисляются кешбэком с вашей торговли: процент кешбэка вашего ранга, умноженный на множитель. Токены копятся с каждой сделкой, на них покупаются товары в магазине. Ещё токены дают за приглашённых друзей и за уроки в тренажёре.','You get them as cashback from your trading: your rank’s cashback rate times the multiplier. Tokens add up with every trade and are spent on items in the shop. You also get tokens for invited friends and for trainer lessons.'))),
       el('h3',{style:'font-size:15px'},TL('Ранги','Ranks')),
       el('div',{class:'hp-rt'},
         el('div',{class:'hp-rr hp-rh'},el('span',{},TL('Ранг','Rank')),el('span',{},TL('С поинтов','Points')),el('span',{},TL('Кешбэк','Cashback')),el('span',{},TL('Множитель','Multiplier'))),
@@ -1034,9 +1035,12 @@ async function openWheel(id){
       el('div',{class:'wf-rub'},el('div',{},
       el('h4',{},T('Как получить дополнительные прокруты?','How to get more spins?')),
       row(1,el('b',{},T('Пригласите друга','Invite a friend')),refTile()),
-      row(2,el('b',{},T('Выполняйте задания','Complete tasks')),el('span',{},T('За каждое задание — токены.','Tokens for every task.')),el('span',{class:'wf-soon'},T('Скоро','Coming soon'))),
-      d.free?row(3,el('b',{},T('1 бесплатный прокрут каждый день','1 free spin every day')),el('span',{},T('Раз в 24 часа. Сколько осталось до следующего — на кнопке «Крутить».','Once every 24 hours. The time left is shown on the “Spin” button.'))):null,
-      row(d.free?4:3,el('b',{},T('Промокоды','Promo codes')),el('span',{},T('Иногда мы раздаём промокоды. Введите код в магазине — токены начислятся сразу.','Sometimes we give out promo codes. Enter one in the shop and the tokens are credited at once.')),
+      row(2,el('b',{},T('Пройдите уроки в тренажёре','Complete the trainer lessons')),
+        el('span',{},T('За каждый урок — '+tk(d.lessons.tok)+', один раз. ',tk(d.lessons.tok)+' for each lesson, once. ')+(d.lessons.paid>=d.lessons.all?T('Все уроки пройдены, токены начислены ✓','All lessons are done, tokens credited ✓'):T('Получено: '+d.lessons.paid+' из '+d.lessons.all+'.','Received: '+d.lessons.paid+' of '+d.lessons.all+'.'))),
+        d.lessons.paid>=d.lessons.all?null:el('button',{type:'button',class:'wf-lnk',onclick:()=>close('trainer')},T('Открыть тренажёр ›','Open the trainer ›'))),
+      row(3,el('b',{},T('Выполняйте задания','Complete tasks')),el('span',{},T('За каждое задание — токены.','Tokens for every task.')),el('span',{class:'wf-soon'},T('Скоро','Coming soon'))),
+      d.free?row(4,el('b',{},T('1 бесплатный прокрут каждый день','1 free spin every day')),el('span',{},T('Раз в 24 часа. Сколько осталось до следующего — на кнопке «Крутить».','Once every 24 hours. The time left is shown on the “Spin” button.'))):null,
+      row(d.free?5:4,el('b',{},T('Промокоды','Promo codes')),el('span',{},T('Иногда мы раздаём промокоды. Введите код в магазине — токены начислятся сразу.','Sometimes we give out promo codes. Enter one in the shop and the tokens are credited at once.')),
         el('button',{type:'button',class:'wf-lnk',onclick:()=>{close('shop');let n=0;const t=setInterval(()=>{const i=document.getElementById('promoIn');if(i){i.scrollIntoView({block:'center'});i.focus()}if(i||++n>40)clearInterval(t)},100)}},T('Ввести промокод ›','Enter a promo code ›'))),
       el('h4',{},T('Призы в колесе','Prizes on the wheel')),
       el('div',{class:'wf-pz'},list.map(p=>el('span',{'data-raw':''},p.type==='tok'?tokIco():el('i',{style:'font-style:normal'},p.icon),nm(p)))),
@@ -2220,9 +2224,9 @@ function lesson1(n=1){
       el('div',{},'Ты прошёл весь путь: сигнал → настройка → вход → результат.'),
       el('div',{class:'note'},notes[n]),
       markBox,
-      el('button',{class:'btn o',type:'button',onclick:async()=>{try{await api('/trainer/'+n+'/done',{method:'POST'})}catch{}if(n<3)viewTrainer(n+1);else{tab='trainer';render()}}},nextLabel)];
+      el('button',{class:'btn o',type:'button',onclick:async()=>{await lessonDone(n);if(n<3)viewTrainer(n+1);else{tab='trainer';render()}}},nextLabel)];
     root.replaceChildren(
-      el('div',{class:'hd fs-hd'},el('div',{class:'brand'},el('button',{class:'xbtn',type:'button','aria-label':'Закрыть урок',onclick:async()=>{try{await api('/trainer/'+n+'/done',{method:'POST'})}catch{}tab='trainer';render()}},'✕'),el('b',{},'Тренажёр')),
+      el('div',{class:'hd fs-hd'},el('div',{class:'brand'},el('button',{class:'xbtn',type:'button','aria-label':'Закрыть урок',onclick:async()=>{await lessonDone(n);tab='trainer';render()}},'✕'),el('b',{},'Тренажёр')),
         el('div',{class:'hr'},el('span',{class:'steppill'},'Урок '+n+' · итог'))),
       el('main',{class:'fs-main'},body));
   };
@@ -2320,6 +2324,11 @@ function lesson1(n=1){
   };
   if(n>1){st.view='term';st.paired=true;termView()}else pairsView();
 }
+/** Урок пройден: отметить на сервере; токены — один раз за урок. true — начислены и показаны */
+async function lessonDone(n){
+  try{const r=await api('/trainer/'+n+'/done',{method:'POST'});if(!r.tokens||!shopOn())return false;balCache=null;
+    toast(TL('+'+tokS(r.tokens)+' за урок '+n,'+'+tkL(r.tokens)+' for lesson '+n));return true}catch{return false}
+}
 async function viewTrainer(sel){
   if(!me)await refreshMe();
   const ls=await api('/trainer');
@@ -2331,8 +2340,9 @@ async function viewTrainer(sel){
   if(sel){return lessonView(lessons.find(l=>l.id===sel))}
   const next=lessons.find(l=>!l.done)||lessons[0];
   shell('Тренажёр',[el('div',{},el('h2',{style:'font-size:20px'},'Тренажёр'),
-    el('p',{class:'sm',style:'margin:8px 0 0;font-size:14px;line-height:1.5'},'Три урока на учебном графике: как настроить терминал и зайти по сигналу. Учебный баланс 1 000 $ — рисковать нечем.')),
-    lessons.map(l=>el('button',{class:'lesson',type:'button',onclick:()=>viewTrainer(l.id)},el('div',{class:'num'+(l.done?' done':'')},l.done?'✓':l.id),el('div',{},el('b',{},'Урок '+l.id+' · '+l.title),el('div',{class:'sm'},l.sub)))),
+    el('p',{class:'sm',style:'margin:8px 0 0;font-size:14px;line-height:1.5'},'Три урока на учебном графике: как настроить терминал и зайти по сигналу. Учебный баланс 1 000 $ — рисковать нечем.'),
+      shopOn()&&lessons.some(l=>!l.paid)?el('p',{class:'sm ls-t'},tokIco(),TL('За каждый пройденный урок — '+tokS(lessons[0].tok),tkL(lessons[0].tok)+' for every completed lesson')):null),
+    lessons.map(l=>el('button',{class:'lesson',type:'button',onclick:()=>viewTrainer(l.id)},el('div',{class:'num'+(l.done?' done':'')},l.done?'✓':l.id),el('div',{style:'flex:1;min-width:0'},el('b',{},'Урок '+l.id+' · '+l.title),el('div',{class:'sm'},l.sub)),shopOn()?el('span',{class:'ls-tk'+(l.paid?' got':''),'aria-label':(l.paid?TL('Получено: ','Received: '):TL('За урок: ','For the lesson: '))+tkL(l.tok)},(l.paid?'✓ ':'+')+l.tok,tokIco()):null)),
     lessons.every(l=>l.done)
       ?[needReg()?el('button',{class:'btn',type:'button',onclick:()=>go('home')},'Зарегистрироваться'):null,
         el('button',{class:needReg()?'btn o':'btn',type:'button',onclick:()=>viewTrainer(1)},'Пройти заново'),demoBtn]
@@ -2364,7 +2374,7 @@ function lessonView(l){
     timers.push(t)};
   const up=el('button',{class:'btn g',type:'button',onclick:()=>bet('up')},'Вверх ▲');
   const down=el('button',{class:'btn r',type:'button',onclick:()=>bet('down')},'Вниз ▼');
-  const finish=el('button',{class:'btn',type:'button',onclick:async()=>{try{await api('/trainer/'+l.id+'/done',{method:'POST'});toast('Урок пройден');tab='trainer';render()}catch(e){toast(e.message)}}},l.done?'Пройти заново позже':'Отметить урок пройденным');
+  const finish=el('button',{class:'btn',type:'button',onclick:async()=>{if(!await lessonDone(l.id))toast('Урок пройден');tab='trainer';render()}},l.done?'Пройти заново позже':'Отметить урок пройденным');
   shell('Урок '+l.id,[el('button',{class:'back',type:'button',onclick:()=>{tab='trainer';render()}},'‹ Назад к урокам'),
     el('h2',{style:'font-size:17px'},l.title),
     el('div',{class:'card'},el('ol',{class:'steps'},l.steps.map(s=>el('li',{},s)))),
@@ -2927,7 +2937,7 @@ function balBox(){
 }
 let balFlt='all';
 // Готовые тексты истории токенов по-английски (комментарии команды и названия товаров остаются как есть)
-const EN_H=[['Обмен $ на токены','Exchanged from $'],['Промокод','Promo code'],['Колесо фортуны · выигрыш','Wheel of Fortune · prize'],['Колесо фортуны · прокрут','Wheel of Fortune · spin'],['За друга','For a friend'],['Начисление за торговлю','Trading cashback'],['Выигрыш: ','Prize: '],['Регистрация на Pocket Option','Pocket Option registration'],['Бонус за первое пополнение','First deposit bonus'],['Первое пополнение','First deposit'],['Пополнение счёта','Deposit'],['Начисление от команды','From the team'],['Списание','Deduction'],[' · в обработке',' · processing'],[' · отклонён, токены возвращены',' · declined, tokens returned'],[' · отклонён',' · declined'],[' — на балансе',' — on your balance'],[' · прокрут',' · spin'],[' · выигрыш',' · prize']];
+const EN_H=[['Обмен $ на токены','Exchanged from $'],['Промокод','Promo code'],['Колесо фортуны · выигрыш','Wheel of Fortune · prize'],['Колесо фортуны · прокрут','Wheel of Fortune · spin'],['За друга','For a friend'],['Тренажёр: урок','Trainer: lesson'],['Начисление за торговлю','Trading cashback'],['Выигрыш: ','Prize: '],['Регистрация на Pocket Option','Pocket Option registration'],['Бонус за первое пополнение','First deposit bonus'],['Первое пополнение','First deposit'],['Пополнение счёта','Deposit'],['Начисление от команды','From the team'],['Списание','Deduction'],[' · в обработке',' · processing'],[' · отклонён, токены возвращены',' · declined, tokens returned'],[' · отклонён',' · declined'],[' — на балансе',' — on your balance'],[' · прокрут',' · spin'],[' · выигрыш',' · prize']];
 /** Полный баланс: $ и токены, вывод, обмен $ на токены, история */
 async function viewBalance(){
   const back=()=>el('button',{class:'back',type:'button',onclick:()=>go('profile')},'‹ В профиль');

@@ -120,6 +120,9 @@ CREATE TABLE IF NOT EXISTS lesson_progress (
   done_at TIMESTAMPTZ DEFAULT now(),
   PRIMARY KEY (tg_id, lesson)
 );
+-- Токены за урок: один раз за каждый урок (кто прошёл раньше — получит, когда пройдёт заново)
+ALTER TABLE lesson_progress ADD COLUMN IF NOT EXISTS tokens INT NOT NULL DEFAULT 0;
+ALTER TABLE lesson_progress ADD COLUMN IF NOT EXISTS tok_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS media_items (
   id       SERIAL PRIMARY KEY,

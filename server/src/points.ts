@@ -6,6 +6,10 @@ import { moneyLock } from './moneylock.js';
 import { balanceOf, refRates, REF_ALLOWED } from './referral.js';
 import type { Role } from './auth.js';
 
+/** Уроки тренажёра: сколько их и сколько токенов за каждый (один раз за урок) */
+export const LESSON_COUNT = 3;
+export const LESSON_TOK = 10;
+
 /**
  * Hunter Points — программа лояльности (схема с 23.12, решение владельца). Две отдельные величины:
  *  • Поинты — за депозиты клиента (FTD и додепы основного Pocket ID): ptsUsd поинтов за $1 + бонусы за регистрацию и первый депозит
@@ -99,6 +103,9 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   const friends = (await db.query(
     `SELECT w.referrer_id::text AS tg, w.tokens, w.created_at, d.first_name FROM referral_rewards w JOIN leads d ON d.tg_id = w.tg_id
       WHERE w.tokens > 0 AND ($1::text[] IS NULL OR w.referrer_id::text = ANY($1))`, [ids])).rows;
+  const les = (await db.query(
+    `SELECT tg_id::text AS tg, lesson, tokens, tok_at FROM lesson_progress
+      WHERE tokens > 0 AND ($1::text[] IS NULL OR tg_id::text = ANY($1))`, [ids])).rows;
   const promos = (await db.query(
     `SELECT u.tg_id::text AS tg, u.tokens, u.created_at, p.code FROM promo_uses u JOIN promo_codes p ON p.id = u.code_id
       WHERE ($1::text[] IS NULL OR u.tg_id::text = ANY($1))`, [ids])).rows;
@@ -125,6 +132,7 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
     else add(a.tg, { at: a.created_at, kind: 'adj', n: a.hp, unit: a.unit, text: a.comment || (a.hp >= 0 ? 'Начисление от команды' : 'Списание') });
   }
   for (const f of friends) add(f.tg, { at: f.created_at, kind: 'friend', n: f.tokens, unit: 'tok', text: 'За друга' + (f.first_name ? ': ' + f.first_name : '') });
+  for (const l of les) add(l.tg, { at: l.tok_at, kind: 'lesson', n: l.tokens, unit: 'tok', text: 'Тренажёр: урок ' + l.lesson });
   for (const p of promos) add(p.tg, { at: p.created_at, kind: 'promo', n: p.tokens, unit: 'tok', text: 'Промокод ' + p.code });
   for (const w of spins) {
     if (w.usd > 0) add(w.tg, { at: w.created_at, kind: 'win', n: 0, unit: 'tok', text: 'Выигрыш: Кешбэк $' + String(w.usd).replace('.', ',') + ' — на балансе' });
@@ -229,6 +237,7 @@ async function wheelOf(tgId: number, id: number) {
   return {
     en: await shopEn(), id: it.id, name: it.name, descr: it.descr, price: it.price, balance, live, ver: wheelVer(it, z),
     free: !!it.free, freeLeft: it.free ? await freeLeft(tgId) : 0, minPayout: (await refRates()).minPayout,
+    lessons: { tok: LESSON_TOK, all: LESSON_COUNT, paid: Number((await db.query(`SELECT count(*) AS n FROM lesson_progress WHERE tg_id = $1 AND tokens > 0`, [tgId])).rows[0].n) },
     lock: rank < it.rank ? s.ranks[Math.min(it.rank, s.ranks.length - 1)].name : null,
     prizes: z.map(({ type, icon, name, short, color, n, p }) => ({ type, icon, name, short, color, n, p })),
   };
