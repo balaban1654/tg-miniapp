@@ -402,6 +402,15 @@ html[data-theme=light] .wf,html[data-theme=light] .wf-pop{--bg:#0d0817;--bg2:#15
 .wf-spin{justify-self:center;margin-top:4px;width:min(210px,100%);min-height:52px;border:0;border-radius:16px;background:linear-gradient(100deg,#e3a52b,#fff0bd 50%,#e3a52b);color:#2b1700;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 24px #e3a52b44}.wf-spin:disabled{filter:saturate(.35) brightness(.72);box-shadow:none}.wf-pr{display:inline-flex;gap:6px;align-items:center;font-size:19px;line-height:1}.wf-pr svg{width:22px;height:22px}
 .wf-rest{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font-size:14px;color:#c9bde8}.wf-rest b{color:#ffd268;font-size:16px}
 .wf-demo{justify-self:center;border:1px solid #6a4bc0;background:#251847;color:#f1ebff;border-radius:20px;padding:9px 14px;font-weight:700;font-size:13px;white-space:nowrap}.wf-row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}.wf-ans{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.wf-an{background:#2c1a5a;border:1px solid #5a3fa5;border-radius:14px;padding:10px 2px;color:#f1ebff;display:grid;gap:4px;justify-items:center}.wf-an b{font:800 20px var(--fd)}.wf-an span{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;color:#ffd98a}.wf-an svg{width:14px;height:14px}.wf-an.on{border-color:#ffd268;background:#4a2f8f;box-shadow:0 0 0 1px #ffd268}.wf-an:disabled{opacity:.4}.wf-demo:disabled{opacity:.5}
+.wf-fs{position:fixed;inset:0;z-index:92;overflow:hidden;display:grid;place-items:center;background:radial-gradient(circle at 50% 46%,#4a1fa8f2,#0b0618f7 68%);color:#fff;animation:fsIn .25s ease-out}.wf-fs.out{opacity:0;transition:opacity .3s}
+.wf-fs .ray{position:absolute;left:50%;top:46%;width:200vmax;height:200vmax;margin:-100vmax;background:repeating-conic-gradient(#ffd26833 0 9deg,#0000 9deg 24deg);-webkit-mask:radial-gradient(circle,#000 0,#0000 46%);mask:radial-gradient(circle,#000 0,#0000 46%);animation:fsRay 14s linear infinite}
+.wf-fs .ring{position:absolute;left:50%;top:46%;width:120px;height:120px;margin:-60px;border-radius:50%;border:5px solid #ffd268;opacity:0;animation:fsRing 1.1s ease-out .3s}.wf-fs .ring.b{border-color:#c9a6ff;animation-delay:.5s}
+.wf-fs .st{position:absolute;left:50%;top:46%;font-size:20px;line-height:1;margin:-10px;opacity:0;color:#ffd268;animation:fsStar 1.3s cubic-bezier(.1,.7,.3,1) var(--d) both}
+.wf-fs .in{position:relative;display:grid;justify-items:center;gap:4px;margin-top:-8vh;text-align:center}
+.wf-fs .n{font:900 clamp(96px,34vw,150px)/1 var(--fd);background:linear-gradient(180deg,#fff7d6,#ffd268 45%,#e0901c);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 0 #7a4308) drop-shadow(0 0 28px #ffb84d99);animation:fsN .65s cubic-bezier(.2,1.5,.4,1) .12s both}
+.wf-fs .w{display:flex;font:900 clamp(34px,11.5vw,50px)/1.1 var(--fd);letter-spacing:.02em;text-shadow:0 3px 0 #5b21b6,0 0 24px #c9a6ff}.wf-fs .w i{font-style:normal;white-space:pre;animation:fsL .5s cubic-bezier(.2,1.7,.4,1) var(--d) both,fsWave 1.1s ease-in-out calc(var(--d) + .6s) infinite}
+.wf-fs small{margin-top:12px;font:700 15px var(--fb);color:#e4d6ff;animation:fsIn .4s ease-out 1.1s both}
+@keyframes fsIn{0%{opacity:0}}@keyframes fsRay{to{transform:rotate(360deg)}}@keyframes fsRing{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(6)}}@keyframes fsStar{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(200deg) scale(1.5)}}@keyframes fsN{0%{opacity:0;transform:scale(3.2) rotate(-14deg)}60%{opacity:1}100%{transform:none}}@keyframes fsL{0%{opacity:0;transform:translateY(46px) scale(.3)}}@keyframes fsWave{50%{transform:translateY(-6px)}}@media(prefers-reduced-motion:reduce){.wf-fs *{animation:none!important}.wf-fs .ring,.wf-fs .st{display:none}}
 .wf-pop{color:#f1ebff;position:fixed;inset:0;z-index:90;background:#07040fa8;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(18px + max(env(safe-area-inset-bottom,0px),var(--fs-b,0px)));overflow:hidden}.wf-win{position:relative;width:min(388px,100%);max-height:88vh;overflow:auto;box-sizing:border-box;background:#1c1233;border:1px solid #e9b949;border-radius:26px;padding:20px 20px 16px;text-align:center;box-shadow:0 0 50px #ff6f8f33;display:grid;gap:8px}
 .wf-win h3{font:800 22px/1.25 var(--fd)}.wf-win p{margin:0;font-size:13.5px;line-height:1.45;color:#a89cc8}.wf-wi{font-size:52px;line-height:1.1}.wf-wi svg{width:60px;height:60px}.wf-wt{color:#c9a6ff;font-weight:600;font-size:14px}.wf-lnk{background:none;border:0;padding:10px;font-weight:700;font-size:14px;color:#c9a6ff}
 .wf-win .wf-spin{width:100%;min-height:52px;font-size:17px}.wf-win .wf-pr{font-size:19px}.wf-win .wf-pr svg{width:22px;height:22px}.wf-sb{display:grid;justify-items:center;gap:1px}.wf-sb.lg>span{font-size:16px;white-space:nowrap;line-height:1.4}.wf-sb>span{display:flex;align-items:center;gap:10px}.wf-sb small{font:700 10.5px var(--fb);opacity:.75;font-variant-numeric:tabular-nums}
@@ -1079,6 +1088,13 @@ async function openWheel(id){
       again?el('button',{type:'button',class:'wf-spin',onclick:()=>{x();spin(demo)}},demo?T('Крутить демо ещё','Spin the demo again'):T('Крутить ещё','Spin again'),demo||gratis()?null:el('span',{class:'wf-pr'},tokIco(),hpN(d.price))):null,
       el('button',{type:'button',class:'wf-lnk',onclick:x},demo||no?T('Закрыть','Close'):T('Забрать и закрыть','Take it and close'))));
     showPop(sh)};
+  // Выпал Free Spin: заставка на весь экран, потом эти прокруты запускаются сами; нажатие — пропустить
+  const fsShow=(n,ms,demo)=>new Promise(done=>{if(closed)return done();
+    const R=Array.from({length:26},(_,i)=>{const a=i/26*6.283+Math.random()*.2,r=130+Math.random()*190;return el('span',{class:'st',style:'--x:'+Math.round(Math.cos(a)*r)+'px;--y:'+Math.round(Math.sin(a)*r)+'px;--d:'+(.25+Math.random()*.7).toFixed(2)+'s'+(i%3?'':';color:#c9a6ff')},i%2?'★':'✦')});
+    const sh=el('div',{class:'wf-fs',role:'status','aria-label':'+'+n+' Free Spin',onclick:()=>end()},el('div',{class:'ray'}),el('div',{class:'ring'}),el('div',{class:'ring b'}),...R,
+      el('div',{class:'in'},el('div',{class:'n'},'+'+n),el('div',{class:'w'},[...'FREE SPIN'].map((c,i)=>el('i',{style:'--d:'+(.45+i*.06).toFixed(2)+'s'},c))),el('small',{},demo?T('Демо — подарок не выдаётся','Demo — no prize is given'):T('Крутим сами — смотрите, что выпадет','Spinning for you — watch what you get'))));
+    let over=false;const end=()=>{if(over)return;over=true;clearTimeout(t);sh.classList.add('out');setTimeout(()=>{if(pop===sh)pop=null;sh.remove()},300);done()};
+    const t=setTimeout(end,ms);showPop(sh);try{tg.HapticFeedback.impactOccurred('heavy')}catch{}});
   // Один прокрут: выбор сервера (или демо), вращение; отдаёт {p, r, free} после остановки, null — не вышло
   const roll=(demo,fast)=>new Promise(async done=>{
     let i,r=null;const day=!demo&&isFree(),bonus=!demo&&!day&&d.bonus>0,free=day||bonus;
@@ -1097,6 +1113,7 @@ async function openWheel(id){
       try{if(p.type!=='none')tg.HapticFeedback.notificationOccurred('success')}catch{}done({p,r,free})},calm?300:fast?2600:5300);
   });
   const spin=async demo=>{if(busy)return;busy=true;drawBtn();const x=await roll(demo);if(!x)return;
+    if(x.p.type==='spin'){if(!demo)liveNow();await fsShow(x.p.n,2800,demo);if(closed)return;if(!demo&&d.bonus>0){busy=false;return autoRun(d.bonus,true)}}
     busy=false;drawBtn();result(x.p,demo,x.r&&x.r.auto);if(x.r)refresh()};
   // Автопрокрут: выбрать, сколько раз, и крутить подряд; «Стоп» — на большой кнопке
   const autoAsk=()=>{if(busy)return;const x=()=>{if(pop===sh)pop=null;sh.remove()};let n=0;
@@ -1110,19 +1127,22 @@ async function openWheel(id){
     showPop(sh)};
   // LIVE во время автопрокрута: только полоса, без остального экрана (refresh ждёт конца прокрутов)
   const liveNow=async()=>{try{const f=setEn(await api('/points/wheel/'+id));if(!closed&&JSON.stringify(f.live)!==JSON.stringify(d.live)){d.live=f.live;drawLive()}}catch{}};
-  const autoRun=async n=>{if(busy)return;busy=true;run={n,left:n,stop:false};const won=new Map();let spins=0,paid=0,none=0,tok=0,usd=0,sp=0;
-    while(run.left>0&&!run.stop&&!closed&&(gratis()||d.balance>=d.price)){
+  // only — серия выигранных Free Spin: токены не тратятся никогда
+  const autoRun=async(n,only)=>{if(busy)return;busy=true;run={n,left:n,stop:false};const won=new Map();let spins=0,paid=0,none=0,tok=0,usd=0,fr=0;
+    while(run.left>0&&!run.stop&&!closed&&(gratis()||(!only&&d.balance>=d.price))){
       drawBtn();const x=await roll(false,true);if(!x||closed)break;
-      const p=x.p;run.left--;spins++;if(!x.free)paid+=d.price;
-      if(p.type==='none')none++;else if(p.type==='tok')tok+=p.n;else if(p.type==='usd')usd+=p.n;else if(p.type==='spin')sp+=p.n;else won.set(nm(p),{icon:p.icon,n:((won.get(nm(p))||{}).n||0)+1});
+      const p=x.p;run.left--;spins++;if(x.free)fr++;else paid+=d.price;
+      if(p.type==='none')none++;else if(p.type==='tok')tok+=p.n;else if(p.type==='usd')usd+=p.n;else if(p.type==='spin'){run.n+=p.n;run.left+=p.n}else won.set(nm(p),{icon:p.icon,n:((won.get(nm(p))||{}).n||0)+1});
+      if(p.type==='spin'){liveNow();drawBtn();await fsShow(p.n,2200);continue}
       drawBtn();const chip=el('div',{class:'wf-chip'+(p.type==='none'?' no':''),role:'status'},p.type==='none'?T('Пусто','Empty'):nm(p));stage.append(chip);if(p.type!=='none')liveNow();
       await new Promise(z=>setTimeout(z,1000));chip.remove()}
     if(closed)return;run=null;busy=false;drawBtn();refresh();if(!spins)return;
-    const x=()=>{if(pop===sh)pop=null;sh.remove()},any=tok||usd||sp||won.size;
-    const sh=el('div',{class:'wf-pop',role:'dialog','aria-modal':'true'},el('div',{class:'wf-win'},el('div',{class:'wf-wt'},T('Автопрокрут закончен','Auto-spin finished')),
+    const x=()=>{if(pop===sh)pop=null;sh.remove()},sp=d.bonus,any=tok||usd||won.size;
+    const sh=el('div',{class:'wf-pop',role:'dialog','aria-modal':'true'},el('div',{class:'wf-win'},el('div',{class:'wf-wt'},only?T('Free Spin сыграны','Free Spin finished'):T('Автопрокрут закончен','Auto-spin finished')),
       el('h3',{},any?T('Вы выиграли','You won'):T('В этот раз пусто','Nothing this time')),
-      any?el('div',{class:'wf-pz',style:'justify-content:center'},usd?el('span',{},usdS(usd)):null,tok?el('span',{},tokIco(),'+'+tk(tok)):null,sp?el('span',{},'+'+spS(sp)):null,...[...won].map(([t,v])=>el('span',{'data-raw':''},el('i',{style:'font-style:normal'},v.icon),t+(v.n>1?' ×'+v.n:'')))):null,
-      el('p',{},T('Прокрутов: ','Spins: ')+spins+T(' · без выигрыша: ',' · no prize: ')+none+T(' · потрачено: ',' · spent: ')+tk(paid)),
+      any?el('div',{class:'wf-pz',style:'justify-content:center'},usd?el('span',{},usdS(usd)):null,tok?el('span',{},tokIco(),'+'+tk(tok)):null,...[...won].map(([t,v])=>el('span',{'data-raw':''},el('i',{style:'font-style:normal'},v.icon),t+(v.n>1?' ×'+v.n:'')))):null,
+      el('p',{},T('Прокрутов: ','Spins: ')+spins+T(' · без выигрыша: ',' · no prize: ')+none+(fr?T(' · бесплатных: ',' · free: ')+fr:'')+(paid?T(' · потрачено: ',' · spent: ')+tk(paid):'')),
+      sp?el('p',{},T('У вас осталось: ','You still have: ')+spS(sp)):null,
       won.size?el('p',{},T('Подарки выдаёт команда Hunter Team, всё записано в истории магазина.','Gifts are handed out by the Hunter Team, everything is in your shop history.')):null,
       el('button',{type:'button',class:'wf-spin',onclick:x},T('Понятно','Got it'))));showPop(sh)};
   const refresh=async()=>{try{const f=setEn(await api('/points/wheel/'+id));if(closed||busy)return;if(f.ver!==d.ver||f.lock!==d.lock||f.free!==d.free){d=f;setFree();drawAll()}else{const l=JSON.stringify(f.live)!==JSON.stringify(d.live);d=f;setFree();if(l)drawLive();drawBtn()}}catch{}};
