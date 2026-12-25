@@ -2264,7 +2264,7 @@ async function shopItems(){
       else if(z.type==='spin'){const n=shopNum(z.n||'',{min:'1',max:'20',step:'1',style:'width:90px','aria-label':'Сколько Free Spin'});n.addEventListener('input',()=>{z.n=N(n.value);vCell.textContent=vTxt(z);drawSum()});what=el('span',{style:'display:inline-flex;gap:8px;align-items:center'},n,'Free Spin')}
       else what=el('span',{class:'mut'},'Без выигрыша');
       const short=z.type==='item'?el('input',{value:z.short||'',maxlength:'24',placeholder:'как название',style:'width:140px','aria-label':'Подпись на колесе'}):null;if(short)short.addEventListener('input',()=>{z.short=short.value});
-      const col=el('select',{style:'width:142px','aria-label':'Цвет сектора'},...COL.map(([v,t])=>el('option',{value:v},t)));col.value=z.color||'';col.addEventListener('change',()=>{z.color=col.value});
+      const col=el('select',{style:'width:142px','aria-label':'Цвет сектора'},...COL.map(([v,t])=>el('option',{value:v},t)));col.value=z.color||'';if(z.type==='spin'){col.disabled=true;col.replaceChildren(el('option',{},'🔥 Джекпот'));col.title='Free Spin всегда оформлен как «Джекпот»'}col.addEventListener('change',()=>{z.color=col.value});
       const p=shopNum(z.p??'',{min:'0.01',max:'100',step:'0.01',style:'width:84px','aria-label':'Вероятность, %'}),odd=el('span',{class:'mut sm',style:'white-space:nowrap'});
       const drawOdd=()=>{const v=N(p.value);odd.textContent=v>0?'1 из '+F(Math.round(1000/v)/10):'—'};p.addEventListener('input',()=>{z.p=p.value;drawOdd();drawSum()});drawOdd();
       const vCell=el('span',{style:'white-space:nowrap'},vTxt(z));
