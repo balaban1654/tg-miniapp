@@ -3153,7 +3153,7 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
 })();
 </script>
 <script>
-/* Новогоднее оформление: падающий снег и гирлянда (Mini App — под шапкой, Office — над разделом), иней на главной кнопке Mini App.
+/* Новогоднее оформление Mini App: падающий снег и три снежинки, флажки «С Новым <год>» под шапкой, иней на главной кнопке.
    Включено с 1 декабря по 1 февраля включительно (по Киеву); админам — уже сейчас, для проверки. hunterNy(admin) можно вызывать сколько угодно раз */
 (function(){
   var started=false;
@@ -3164,12 +3164,14 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
       '.ny-snow{position:fixed;inset:0;pointer-events:none;z-index:71;overflow:hidden}'+
       '.ny-snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;will-change:transform;animation:nyFall linear infinite}'+
       '@keyframes nyFall{0%{transform:translate3d(0,-10px,0)}25%{transform:translate3d(var(--sx),25vh,0)}50%{transform:translate3d(0,50vh,0)}75%{transform:translate3d(calc(var(--sx)*-1),75vh,0)}100%{transform:translate3d(0,105vh,0)}}'+
-      '.ny-gar{position:absolute;left:0;right:0;height:30px;pointer-events:none;z-index:6;overflow:visible}'+
-      '.ny-gar svg{display:block;width:100%;height:30px;overflow:visible}'+
-      '.ny-gar .b{animation:nyTw 2.4s ease-in-out infinite}'+
-      '@keyframes nyTw{0%,100%{opacity:1}45%{opacity:.35}55%{opacity:.4}}'+
-      'body>.ny-gar{position:absolute;z-index:4}.ny-on .hd{margin-bottom:18px}'+
-      '#main>.ny-gar{top:0;z-index:45}.ny-on #main{position:relative;padding-top:40px}'+
+      '.ny-snow .fl{position:absolute;top:0;will-change:transform;animation:nyFlake linear infinite}'+
+      '.ny-snow .fl svg{display:block;width:100%;height:100%;animation:nySpin linear infinite}'+
+      '@keyframes nyFlake{0%{transform:translate3d(0,-40px,0)}25%{transform:translate3d(var(--sx),25vh,0)}50%{transform:translate3d(0,50vh,0)}75%{transform:translate3d(calc(var(--sx)*-1),75vh,0)}100%{transform:translate3d(0,105vh,0)}}'+
+      '@keyframes nySpin{to{transform:rotate(360deg)}}'+
+      '.ny-snow .fl{color:#fff}html[data-theme=light] .ny-snow .fl{color:#7f93c4}html[data-theme=light] body:has(.wf) .ny-snow .fl{color:#fff}'+
+      '.ny-gar{position:absolute;pointer-events:none;z-index:4}.ny-gar svg{display:block;width:100%;overflow:visible}'+
+      '.ny-gar text{font:800 15px var(--fd);text-anchor:middle}'+
+      '.ny-on .hd{margin-bottom:40px}'+
       'html[data-theme=light] .ny-snow i{background:#a9b8d4}'+
 '.ny-on .card.hero>.btn:not(.o),.ny-on .card.hero .btn.ny-main{position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),inset 0 0 18px rgba(220,235,255,.35),0 6px 20px rgba(155,92,255,.35)}'+
       '.ny-on .card.hero>.btn:not(.o)::before{content:"";position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2060%2060%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M0.0%200.0L43.3%207.9%20M15.2%202.8L33.2%20-8.8%20M15.2%202.8L28.0%2020.0%20M26.0%204.7L37.1%20-2.4%20M26.0%204.7L33.9%2015.3%20M35.5%206.5L40.5%203.3%20M35.5%206.5L39.0%2011.2%20M0.0%200.0L28.4%2028.1%20M10.0%209.8L29.4%2010.4%20M10.0%209.8L10.7%2029.3%20M17.1%2016.9L29.1%2017.2%20M17.1%2016.9L17.6%2028.9%20M23.3%2023.1L28.7%2023.2%20M23.3%2023.1L23.5%2028.5%20M0.0%200.0L8.0%2028.9%20M2.8%2010.1L15.3%2017.8%20M2.8%2010.1L-3.9%2023.1%20M4.8%2017.3L12.5%2022.0%20M4.8%2017.3L0.7%2025.3%20M6.6%2023.7L10.0%2025.8%20M6.6%2023.7L4.7%2027.3%22%20stroke-width%3D%221%22%20stroke-opacity%3D%22.7%22/%3E%3C/g%3E%3C/svg%3E") left top/44px 44px no-repeat,url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2060%2060%22%3E%3Cg%20transform%3D%22rotate%28180%2030%2030%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M0.0%200.0L43.3%207.9%20M15.2%202.8L33.2%20-8.8%20M15.2%202.8L28.0%2020.0%20M26.0%204.7L37.1%20-2.4%20M26.0%204.7L33.9%2015.3%20M35.5%206.5L40.5%203.3%20M35.5%206.5L39.0%2011.2%20M0.0%200.0L28.4%2028.1%20M10.0%209.8L29.4%2010.4%20M10.0%209.8L10.7%2029.3%20M17.1%2016.9L29.1%2017.2%20M17.1%2016.9L17.6%2028.9%20M23.3%2023.1L28.7%2023.2%20M23.3%2023.1L23.5%2028.5%20M0.0%200.0L8.0%2028.9%20M2.8%2010.1L15.3%2017.8%20M2.8%2010.1L-3.9%2023.1%20M4.8%2017.3L12.5%2022.0%20M4.8%2017.3L0.7%2025.3%20M6.6%2023.7L10.0%2025.8%20M6.6%2023.7L4.7%2027.3%22%20stroke-width%3D%221%22%20stroke-opacity%3D%22.7%22/%3E%3C/g%3E%3C/svg%3E") right bottom/44px 44px no-repeat;opacity:.75}'+
@@ -3177,51 +3179,63 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
       '@keyframes nyGlint{0%,50%{background-position:18% 28%,34% 74%,71% 24%,84% 70%,-60% 0;opacity:.45}60%{opacity:1}85%{background-position:18% 28%,34% 74%,71% 24%,84% 70%,160% 0;opacity:1}100%{background-position:18% 28%,34% 74%,71% 24%,84% 70%,160% 0;opacity:.45}}'+
       '@media (prefers-reduced-motion:reduce){.ny-on .card.hero>.btn:not(.o)::after{animation:none}}'+
       'html[data-theme=light] body:has(.wf) .ny-snow i{background:#fff}'+
-      '@media (prefers-reduced-motion:reduce){.ny-snow{display:none}.ny-gar .b{animation:none}}';
+      '@media (prefers-reduced-motion:reduce){.ny-snow{display:none}}';
     document.head.appendChild(s);
   }
-  // Гирлянда: провод провисает неровно, с завитками разного размера; лампочки разных цветов мерцают вразнобой
-  var COLS=['#ff4d6d','#ffd166','#3ddc97','#4cc9f0','#c77dff','#ff9f43'];
-  function garSvg(W){
-    var r=function(a,b){return a+Math.random()*(b-a)},x=0,y=3,d='M0 3';
-    while(x<W){var w=r(46,96),sag=r(9,20),nx=Math.min(W+20,x+w);
-      d+=' C'+(x+w*.3).toFixed(1)+' '+(y+sag*1.3).toFixed(1)+' '+(nx-w*.3).toFixed(1)+' '+(3+sag*1.3).toFixed(1)+' '+nx.toFixed(1)+' 3';
-      x=nx;y=3;
-      if(x<W&&Math.random()<.6){var cr=r(2.5,7),dir=Math.random()<.5?1:-1;   // завиток: петля своего размера и направления
-        d+=' c'+(cr*dir).toFixed(1)+' '+(-cr*1.2).toFixed(1)+' '+(cr*2.4*dir).toFixed(1)+' '+(cr*.4).toFixed(1)+' '+(cr*.6*dir).toFixed(1)+' '+(cr*1.3).toFixed(1)+
-             ' c'+(-cr*.9*dir).toFixed(1)+' '+(-cr*.4).toFixed(1)+' '+(-cr*.5*dir).toFixed(1)+' '+(-cr*1.6).toFixed(1)+' '+(cr*.2*dir).toFixed(1)+' '+(-cr*1.2).toFixed(1);}
-    }
-    return '<svg viewBox="0 0 '+W+' 30" preserveAspectRatio="none"><path class="w" d="'+d+'" fill="none" stroke="#2c2738" stroke-width="1.6" stroke-linecap="round"/><g class="bl"></g></svg>';
+  // Флажки на шнуре: «С НОВЫМ 2027» / «HAPPY 2027», между словами — звезда. Каждый флажок — группа с началом координат в точке подвеса
+  function flagText(){var d=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Kyiv'})),y=d.getFullYear()+(d.getMonth()>5?1:0);
+    return (document.documentElement.getAttribute('lang')==='en'?'HAPPY ':'С НОВЫМ ')+y}
+  function flagsSvg(W,T){
+    var n=T.length,w=W/n,k=Math.min(1.12,w/32.5),sag=8,Y=function(x){return 1+4*sag*(x/W)*(1-x/W)},d='',h='',i;
+    for(i=0;i<=40;i++){var x=W*i/40;d+=(i?'L':'M')+x.toFixed(1)+' '+Y(x).toFixed(1)}
+    for(i=0;i<n;i++){var c=i%3,cx=w*(i+.5),a=Math.atan2(4*sag*(1-2*cx/W),W)*57.3,P='M-13.5 0H13.5V24L0 31L-13.5 24Z';
+      h+='<g transform="translate('+cx.toFixed(1)+' '+Y(cx).toFixed(1)+') rotate('+a.toFixed(1)+') scale('+k.toFixed(3)+')"><g class="f">'+
+        '<path d="'+P+'" fill="#000" opacity=".22" transform="translate(0 2)"/><path d="'+P+'" fill="'+['url(#nyR)','url(#nyG)','#f6efff'][c]+'"/>'+
+        '<path d="M-11 2.5H11V22.5L0 28L-11 22.5Z" fill="none" stroke="'+(c===2?'#e8263d':'#ffe9a8')+'" stroke-width=".8" opacity=".8"/>'+
+        (T[i]===' '?'<path d="M0 4.5l2.7 5.4 6 .9-4.300 4.200 1 6L0 18.200l-5.400 2.800 1-6-4.300-4.200 6-.9Z" fill="#ffd45e" stroke="#ffe9a8" stroke-width=".6" stroke-linejoin="round"/>'
+          :'<text x="0" y="19.5" fill="'+(c===2?'#c0162e':'#fff')+'">'+T[i]+'</text>')+'</g></g>'}
+    return '<svg height="44" viewBox="0 0 '+W+' 44"><defs><linearGradient id="nyR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a68"/><stop offset="1" stop-color="#b3122a"/></linearGradient><linearGradient id="nyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fae7d"/><stop offset="1" stop-color="#14573f"/></linearGradient></defs>'+
+      '<path d="'+d+'" stroke="#e0bf6a" stroke-width="1.4" fill="none"/>'+h+'</svg>';
   }
-  function garBulbs(svg){
-    var p=svg.querySelector('.w'),g=svg.querySelector('.bl'),L=p.getTotalLength(),s=14,html='',i=0,NS='http://www.w3.org/2000/svg';
-    while(s<L-6){var a=p.getPointAtLength(s),c=COLS[(i*7+Math.floor(Math.random()*3))%COLS.length],rot=(Math.random()*24-12).toFixed(1);
-      html+='<g transform="translate('+a.x.toFixed(1)+' '+a.y.toFixed(1)+') rotate('+rot+')"><rect x="-2" y="0" width="4" height="4" rx="1" fill="#5d5a6b"/>'+
-        '<g class="b" style="animation-delay:-'+(Math.random()*2.4).toFixed(2)+'s;animation-duration:'+(1.8+Math.random()*1.6).toFixed(2)+'s">'+
-        '<ellipse cx="0" cy="9.5" rx="7" ry="8" fill="'+c+'" opacity=".28"/><ellipse cx="0" cy="9" rx="3.6" ry="5.4" fill="'+c+'"/><ellipse cx="-1.1" cy="7.4" rx="1" ry="1.7" fill="#fff" opacity=".7"/></g></g>';
-      s+=26+Math.random()*12;i++}
-    g.innerHTML=html;
+  // Покачивание: раз в 0,7–1,7 сек случайный флажок качнётся и плавно затихнет; соседние и только что качавшиеся не выбираются
+  function sway(){
+    setTimeout(sway,700+Math.random()*1000);
+    var g=document.querySelector('body>.ny-gar');if(document.hidden||!g||g.style.display==='none'||scrollY>120)return;
+    var F=[].slice.call(g.querySelectorAll('.f')),now=Date.now();
+    var ok=F.filter(function(e,i){return [i-1,i,i+1].every(function(q){return !F[q]||!(F[q]._t>now)})});if(!ok.length)return;
+    var e=ok[Math.floor(Math.random()*ok.length)],A=(7+Math.random()*8)*(Math.random()<.5?-1:1),D=2200+Math.random()*1200;
+    if(!e.animate)return;e._t=now+D+900;
+    e.animate([1,-.72,.48,-.28,.13,0].reduce(function(a,v,i){a.push({transform:'rotate('+(A*v).toFixed(2)+'deg) skewX('+(-A*v*.35).toFixed(2)+'deg)',offset:[.14,.34,.54,.72,.87,1][i],easing:'ease-in-out'});return a},[{transform:'rotate(0deg) skewX(0deg)',offset:0,easing:'ease-out'}]),{duration:D});
   }
   function garFor(host,w){
-    var old=host.querySelector(':scope>.ny-gar'),W=Math.round(w||host.getBoundingClientRect().width);
-    if(!W||(old&&old.dataset.w==W))return;if(old)old.remove();
-    var el=document.createElement('div');el.className='ny-gar';el.dataset.w=W;el.setAttribute('aria-hidden','true');el.innerHTML=garSvg(W);host.appendChild(el);garBulbs(el.firstChild);
+    var old=host.querySelector(':scope>.ny-gar'),W=Math.round(w),T=flagText(),key=W+T;
+    if(!W||(old&&old.dataset.k===key))return;if(old)old.remove();
+    var el=document.createElement('div');el.className='ny-gar';el.dataset.k=key;el.dataset.raw='1';el.setAttribute('aria-hidden','true');el.innerHTML=flagsSvg(W,T);host.appendChild(el);
   }
-  // Mini App: гирлянда закреплена на странице под шапкой: уезжает вместе с ней при прокрутке (под липкую шапку), лежит поверх блоков и текста
+  // Флажки закреплены на странице под шапкой: уезжают вместе с ней при прокрутке (под липкую шапку), лежит поверх блоков и текста
   function dress(){var hd=document.querySelector('.hd'),gr=document.querySelector('body>.ny-gar');if(gr)gr.style.display=hd?'':'none';
-    if(hd){var b=hd.getBoundingClientRect();garFor(document.body,b.width,b.left);var g=document.querySelector('body>.ny-gar');if(g){g.style.top=Math.round(hd.parentNode.getBoundingClientRect().top+scrollY+hd.offsetHeight)+'px';g.style.left=b.left+'px';g.style.right='auto';g.style.width=b.width+'px'}return}
-    var m=document.getElementById('main');if(m)garFor(m)}
+    if(hd){var b=hd.getBoundingClientRect();garFor(document.body,b.width);var g=document.querySelector('body>.ny-gar');if(g){g.style.top=Math.round(hd.parentNode.getBoundingClientRect().top+scrollY+hd.offsetHeight)+'px';g.style.left=b.left+'px';g.style.right='auto';g.style.width=b.width+'px'}}}
   function snow(){
     var L=document.createElement('div');L.className='ny-snow';L.setAttribute('aria-hidden','true');
     var n=Math.round(Math.min(60,Math.max(28,innerWidth/14)));
     for(var i=0;i<n;i++){var f=document.createElement('i'),s=1.5+Math.random()*3.5,d=9+Math.random()*12;
       f.style.cssText='left:'+(Math.random()*100)+'%;width:'+s+'px;height:'+s+'px;opacity:'+(.35+Math.random()*.55)+';animation-duration:'+d+'s;animation-delay:-'+(Math.random()*d)+'s;--sx:'+(Math.random()*30-15)+'px'+(s>4?';filter:blur(.6px)':'');
       L.appendChild(f)}
+    // три большие снежинки: у каждой свой рисунок, размер, яркость и скорость; после каждого пролёта — новое место
+    var arm=['M0 0V-10M0 -4.500l2.600-2.400M0 -4.500l-2.600-2.400M0 -7.200l1.900-1.800M0 -7.200l-1.900-1.800',
+             'M0 0V-10M0 -3l3.300-1.200M0 -3l-3.300-1.200M0 -5.800l2.500-2.100M0 -5.800l-2.500-2.100M-1.300 -10H1.300',
+             'M0 0V-10M0 -5l3-2.800M0 -5l-3-2.800M0 -3.200L2.800 -4.850M0 -7.800l1.500-1.500M0 -7.800l-1.500-1.500'];
+    [[13,.9,13,1.300],[20,.6,17,1.100],[30,.34,22,.9]].forEach(function(q,i){
+      var f=document.createElement('div'),g='',a;f.className='fl';for(a=0;a<6;a++)g+='<path d="'+arm[i]+'" transform="rotate('+a*60+')"/>';
+      var put=function(){f.style.left=(6+Math.random()*82)+'%'};
+      f.style.cssText='width:'+q[0]+'px;height:'+q[0]+'px;opacity:'+q[1]+';animation-duration:'+q[2]+'s;animation-delay:-'+(q[2]*(.15+i*.3)).toFixed(1)+'s;--sx:'+[18,-26,34][i]+'px';put();
+      f.innerHTML='<svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="'+q[3]+'" stroke-linecap="round" stroke-linejoin="round" style="animation-duration:'+[11,17,26][i]+'s;animation-direction:'+(i%2?'reverse':'normal')+'">'+g+'</svg>';
+      f.addEventListener('animationiteration',function(e){if(e.target===f)put()});L.appendChild(f)});
     document.body.appendChild(L);
   }
   window.hunterNy=function(admin){
     if(started||!(inSeason()||admin))return;started=true;
-    document.body.classList.add('ny-on');css();snow();dress();
+    document.body.classList.add('ny-on');css();snow();dress();if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setTimeout(sway,900);
     new MutationObserver(function(){dress()}).observe(document.body,{childList:true,subtree:true});addEventListener('resize',dress);
   };
 })();
