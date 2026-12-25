@@ -304,6 +304,8 @@ const SHOP_EN: Record<string, string> = {
   'Кешбэк на баланс Pocket Option': 'Cashback to your Pocket Option balance',
   'После обмена в течении 30 минут средства будут зачислены на ваш аккаунт Pocket Option привязанный к боту.': 'Within 30 minutes after the exchange, the money will be credited to your Pocket Option account linked to the bot.',
   'Разбор 15 минут': '15 min review', 'VIP-чат месяц': 'VIP chat 1 month', '24 часа без паузы': '24 h no wait', 'Без выигрыша': 'No prize',
+  'Копитрейдинг с опытным трейдером': 'Copy trading with an experienced trader',
+  'Старт от 300$ (балансе). Длительность 7 дней.': 'Starts from a $300 balance. Lasts 7 days.',
 };
 // «Кешбэк $50» и подобное переводится само
 const autoEn = (t: string): string | null => {
