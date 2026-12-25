@@ -1531,3 +1531,15 @@ CREATE INDEX IF NOT EXISTS promo_uses_tg ON promo_uses (tg_id);
 -- Разово: минимальный вывод $25 (решение владельца 24.12); дальше меняется в Подключение → Рефералы
 UPDATE connect_settings SET ref_min_payout = 25 WHERE NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'min_payout_25');
 INSERT INTO app_settings (key, value) VALUES ('min_payout_25', '1') ON CONFLICT (key) DO NOTHING;
+
+-- Токены за первый отзыв клиента: одна строка на клиента, остаётся и после удаления отзыва. Кто уже публиковался до запуска — tokens 0 (повторные не оплачиваются)
+CREATE TABLE IF NOT EXISTS review_rewards (
+  tg_id      BIGINT PRIMARY KEY REFERENCES leads(tg_id) ON DELETE CASCADE,
+  tokens     INT NOT NULL,
+  photo      BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO review_rewards (tg_id, tokens)
+  SELECT DISTINCT tg_id, 0 FROM reviews WHERE tg_id IS NOT NULL AND NOT by_admin AND status = 'published'
+     AND NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'review_rewards_1') ON CONFLICT DO NOTHING;
+INSERT INTO app_settings (key, value) VALUES ('review_rewards_1', '1') ON CONFLICT (key) DO NOTHING;

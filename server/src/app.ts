@@ -1,6 +1,6 @@
 import { fraudCheck } from './fraud.js';
 import { referralAppRoutes } from './referral.js';
-import { pointsRoutes, pointsOpen, lessonReg, LESSON_TOK } from './points.js';
+import { pointsRoutes, pointsOpen, lessonReg, reviewBonus, LESSON_TOK } from './points.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHash, createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import { db, attachLead } from './db.js';
@@ -848,7 +848,7 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
     // Сколько отзывов на каждую оценку (для полосок 5…1 в «Медиа»)
     const dist: Record<string, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
     for (const x of (await db.query(`SELECT rating, count(*)::int AS n FROM reviews WHERE status = 'published' AND team_id = $1 GROUP BY 1`, [team])).rows) dist[x.rating] = x.n;
-    return { items: rows, count: stats.n, avg: stats.avg, dist };
+    return { items: rows, count: stats.n, avg: stats.avg, dist, bonus: await reviewBonus(req.tg!.id) };
   });
   app.get<{ Params: { key: string } }>('/avatar/:key', async (req, reply) => {
     if (!/^[0-9a-f]{24}$/.test(req.params.key)) return reply.code(404).send();

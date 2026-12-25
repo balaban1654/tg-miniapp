@@ -20,7 +20,7 @@ import { monoRoutes } from './mono.js';
 import { mainMediaTeam } from './mediaTeams.js';
 import { mainPocketEv, funnelStageEv, funnelStageDateEv, shownStageEv } from './leaddate.js';
 import { referralOfficeRoutes, accrueReferral } from './referral.js';
-import { pointsOfficeRoutes } from './points.js';
+import { pointsOfficeRoutes, payReview } from './points.js';
 import { exportTexts } from './i18nFill.js';
 import { syncRefReward } from './referral.js';
 import { connectRoutes, connectInfo, requiredFor, markConnected, paidRequired, TOL } from './connect.js';
@@ -2048,6 +2048,7 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
     const ph = parseReviewPhoto(b.photo);
     if (typeof ph === 'string') return reply.code(400).send({ error: ph });
     if (ph) await db.query('UPDATE reviews SET photo = $2, photo_type = $3, photo_key = $4 WHERE id = $1', [id, ph.data, ph.type, ph.key]);
+    await payReview(id);   // опубликован первый отзыв клиента — токены
     return { ok: true };
   });
   // Ответ команды на отзыв: виден в Mini App под отзывом. Пустой текст — ответ удаляется. Автору при первом ответе — сообщение в бота

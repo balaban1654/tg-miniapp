@@ -9,10 +9,26 @@ import type { Role } from './auth.js';
 /** Уроки тренажёра: сколько их и сколько токенов за каждый (один раз за урок) */
 export const LESSON_COUNT = 3;
 export const LESSON_TOK = 10;
-/** Токены за уроки действуют только у зарегистрированных на Pocket Option (решение владельца 25.12): пройденное раньше ждёт и начисляется само после регистрации.
+/** За первый отзыв клиента: без фото и с фото (решение владельца 25.12). Начисляется, когда отзыв опубликован, от оценки не зависит */
+export const REVIEW_TOK = 10;
+export const REVIEW_TOK_PHOTO = 15;
+/** Токены за уроки и отзыв действуют только у зарегистрированных на Pocket Option (решение владельца 25.12): пройденное раньше ждёт и начисляется само после регистрации.
  *  Смотрим и на события: после «Разрешить новую регистрацию» основного Pocket ID временно нет, а токены остаются. Сотрудникам — без условия */
 const LESSON_REG = (d: string) => `(coalesce(${d}.lead_role, 'lead') NOT IN ('lead', 'test') OR ${d}.trader_id IS NOT NULL
   OR EXISTS (SELECT 1 FROM events le WHERE le.tg_id = ${d}.tg_id AND le.type IN ('reg', 'ftd')))`;
+/** Отзыв опубликован: токены автору, если это его первый */
+export async function payReview(id: number): Promise<void> {
+  await db.query(
+    `INSERT INTO review_rewards (tg_id, tokens, photo)
+     SELECT tg_id, CASE WHEN photo IS NULL THEN $2::int ELSE $3::int END, photo IS NOT NULL FROM reviews
+      WHERE id = $1 AND tg_id IS NOT NULL AND NOT by_admin AND status = 'published' ON CONFLICT (tg_id) DO NOTHING`, [id, REVIEW_TOK, REVIEW_TOK_PHOTO]);
+}
+/** state: open — ещё можно получить; check — первый отзыв на проверке; paid — уже оплачен (got — сколько; 0 — отзыв был до запуска) */
+export async function reviewBonus(tgId: number) {
+  const r = (await db.query(
+    `SELECT (SELECT tokens FROM review_rewards WHERE tg_id = $1) AS got, EXISTS (SELECT 1 FROM reviews WHERE tg_id = $1 AND status = 'pending') AS pend`, [tgId])).rows[0];
+  return { tok: REVIEW_TOK, photo: REVIEW_TOK_PHOTO, reg: await lessonReg(tgId), got: r.got ?? 0, state: r.got !== null ? 'paid' : r.pend ? 'check' : 'open' };
+}
 export async function lessonReg(tgId: number): Promise<boolean> {
   return !!(await db.query(`SELECT ${LESSON_REG('d')} AS ok FROM leads d WHERE d.tg_id = $1`, [tgId])).rows[0]?.ok;
 }
@@ -113,6 +129,9 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   const les = (await db.query(
     `SELECT p.tg_id::text AS tg, p.lesson, p.tokens, p.tok_at FROM lesson_progress p JOIN leads d ON d.tg_id = p.tg_id
       WHERE p.tokens > 0 AND ${LESSON_REG('d')} AND ($1::text[] IS NULL OR p.tg_id::text = ANY($1))`, [ids])).rows;
+  const revs = (await db.query(
+    `SELECT w.tg_id::text AS tg, w.tokens, w.photo, w.created_at FROM review_rewards w JOIN leads d ON d.tg_id = w.tg_id
+      WHERE w.tokens > 0 AND ${LESSON_REG('d')} AND ($1::text[] IS NULL OR w.tg_id::text = ANY($1))`, [ids])).rows;
   const promos = (await db.query(
     `SELECT u.tg_id::text AS tg, u.tokens, u.created_at, p.code FROM promo_uses u JOIN promo_codes p ON p.id = u.code_id
       WHERE ($1::text[] IS NULL OR u.tg_id::text = ANY($1))`, [ids])).rows;
@@ -140,6 +159,7 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   }
   for (const f of friends) add(f.tg, { at: f.created_at, kind: 'friend', n: f.tokens, unit: 'tok', text: 'За друга' + (f.first_name ? ': ' + f.first_name : '') });
   for (const l of les) add(l.tg, { at: l.tok_at, kind: 'lesson', n: l.tokens, unit: 'tok', text: 'Тренажёр: урок ' + l.lesson });
+  for (const w of revs) add(w.tg, { at: w.created_at, kind: 'review', n: w.tokens, unit: 'tok', text: w.photo ? 'Отзыв с фото' : 'Отзыв' });
   for (const p of promos) add(p.tg, { at: p.created_at, kind: 'promo', n: p.tokens, unit: 'tok', text: 'Промокод ' + p.code });
   for (const w of spins) {
     if (w.usd > 0) add(w.tg, { at: w.created_at, kind: 'win', n: 0, unit: 'tok', text: 'Выигрыш: Кешбэк $' + String(w.usd).replace('.', ',') + ' — на балансе' });
@@ -244,6 +264,7 @@ async function wheelOf(tgId: number, id: number) {
   return {
     en: await shopEn(), id: it.id, name: it.name, descr: it.descr, price: it.price, balance, live, ver: wheelVer(it, z),
     free: !!it.free, freeLeft: it.free ? await freeLeft(tgId) : 0, minPayout: (await refRates()).minPayout,
+    review: await reviewBonus(tgId),
     lessons: { reg: await lessonReg(tgId), tok: LESSON_TOK, all: LESSON_COUNT, paid: Number((await db.query(`SELECT count(*) AS n FROM lesson_progress WHERE tg_id = $1 AND tokens > 0`, [tgId])).rows[0].n) },
     lock: rank < it.rank ? s.ranks[Math.min(it.rank, s.ranks.length - 1)].name : null,
     prizes: z.map(({ type, icon, name, short, color, n, p }) => ({ type, icon, name, short, color, n, p })),

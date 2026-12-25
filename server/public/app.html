@@ -917,7 +917,7 @@ function shopInfo(d){
       el('div',{class:'hp-info'},el('b',{},TL('💠 Поинты — ваш ранг','💠 Points — your rank')),
         el('span',{class:'sm'},TL('Начисляются за каждое пополнение счёта Pocket Option'+(d.reg?', +'+ptsS(d.reg)+' за регистрацию':'')+(d.ftd?', +'+ptsS(d.ftd)+' за первое пополнение':'')+'. Поинты не тратятся — они только копятся и поднимают ранг. Чем выше ранг, тем больше кешбэк и множитель.','You get them for every deposit to your Pocket Option account'+(d.reg?', +'+ptsS(d.reg)+' for registration':'')+(d.ftd?', +'+ptsS(d.ftd)+' for the first deposit':'')+'. Points are never spent — they only add up and raise your rank. The higher the rank, the bigger the cashback and multiplier.'))),
       el('div',{class:'hp-info'},el('b',{},TL('🪙 Токены — валюта магазина','🪙 Tokens — the shop currency')),
-        el('span',{class:'sm'},TL('Начисляются кешбэком с вашей торговли: процент кешбэка вашего ранга, умноженный на множитель. Токены копятся с каждой сделкой, на них покупаются товары в магазине. Ещё токены дают за приглашённых друзей и за уроки в тренажёре.','You get them as cashback from your trading: your rank’s cashback rate times the multiplier. Tokens add up with every trade and are spent on items in the shop. You also get tokens for invited friends and for trainer lessons.'))),
+        el('span',{class:'sm'},TL('Начисляются кешбэком с вашей торговли: процент кешбэка вашего ранга, умноженный на множитель. Токены копятся с каждой сделкой, на них покупаются товары в магазине. Ещё токены дают за приглашённых друзей, за уроки в тренажёре и за первый отзыв.','You get them as cashback from your trading: your rank’s cashback rate times the multiplier. Tokens add up with every trade and are spent on items in the shop. You also get tokens for invited friends, trainer lessons and your first review.'))),
       el('h3',{style:'font-size:15px'},TL('Ранги','Ranks')),
       el('div',{class:'hp-rt'},
         el('div',{class:'hp-rr hp-rh'},el('span',{},TL('Ранг','Rank')),el('span',{},TL('С поинтов','Points')),el('span',{},TL('Кешбэк','Cashback')),el('span',{},TL('Множитель','Multiplier'))),
@@ -1028,19 +1028,24 @@ async function openWheel(id){
   // «i» — правила: как получить ещё прокруты и какие призы (без процентов — решение владельца)
   const info=()=>{const x=()=>{if(pop===sh)pop=null;sh.remove()};
     const row=(n,...b)=>el('div',{class:'wf-r'},el('i',{},String(n)),el('div',{},...b));
+    let k=0;
     const worth=p=>p.type==='usd'?1e6+p.n:p.type==='item'?1e3:p.n,seen=new Set();
     const list=[...d.prizes].filter(p=>p.type!=='none'&&!seen.has(nm(p))&&seen.add(nm(p))).sort((a,b)=>worth(b)-worth(a));
     const sh=el('div',{class:'wf wf-ru',role:'dialog','aria-modal':'true','aria-label':T('Правила колеса фортуны','Wheel of Fortune rules')},
       el('div',{class:'wf-ruh'},el('h3',{},T('Правила колеса фортуны','Wheel of Fortune rules')),el('button',{type:'button','aria-label':T('Закрыть','Close'),onclick:x},'✕')),
       el('div',{class:'wf-rub'},el('div',{},
       el('h4',{},T('Как получить дополнительные прокруты?','How to get more spins?')),
-      row(1,el('b',{},T('Пригласите друга','Invite a friend')),refTile()),
-      row(2,el('b',{},T('Пройдите уроки в тренажёре','Complete the trainer lessons')),
+      row(++k,el('b',{},T('Пригласите друга','Invite a friend')),refTile()),
+      row(++k,el('b',{},T('Пройдите уроки в тренажёре','Complete the trainer lessons')),
         el('span',{},T('За каждый урок — '+tk(d.lessons.tok)+', один раз. ',tk(d.lessons.tok)+' for each lesson, once. ')+(!d.lessons.reg?T('Начисляются после регистрации на Pocket Option.'+(d.lessons.paid?' Пройдено: '+d.lessons.paid+' из '+d.lessons.all+'.':''),'Credited after you register on Pocket Option.'+(d.lessons.paid?' Completed: '+d.lessons.paid+' of '+d.lessons.all+'.':'')):d.lessons.paid>=d.lessons.all?T('Все уроки пройдены, токены начислены ✓','All lessons are done, tokens credited ✓'):T('Получено: '+d.lessons.paid+' из '+d.lessons.all+'.','Received: '+d.lessons.paid+' of '+d.lessons.all+'.'))),
         d.lessons.paid>=d.lessons.all?null:el('button',{type:'button',class:'wf-lnk',onclick:()=>close('trainer')},T('Открыть тренажёр ›','Open the trainer ›'))),
-      row(3,el('b',{},T('Выполняйте задания','Complete tasks')),el('span',{},T('За каждое задание — токены.','Tokens for every task.')),el('span',{class:'wf-soon'},T('Скоро','Coming soon'))),
-      d.free?row(4,el('b',{},T('1 бесплатный прокрут каждый день','1 free spin every day')),el('span',{},T('Раз в 24 часа. Сколько осталось до следующего — на кнопке «Крутить».','Once every 24 hours. The time left is shown on the “Spin” button.'))):null,
-      row(d.free?5:4,el('b',{},T('Промокоды','Promo codes')),el('span',{},T('Иногда мы раздаём промокоды. Введите код в магазине — токены начислятся сразу.','Sometimes we give out promo codes. Enter one in the shop and the tokens are credited at once.')),
+      row(++k,el('b',{},T('Оставьте отзыв','Leave a review')),
+        el('span',{},d.review.state==='paid'?(d.review.got?T('За ваш первый отзыв — '+tk(d.review.got)+'. '+(d.review.reg?'Токены начислены ✓':'Начислим после регистрации на Pocket Option.'),tk(d.review.got)+' for your first review. '+(d.review.reg?'Tokens credited ✓':'Credited after you register on Pocket Option.')):T('Токены дают за первый отзыв, вы его уже оставили.','Tokens are given for the first review, you have already left yours.'))
+          :rvBonusTxt(d.review)+'.'+(d.review.state==='check'?T(' Ваш отзыв на проверке.',' Your review is being checked.'):'')),
+        d.review.state==='open'?el('button',{type:'button',class:'wf-lnk',onclick:()=>{close('home');reviewDialog(()=>{HT=null;render()},true,d.review)}},T('Оставить отзыв ›','Leave a review ›')):null),
+      row(++k,el('b',{},T('Выполняйте задания','Complete tasks')),el('span',{},T('За каждое задание — токены.','Tokens for every task.')),el('span',{class:'wf-soon'},T('Скоро','Coming soon'))),
+      d.free?row(++k,el('b',{},T('1 бесплатный прокрут каждый день','1 free spin every day')),el('span',{},T('Раз в 24 часа. Сколько осталось до следующего — на кнопке «Крутить».','Once every 24 hours. The time left is shown on the “Spin” button.'))):null,
+      row(++k,el('b',{},T('Промокоды','Promo codes')),el('span',{},T('Иногда мы раздаём промокоды. Введите код в магазине — токены начислятся сразу.','Sometimes we give out promo codes. Enter one in the shop and the tokens are credited at once.')),
         el('button',{type:'button',class:'wf-lnk',onclick:()=>{close('shop');let n=0;const t=setInterval(()=>{const i=document.getElementById('promoIn');if(i){i.scrollIntoView({block:'center'});i.focus()}if(i||++n>40)clearInterval(t)},100)}},T('Ввести промокод ›','Enter a promo code ›'))),
       el('h4',{},T('Призы в колесе','Prizes on the wheel')),
       // Деньги и токены — одной плашкой «$25–$100», остальные подарки поштучно
@@ -2423,7 +2428,12 @@ function shrinkImage(file){
   });
 }
 /** full — отдельный экран (из «Все отзывы»), иначе окно снизу */
-function reviewDialog(done,full){
+/** Токены за первый отзыв: строка-подсказка. Пока не положены (уже оплачен, на проверке, магазин закрыт) — ничего */
+const rvBonusTxt=b=>TL('За первый отзыв — '+tokS(b.tok)+', с фото — '+b.photo+'. Начислим после проверки'+(b.reg?'':' и регистрации на Pocket Option'),tkL(b.tok)+' for your first review, '+b.photo+' with a photo. Credited after it is checked'+(b.reg?'':' and you register on Pocket Option'));
+const rvBonus=b=>shopOn()&&b&&b.state==='open'?el('div',{class:'sm ls-t',style:'margin:0'},tokIco(),el('span',{},rvBonusTxt(b))):null;
+function reviewDialog(done,full,bonus){
+  const bon=el('div',{hidden:''}),setB=b=>{bonus=b;const n=rvBonus(b);bon.hidden=!n;if(n)bon.replaceChildren(n)};
+  if(bonus)setB(bonus);else if(shopOn())api('/reviews').then(d=>setB(d.bonus)).catch(()=>{});
   let rating=0,photo=null,busy=false;
   const close=()=>{sh.remove()};
   const pick=el('div',{class:'rv-pick',role:'radiogroup','aria-label':'Оценка'});
@@ -2449,11 +2459,12 @@ function reviewDialog(done,full){
     if(!rating){err.textContent='Поставьте оценку от 1 до 5 звёзд';return}
     if(ta.value.trim().length<5){err.textContent='Напишите хотя бы пару слов';return}
     busy=true;send.disabled=true;send.textContent='Отправляем…';
-    try{await api('/reviews',{method:'POST',body:{rating,body:ta.value,photo}});close();toast('Спасибо! Отзыв появится после проверки');done()}
+    try{await api('/reviews',{method:'POST',body:{rating,body:ta.value,photo}});close();const b=rvBonus(bonus)?bonus:null,n=b&&(photo?b.photo:b.tok);
+      toast(b?(b.reg?TL('Спасибо! После проверки начислим '+tokS(n),'Thank you! '+tkL(n)+' will be credited after the check'):TL('Спасибо! '+tokS(n)+' придут после проверки и регистрации','Thank you! '+tkL(n)+' will come after the check and registration')):'Спасибо! Отзыв появится после проверки');done()}
     catch(x){err.textContent=x.message;busy=false;send.disabled=false;send.textContent='Отправить'}
   });
   const sh=el('div',{class:'rv-sheet',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===sh)close()}},
-    el('div',{class:'rv-form'+(full?' rv-full':'')},full?el('div',{class:'rv-head'},el('button',{class:'rv-x',type:'button','aria-label':'Назад',onclick:close},'‹'),el('h3',{style:'margin-right:auto'},'Ваш отзыв')):el('h3',{},'Ваш отзыв'),el('div',{class:'sm',style:'text-align:center'},'Оценка'),pick,ta,att,file,err,send,el('button',{class:'btn o',type:'button',onclick:close},'Отмена')));
+    el('div',{class:'rv-form'+(full?' rv-full':'')},full?el('div',{class:'rv-head'},el('button',{class:'rv-x',type:'button','aria-label':'Назад',onclick:close},'‹'),el('h3',{style:'margin-right:auto'},'Ваш отзыв')):el('h3',{},'Ваш отзыв'),bon,el('div',{class:'sm',style:'text-align:center'},'Оценка'),pick,ta,att,file,err,send,el('button',{class:'btn o',type:'button',onclick:close},'Отмена')));
   document.body.append(sh);
 }
 /** Длинный текст сворачивается до 4 строк, кнопка «Читать далее» появляется только если текст не поместился.
@@ -2485,12 +2496,13 @@ function reviewCard(r){
 function reviewsAll(d,changed){
   const list=el('div',{class:'rv-list'},d.items.map(reviewCard));
   // Свой новый отзыв сразу виден в списке с пометкой «На проверке»
-  const added=async()=>{try{Object.assign(d,await api('/reviews'));list.replaceChildren(...d.items.map(reviewCard));v.firstChild.scrollTop=0}catch{}if(changed)changed()};
+  const top=el('div',{hidden:''}),drawTop=()=>{const n=rvBonus(d.bonus);top.hidden=!n;if(n)top.replaceChildren(n)};drawTop();
+  const added=async()=>{try{Object.assign(d,await api('/reviews'));drawTop();list.replaceChildren(...d.items.map(reviewCard));v.firstChild.scrollTop=0}catch{}if(changed)changed()};
   const close=()=>{v.remove();document.removeEventListener('keydown',onKey)};
   const onKey=e=>{if(e.key==='Escape')close()};
   const v=el('div',{class:'rv-sheet',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===v)close()}},
-    el('div',{class:'rv-form rv-full'},el('div',{class:'rv-head'},el('h3',{},'Все отзывы'),el('button',{class:'rv-add',type:'button','aria-label':'Добавить отзыв',onclick:()=>reviewDialog(added,true)},'+ ',TL('Добавить','Add')),el('button',{class:'rv-x',type:'button','aria-label':'Закрыть',onclick:close},'×')),
-      list));
+    el('div',{class:'rv-form rv-full'},el('div',{class:'rv-head'},el('h3',{},'Все отзывы'),el('button',{class:'rv-add',type:'button','aria-label':'Добавить отзыв',onclick:()=>reviewDialog(added,true,d.bonus)},'+ ',TL('Добавить','Add')),el('button',{class:'rv-x',type:'button','aria-label':'Закрыть',onclick:close},'×')),
+      top,list));
   document.addEventListener('keydown',onKey);document.body.append(v);
 }
 /** Новости команды: строками — число и месяц, заголовок, первая строка; нажатие раскрывает текст на месте. Свежие (3 дня) — «NEW».
@@ -2530,7 +2542,7 @@ function teamBlock(){
       el('span',{class:'ht-h'},rvIc(),TL('Отзывы','Reviews')),
       el('b',{class:'ht-n'},rev.avg.toFixed(1).replace('.',en?'.':',')),starsEl(Math.round(rev.avg)),
       el('small',{},rev.count+' '+(en?(rev.count===1?'review':'reviews'):plural(rev.count,'отзыв','отзыва','отзывов')))));
-    else if(rev)tiles.push(el('button',{type:'button',class:'ht-t ht-r',onclick:()=>rev.items.length?reviewsAll(rev):reviewDialog(()=>{HT=null;render()},true)},
+    else if(rev)tiles.push(el('button',{type:'button',class:'ht-t ht-r',onclick:()=>rev.items.length?reviewsAll(rev):reviewDialog(()=>{HT=null;render()},true,rev.bonus)},
       el('span',{class:'ht-h'},rvIc(),TL('Отзывы','Reviews')),el('b',{class:'ht-nt'},TL('Станьте первым, кто поделится опытом','Be the first to share your experience')),el('small',{},TL('Добавить отзыв','Add a review'))));
     if(n)tiles.push(el('button',{type:'button',class:'ht-t ht-w',onclick:()=>newsAll(news)},
       el('span',{class:'ht-h'},htIco('<rect x="3" y="4.5" width="14" height="15" rx="2.5"/><path d="M17 9h4v8a2.5 2.5 0 0 1-2.5 2.5H14M7 9h6M7 13h6M7 16h3"/>'),TL('Новости','News'),Date.now()-new Date(n.created_at)<3*864e5?el('i',{},'NEW'):null),
@@ -2941,7 +2953,7 @@ function balBox(){
 }
 let balFlt='all';
 // Готовые тексты истории токенов по-английски (комментарии команды и названия товаров остаются как есть)
-const EN_H=[['Обмен $ на токены','Exchanged from $'],['Промокод','Promo code'],['Колесо фортуны · выигрыш','Wheel of Fortune · prize'],['Колесо фортуны · прокрут','Wheel of Fortune · spin'],['За друга','For a friend'],['Тренажёр: урок','Trainer: lesson'],['Начисление за торговлю','Trading cashback'],['Выигрыш: ','Prize: '],['Регистрация на Pocket Option','Pocket Option registration'],['Бонус за первое пополнение','First deposit bonus'],['Первое пополнение','First deposit'],['Пополнение счёта','Deposit'],['Начисление от команды','From the team'],['Списание','Deduction'],[' · в обработке',' · processing'],[' · отклонён, токены возвращены',' · declined, tokens returned'],[' · отклонён',' · declined'],[' — на балансе',' — on your balance'],[' · прокрут',' · spin'],[' · выигрыш',' · prize']];
+const EN_H=[['Обмен $ на токены','Exchanged from $'],['Промокод','Promo code'],['Колесо фортуны · выигрыш','Wheel of Fortune · prize'],['Колесо фортуны · прокрут','Wheel of Fortune · spin'],['За друга','For a friend'],['Тренажёр: урок','Trainer: lesson'],['Отзыв с фото','Review with a photo'],['Отзыв','Review'],['Начисление за торговлю','Trading cashback'],['Выигрыш: ','Prize: '],['Регистрация на Pocket Option','Pocket Option registration'],['Бонус за первое пополнение','First deposit bonus'],['Первое пополнение','First deposit'],['Пополнение счёта','Deposit'],['Начисление от команды','From the team'],['Списание','Deduction'],[' · в обработке',' · processing'],[' · отклонён, токены возвращены',' · declined, tokens returned'],[' · отклонён',' · declined'],[' — на балансе',' — on your balance'],[' · прокрут',' · spin'],[' · выигрыш',' · prize']];
 /** Полный баланс: $ и токены, вывод, обмен $ на токены, история */
 async function viewBalance(){
   const back=()=>el('button',{class:'back',type:'button',onclick:()=>go('profile')},'‹ В профиль');
