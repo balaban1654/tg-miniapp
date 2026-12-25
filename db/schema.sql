@@ -1515,6 +1515,9 @@ CREATE TABLE IF NOT EXISTS tt_proxies (
 ALTER TABLE points_spins ADD COLUMN IF NOT EXISTS usd NUMERIC(12,2) NOT NULL DEFAULT 0;
 -- Бесплатный прокрут раз в 24 часа: free у прокрута — был бесплатным, free у колеса — включён ли
 ALTER TABLE points_spins ADD COLUMN IF NOT EXISTS free BOOLEAN NOT NULL DEFAULT false;
+-- Подарок «Прокруты» (25.12): spins — сколько бесплатных прокрутов выиграно, bonus — этот прокрут сделан за выигранный
+ALTER TABLE points_spins ADD COLUMN IF NOT EXISTS spins INT NOT NULL DEFAULT 0;
+ALTER TABLE points_spins ADD COLUMN IF NOT EXISTS bonus BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE points_items ADD COLUMN IF NOT EXISTS free BOOLEAN NOT NULL DEFAULT true;
 -- Токены за друга с первым депозитом (вместе с $): ставка и сколько начислено; за прежних друзей не начисляются
 ALTER TABLE connect_settings ADD COLUMN IF NOT EXISTS ref_tok INT NOT NULL DEFAULT 30;

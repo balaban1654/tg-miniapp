@@ -387,9 +387,9 @@ html[data-theme=light] .wf,html[data-theme=light] .wf-pop{--bg:#0d0817;--bg2:#15
 .wf button{font-family:var(--fb);cursor:pointer}.wf button:disabled{cursor:default}
 .wf-bk{position:relative;flex:none;margin-left:9px;width:28px;height:28px;border-radius:50%;background:#251847;border:1px solid #6a4bc0;color:#c9a6ff;font:italic 700 15px/1 Georgia,serif!important;padding:0}.wf-bk:after{content:'';position:absolute;inset:-9px}
 .wf-live{height:42px;display:flex;align-items:stretch;border-bottom:1px solid #e9b94966;background:#150d26e6;overflow:hidden}.wf-lb{flex:none;background:linear-gradient(#ffe08a,#e3a52b);color:#2b1700;font-weight:800;font-size:11px;padding:0 7px;display:flex;gap:4px;align-items:center}.wf-lb i{width:7px;height:7px;border-radius:50%;background:#d3103f}
-.wf-lr{flex:1;min-width:0;overflow:hidden}.wf-l0{align-self:center;font-size:13px;color:#c9bde8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 12px}/* В LIVE всегда видно ровно 5 последних выигрышей */.wf-tr{display:flex;height:100%}.wf-lp{flex:1 1 auto;min-width:46px;box-sizing:border-box;border-right:1px solid #43307a;padding:0 3px;white-space:nowrap;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px}.wf-tr.few .wf-lp{flex:0 1 auto;padding:0 10px}.wf-tr:not(.few) .wf-lp:last-child{border-right:0}.wf-lp b,.wf-lp .w>span:last-child{overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.3}.wf-lp b{font-size:var(--lf,11px)}.wf-lp .w{display:flex;align-items:center;gap:3px;max-width:62px;color:#ffd98a;font-weight:700;font-size:11px}.wf-lp .w svg{width:13px;height:13px;display:block}
+.wf-lr{flex:1;min-width:0;overflow:hidden}.wf-l0{align-self:center;font-size:13px;color:#c9bde8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 12px}/* В LIVE всегда видно ровно 5 последних выигрышей */.wf-tr{display:flex;height:100%}.wf-lp{flex:1 1 auto;min-width:46px;box-sizing:border-box;border-right:1px solid #43307a;padding:0 3px;white-space:nowrap;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px}.wf-tr.few .wf-lp{flex:0 1 auto;padding:0 10px}.wf-tr:not(.few) .wf-lp:last-child{border-right:0}.wf-lp b,.wf-lp .w>span:last-child{overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.3}.wf-lp b{font-size:var(--lf,11px)}.wf-lp .w{display:flex;align-items:center;gap:3px;max-width:84px;color:#ffd98a;font-weight:700;font-size:11px}.wf-lp .w svg{width:13px;height:13px;display:block}
 .wf-slog{display:flex;align-items:center;justify-content:center;white-space:pre;font:800 18px var(--fd);margin:0 0 4px}.wf-slog em{font-style:normal;color:#ffd268}
-.wf-wr{position:relative;width:max(250px,min(360px,100%,100vh - 383px - var(--fs-t,0px) - var(--fs-b,0px)));aspect-ratio:1;margin:0 auto}.wf-wr{pointer-events:none}.wf-wr>svg{display:block}.wf-disc,.wf-rim{position:absolute;inset:0;width:100%;height:100%;font-family:var(--fd)}.wf-disc{will-change:transform}.wf-wr.run .wf-disc{transition:transform 5.1s cubic-bezier(.12,.72,.08,1)}
+.wf-wr{position:relative;width:max(230px,min(360px,100%,100vh - 356px - var(--fs-t,0px) - var(--fs-b,0px)));aspect-ratio:1;margin:0 auto}.wf-wr{pointer-events:none}.wf-wr>svg{display:block}.wf-disc,.wf-rim{position:absolute;inset:0;width:100%;height:100%;font-family:var(--fd)}.wf-disc{will-change:transform}.wf-wr.run .wf-disc{transition:transform 5.1s cubic-bezier(.12,.72,.08,1)}.wf-wr.run.fast .wf-disc{transition-duration:2.4s}.wf-chip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#150a30f2;border:2px solid #e9b949;border-radius:16px;padding:10px 18px;font:800 22px/1.2 var(--fd);color:#ffd268;text-align:center;max-width:88%;box-shadow:0 0 30px #000a;z-index:2}.wf-chip.no{color:#b9a9e6;border-color:#6a4bc0}
 .wf-glow{position:absolute;inset:-6px;border-radius:50%;box-shadow:0 0 46px 14px #9b5cff66}.wf-ptr{position:absolute;left:44.4%;top:-4.4%;width:11.2%;filter:drop-shadow(0 3px 4px #0009)}
 .wf-hub{position:absolute;left:37.4%;top:37.4%;width:25.2%;height:25.2%;box-sizing:border-box;border-radius:50%;background:#150a30;border:4px solid #e9b949;box-shadow:0 0 18px #000a;overflow:hidden}.wf-hub img{width:100%;height:100%;display:block;border-radius:50%}
 .wf-b0{fill:#ffc94d}.wf-b1{fill:#fff6d2}.wf-b0{animation:wfBl 1.4s steps(1) infinite}.wf-b1{animation:wfBl 1.4s steps(1) -.7s infinite}.wf-wr.run .wf-b0,.wf-wr.run .wf-b1{animation-duration:.5s}.wf-wr.run .wf-b1{animation-delay:-.25s}@keyframes wfBl{50%{opacity:.25}}
@@ -399,12 +399,12 @@ html[data-theme=light] .wf,html[data-theme=light] .wf-pop{--bg:#0d0817;--bg2:#15
 .wf-go>.wf-sb{position:relative;z-index:1}.wf-go:not(:disabled){animation:wfGo 3s ease-in-out infinite}.wf-go:not(:disabled):after{animation:wfSh 3s ease-in-out infinite}.wf-go:not(:disabled):active{animation:none;transform:scale(.97)}
 @keyframes wfSh{0%,45%{transform:translateX(-140%) skewX(-20deg)}80%,100%{transform:translateX(400%) skewX(-20deg)}}@keyframes wfGo{0%,40%,100%{transform:none;box-shadow:0 8px 24px #e3a52b44}62%{transform:scale(1.025);box-shadow:0 8px 34px #ffd26888}}
 @media(prefers-reduced-motion:reduce){.wf-b0,.wf-b1,.wf-lb i,.wf-go,.wf-go:after{animation:none!important}}
-.wf-spin{justify-self:center;margin-top:8px;width:min(230px,100%);min-height:64px;border:0;border-radius:18px;background:linear-gradient(100deg,#e3a52b,#fff0bd 50%,#e3a52b);color:#2b1700;font-weight:800;font-size:21px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 24px #e3a52b44}.wf-spin:disabled{filter:saturate(.35) brightness(.72);box-shadow:none}.wf-pr{display:inline-flex;gap:6px;align-items:center;font-size:23px;line-height:1}.wf-pr svg{width:27px;height:27px}
+.wf-spin{justify-self:center;margin-top:4px;width:min(210px,100%);min-height:52px;border:0;border-radius:16px;background:linear-gradient(100deg,#e3a52b,#fff0bd 50%,#e3a52b);color:#2b1700;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 24px #e3a52b44}.wf-spin:disabled{filter:saturate(.35) brightness(.72);box-shadow:none}.wf-pr{display:inline-flex;gap:6px;align-items:center;font-size:19px;line-height:1}.wf-pr svg{width:22px;height:22px}
 .wf-rest{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font-size:14px;color:#c9bde8}.wf-rest b{color:#ffd268;font-size:16px}
-.wf-demo{justify-self:center;border:1px solid #6a4bc0;background:#251847;color:#f1ebff;border-radius:20px;padding:10px 20px;font-weight:700;font-size:13px}.wf-demo:disabled{opacity:.5}
+.wf-demo{justify-self:center;border:1px solid #6a4bc0;background:#251847;color:#f1ebff;border-radius:20px;padding:9px 14px;font-weight:700;font-size:13px;white-space:nowrap}.wf-row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}.wf-ans{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.wf-an{background:#2c1a5a;border:1px solid #5a3fa5;border-radius:14px;padding:10px 2px;color:#f1ebff;display:grid;gap:4px;justify-items:center}.wf-an b{font:800 20px var(--fd)}.wf-an span{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;color:#ffd98a}.wf-an svg{width:14px;height:14px}.wf-an.on{border-color:#ffd268;background:#4a2f8f;box-shadow:0 0 0 1px #ffd268}.wf-an:disabled{opacity:.4}.wf-demo:disabled{opacity:.5}
 .wf-pop{color:#f1ebff;position:fixed;inset:0;z-index:90;background:#07040fa8;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(18px + max(env(safe-area-inset-bottom,0px),var(--fs-b,0px)));overflow:hidden}.wf-win{position:relative;width:min(388px,100%);max-height:88vh;overflow:auto;box-sizing:border-box;background:#1c1233;border:1px solid #e9b949;border-radius:26px;padding:20px 20px 16px;text-align:center;box-shadow:0 0 50px #ff6f8f33;display:grid;gap:8px}
 .wf-win h3{font:800 22px/1.25 var(--fd)}.wf-win p{margin:0;font-size:13.5px;line-height:1.45;color:#a89cc8}.wf-wi{font-size:52px;line-height:1.1}.wf-wi svg{width:60px;height:60px}.wf-wt{color:#c9a6ff;font-weight:600;font-size:14px}.wf-lnk{background:none;border:0;padding:10px;font-weight:700;font-size:14px;color:#c9a6ff}
-.wf-win .wf-spin{width:100%;min-height:52px;font-size:17px}.wf-win .wf-pr{font-size:19px}.wf-win .wf-pr svg{width:22px;height:22px}.wf-sb{display:grid;justify-items:center;gap:2px}.wf-sb.lg>span{font-size:16.5px;white-space:nowrap;line-height:1.4}.wf-sb>span{display:flex;align-items:center;gap:10px}.wf-sb small{font:700 11.5px var(--fb);opacity:.75;font-variant-numeric:tabular-nums}
+.wf-win .wf-spin{width:100%;min-height:52px;font-size:17px}.wf-win .wf-pr{font-size:19px}.wf-win .wf-pr svg{width:22px;height:22px}.wf-sb{display:grid;justify-items:center;gap:1px}.wf-sb.lg>span{font-size:16px;white-space:nowrap;line-height:1.4}.wf-sb>span{display:flex;align-items:center;gap:10px}.wf-sb small{font:700 10.5px var(--fb);opacity:.75;font-variant-numeric:tabular-nums}
 .wf.wf-ru{z-index:90;overflow:hidden;display:flex;flex-direction:column;text-align:left;overscroll-behavior:contain}
 .wf-ruh{flex:none;display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #34255c}.wf-ruh h3{flex:1;min-width:0;font:800 20px/1.25 var(--fd)}.wf-ruh button{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid #6a4bc0;background:#2c1a5a;color:#f1ebff;font-size:16px;padding:0;cursor:pointer}
 .wf-rub{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:16px}.wf-rub>div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
@@ -974,11 +974,13 @@ async function openWheel(id){
   clearTimeout(phTimer); // подсказка «Это ваш профиль» не должна вылезать поверх колеса — покажется после закрытия
   let d=setEn(await api('/points/wheel/'+id));
   const T=(ru,en)=>document.documentElement.lang==='en'?en:ru;
+  const spS=n=>hpN(n)+' Free Spin';
   const tk=n=>T(tokS(n),hpN(n)+(n===1?' token':' tokens'));
-  const nm=p=>p.type==='tok'?'+'+tk(p.n):p.type==='usd'?usdS(p.n):p.type==='none'?T('Без выигрыша','No prize'):shE(p.name);
+  const nm=p=>p.type==='tok'?'+'+tk(p.n):p.type==='usd'?usdS(p.n):p.type==='spin'?'+'+spS(p.n):p.type==='none'?T('Без выигрыша','No prize'):shE(p.name);
   // Бесплатный прокрут раз в 24 часа: сколько осталось — от сервера, дальше считаем сами
   let freeAt=0;const setFree=()=>{freeAt=Date.now()+(d.freeLeft||0)};setFree();
-  const freeMs=()=>Math.max(0,freeAt-Date.now()),isFree=()=>d.free&&freeMs()===0;
+  const freeMs=()=>Math.max(0,freeAt-Date.now()),isFree=()=>d.free&&freeMs()===0,
+    gratis=()=>isFree()||d.bonus>0; // без токенов: раз в сутки или выигранный на колесе прокрут
   const hms=()=>{const t=Math.ceil(freeMs()/1000),z=n=>String(n).padStart(2,'0');return z(Math.floor(t/3600))+':'+z(Math.floor(t%3600/60))+':'+z(t%60)};
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -994,6 +996,7 @@ async function openWheel(id){
     order.forEach((x,i)=>{const p=d.prizes[x],a=i*st-st/2;o+='<path d="M170 170L'+pt(a,150)+'A150 150 0 0 1 '+pt(a+st,150)+'Z" fill="url(#wf-'+(p.color||'n'+i%2)+')" stroke="#e9b949" stroke-opacity=".45"/>'});
     order.forEach((x,i)=>{const p=d.prizes[x];o+='<g transform="rotate('+(i*st)+' 170 170)" text-anchor="middle" fill="'+(p.color==='gold'?'#2b1700':'#fff')+'">';
       if(p.type==='tok'||p.type==='usd'){const s=p.type==='tok'?'+'+p.n:usdS(p.n);o+='<text x="170" y="66" font-weight="800" font-size="'+Math.min(28,wAt(104)*.85/(s.length*.62)).toFixed(1)+'">'+esc(s)+'</text>'}
+      else if(p.type==='spin'){const l='Free Spin';o+='<text x="170" y="58" font-weight="800" font-size="'+Math.min(26,wAt(112)*.85/((String(p.n).length+1)*.62)).toFixed(1)+'">+'+p.n+'</text><text x="170" y="73" font-weight="700" font-size="'+Math.min(12,wAt(97)*.86/(l.length*.62)).toFixed(1)+'">'+l+'</text>'}
       else if(p.type==='none')o+='<text x="170" y="56" font-weight="700" font-size="'+Math.min(13,wAt(112)*.85/3.4).toFixed(1)+'" fill="#b9a9e6">'+T('Пусто','Empty')+'</text>';
       else{const l=two(shE(p.short)||nm(p).slice(0,24)),f=Math.max(6,Math.min(13,wAt(l.length>1?80:92)*.86/(Math.max(...l.map(s=>s.length))*.66)));
         o+='<text x="170" y="58" font-size="'+Math.min(25,wAt(120)*.6).toFixed(1)+'">'+esc(p.icon)+'</text>'+l.map((s,k)=>'<text x="170" y="'+(75+k*(f+1)).toFixed(1)+'" font-weight="'+(k?700:800)+'" font-size="'+f.toFixed(1)+'">'+esc(s)+'</text>').join('')}
@@ -1005,12 +1008,14 @@ async function openWheel(id){
   let pop=null;const showPop=n=>{if(pop)pop.remove();if(closed)return;pop=n;document.body.append(n)};
   const back=()=>{if(pop){pop.remove();pop=null}else close()};
   const close=next=>{if(closed)return;closed=true;if(pop){pop.remove();pop=null}wfClose=null;document.body.classList.remove('wf-on');clearInterval(poll);clearInterval(tick);clearTimeout(timer);try{tg.BackButton.hide();tg.BackButton.offClick(back)}catch{}ov.remove();if(pending)toast(pending);if(typeof next==='string')tab=next;render()};
-  const live=el('div'),stage=el('div',{class:'wf-wr'}),spinB=el('button',{type:'button',class:'wf-spin wf-go',onclick:()=>spin(false)}),rest=el('div',{class:'wf-rest'}),
-    demoB=el('button',{type:'button',class:'wf-demo',onclick:()=>spin(true)},'▶ ',T('Попробовать демо','Try the demo'));
+  const live=el('div'),stage=el('div',{class:'wf-wr'}),spinB=el('button',{type:'button',class:'wf-spin wf-go',onclick:()=>{if(run){run.stop=true;drawBtn()}else spin(false)}}),rest=el('div',{class:'wf-rest'}),
+    demoB=el('button',{type:'button',class:'wf-demo',onclick:()=>spin(true)},'▶ ',T('Попробовать демо','Try the demo')),
+    autoB=el('button',{type:'button',class:'wf-demo',onclick:()=>autoAsk()},'↻ ',T('Автопрокрут','Auto-spin'));
+  let run=null; // автопрокрут: {n — заказано, left — осталось, stop — нажали «Стоп»}
   let disc=null;
   let liveTop=d.live.length?0:-1;
   const drawLive=()=>{live.replaceChildren();if(!d.live.length){live.append(el('div',{class:'wf-live'},el('span',{class:'wf-lb'},el('i'),'LIVE'),el('span',{class:'wf-l0'},T('Станьте первым, кто заберёт подарок','Be the first to win a prize'))));return}
-    const tr=el('div',{class:'wf-tr'+(d.live.length<5?' few':'')},d.live.slice(0,5).map(x=>el('div',{class:'wf-lp',title:x.name+' · '+(x.n?'+'+tk(x.n):shE(x.prize))},el('b',{'data-raw':''},x.name),el('span',{class:'w'},x.n?tokIco():null,el('span',{},x.n?'+'+hpN(x.n):shE(x.prize)))))),box=el('div',{class:'wf-lr'},tr);
+    const tr=el('div',{class:'wf-tr'+(d.live.length<5?' few':'')},d.live.slice(0,5).map(x=>el('div',{class:'wf-lp',title:x.name+' · '+(x.n?'+'+tk(x.n):x.spins?'+'+spS(x.spins):shE(x.prize))},el('b',{'data-raw':''},x.name),el('span',{class:'w'},x.n?tokIco():null,el('span',{},x.n?'+'+hpN(x.n):x.spins?'+'+spS(x.spins):shE(x.prize)))))),box=el('div',{class:'wf-lr'},tr);
     live.append(el('div',{class:'wf-live'},el('span',{class:'wf-lb'},el('i'),'LIVE'),box));
     // Имена целиком: колонка — по ширине имени, не хватает места — уменьшаем шрифт всей строки
     const fit=()=>{const nms=[...tr.querySelectorAll('b')];for(let f=11.5;f>=7;f-=.25){tr.style.setProperty('--lf',f+'px');if(nms.every(b=>{const r=document.createRange();r.selectNodeContents(b);return r.getBoundingClientRect().width<=b.getBoundingClientRect().width+.05}))break}};
@@ -1019,11 +1024,15 @@ async function openWheel(id){
     const fresh=liveTop?d.live.filter(x=>x.id>liveTop).length:0;liveTop=d.live[0].id;
     if(fresh&&!calm&&tr.animate){const w=[...tr.children].slice(0,fresh).reduce((a,x)=>a+x.getBoundingClientRect().width,0);tr.animate([{transform:'translateX(-'+w+'px)'},{transform:'none'}],{duration:800,easing:'cubic-bezier(.2,.8,.2,1)'})}};
   let left=null,wasFree=false;
-  const drawBtn=()=>{const miss=d.price-d.balance,free=isFree();wasFree=free;
+  const drawBtn=()=>{autoB.disabled=busy||!!VIEW_AS||!!d.lock;
+    if(run){left=null;wasFree=isFree();demoB.disabled=true;spinB.disabled=run.stop;
+      spinB.replaceChildren(el('span',{class:'wf-sb lg'},el('span',{},run.stop?T('Останавливаем…','Stopping…'):T('Стоп','Stop')),el('small',{},T('Осталось прокрутов: ','Spins left: ')+run.left+T(' из ',' of ')+run.n)));drawRest();return}
+    const miss=d.price-d.balance,free=gratis();wasFree=isFree();
     spinB.disabled=busy||!!VIEW_AS||(!free&&(!!d.lock||miss>0));demoB.disabled=busy;
-    left=d.free&&!free?el('small',{},T('Бесплатно через ','Free in ')+hms()):null;
-    spinB.replaceChildren(el('span',{class:'wf-sb'+(free||d.lock||miss>0?' lg':'')},el('span',{},free?T('Крутить бесплатно','Spin for free'):d.lock?T('Откроется с ранга «','Opens at rank «')+shE(d.lock)+'»':miss>0?T('Не хватает ','You need ')+tk(miss)+T('',' more'):[T('Крутить','Spin'),el('span',{class:'wf-pr'},tokIco(),hpN(d.price))]),left));
-    const k=Math.max(0,Math.floor(d.balance/d.price));
+    left=d.bonus>0?null:d.free&&!free?el('small',{},T('Бесплатно через ','Free in ')+hms()):null;
+    spinB.replaceChildren(el('span',{class:'wf-sb'+(free||d.lock||miss>0?' lg':'')},el('span',{},free?T('Крутить бесплатно','Spin for free'):d.lock?T('Откроется с ранга «','Opens at rank «')+shE(d.lock)+'»':miss>0?T('Не хватает ','You need ')+tk(miss)+T('',' more'):[T('Крутить','Spin'),el('span',{class:'wf-pr'},tokIco(),hpN(d.price))]),d.bonus>0?el('small',{},'Free Spin: '+hpN(d.bonus)):left));
+    drawRest()};
+  const drawRest=()=>{const k=Math.max(0,Math.floor(d.balance/d.price));
     rest.replaceChildren(T('Остаток:','Balance:'),tokIco(),el('b',{},hpN(d.balance)),T(tokW(d.balance),d.balance===1?'token':'tokens')+(d.lock?'':' · '+hpN(k)+' '+T(plW(k,'прокрут','прокрута','прокрутов'),k===1?'spin':'spins')))};
   const drawAll=()=>{arrange();disc=discSvg();rot=0;
     stage.replaceChildren(el('div',{class:'wf-glow'}),disc,rim(),svgEl('<svg class="wf-ptr" viewBox="0 0 38 42" aria-hidden="true"><path d="M19 40L4 13Q3 3 19 3T34 13Z" fill="#ffd45e" stroke="#7a4a05" stroke-width="1.5"/><circle cx="19" cy="14" r="5" fill="#8d5cff" stroke="#fff3c9" stroke-width="1.5"/></svg>'),el('div',{class:'wf-hub'},el('img',{src:'/img/logo-256.webp',alt:''})));
@@ -1032,7 +1041,7 @@ async function openWheel(id){
   const info=()=>{const x=()=>{if(pop===sh)pop=null;sh.remove()};
     const row=(n,...b)=>el('div',{class:'wf-r'},el('i',{},String(n)),el('div',{},...b));
     let k=0;
-    const worth=p=>p.type==='usd'?1e6+p.n:p.type==='item'?1e3:p.n,seen=new Set();
+    const worth=p=>p.type==='usd'?1e6+p.n:p.type==='item'?1e3:p.type==='spin'?500+p.n:p.n,seen=new Set();
     const list=[...d.prizes].filter(p=>p.type!=='none'&&!seen.has(nm(p))&&seen.add(nm(p))).sort((a,b)=>worth(b)-worth(a));
     const sh=el('div',{class:'wf wf-ru',role:'dialog','aria-modal':'true','aria-label':T('Правила колеса фортуны','Wheel of Fortune rules')},
       el('div',{class:'wf-ruh'},el('h3',{},T('Правила колеса фортуны','Wheel of Fortune rules')),el('button',{type:'button','aria-label':T('Закрыть','Close'),onclick:x},'✕')),
@@ -1055,41 +1064,69 @@ async function openWheel(id){
       el('div',{class:'wf-pz'},[...['usd','tok'].map(k=>{const v=list.filter(p=>p.type===k);if(!v.length)return null;
           const a=Math.min(...v.map(p=>p.n)),b=Math.max(...v.map(p=>p.n)),f=k==='usd'?usdS:hpN;
           return el('span',{'data-raw':''},k==='tok'?tokIco():null,v.length<2||a===b?nm(v[0]):(k==='usd'?'':T('Токены ','Tokens '))+f(a)+'–'+f(b))}),
-        ...list.filter(p=>p.type!=='usd'&&p.type!=='tok').map(p=>el('span',{'data-raw':''},el('i',{style:'font-style:normal'},p.icon),nm(p)))]),
+        ...list.filter(p=>p.type!=='usd'&&p.type!=='tok').map(p=>el('span',{'data-raw':''},p.icon?el('i',{style:'font-style:normal'},p.icon):null,nm(p)))]),
       list.some(p=>p.type==='usd')?el('p',{},T('Денежные призы копятся на балансе в профиле. Вывести их на счёт Pocket Option можно от ','Cash prizes add up on the balance in your profile. You can withdraw them to your Pocket Option account from ')+usdS(d.minPayout)+'.'):null,
       el('p',{},T('Токены начисляются сразу','Tokens are credited at once')+(list.some(p=>p.type==='item')?T(', остальные призы выдаёт команда Hunter Team',', other prizes are handed out by the Hunter Team'):'')+T('. Один прокрут — ','. One spin costs ')+tk(d.price)+T('. На колесе есть и секторы без выигрыша. В демо токены не списываются и призы не выдаются.','. The wheel also has sectors with no prize. In the demo no tokens are spent and no prizes are given.')),
       )),el('div',{class:'wf-ruf'},el('button',{type:'button',class:'wf-spin',onclick:x},T('Понятно','Got it'))));showPop(sh)};
   const result=(p,demo,auto)=>{const x=()=>{if(pop===sh)pop=null;sh.remove()},no=p.type==='none';
-    const again=demo||isFree()||(!d.lock&&d.balance>=d.price);
+    const again=demo||gratis()||(!d.lock&&d.balance>=d.price);
     const conf=no||demo||calm?null:el('div',{class:'wt-conf','aria-hidden':'true'},Array.from({length:36},(_,i)=>el('i',{style:'left:'+Math.random()*100+'%;background:'+['#3ddc97','#c9a6ff','#ffc24d','#9b5cff','#ff6f8f'][i%5]+';animation-delay:'+(Math.random()*2).toFixed(2)+'s;animation-duration:'+(2.6+Math.random()*2).toFixed(2)+'s'})));
-    const ico=p.type==='usd'?null:el('div',{class:'wf-wi'},no?'🍀':p.type==='tok'?tokIco():p.icon);
+    const ico=p.type==='usd'||p.type==='spin'?null:el('div',{class:'wf-wi'},no?'🍀':p.type==='tok'?tokIco():p.icon);
     const sh=el('div',{class:'wf-pop',role:'dialog','aria-modal':'true'},conf,el('div',{class:'wf-win'},ico,
       el('div',{class:'wf-wt'},demo?T('Демо — подарок не выдаётся','Demo — no prize is given'):no?T('В этот раз пусто','Nothing this time'):T('Вы выиграли!','You won!')),
       el('h3',p.type==='usd'?{style:'font-size:46px;line-height:1.15;color:#3ddc97'}:{},no?T('Повезёт в следующий раз','Better luck next time'):nm(p)),
-      demo||no?null:el('p',{},p.type==='tok'?T('Токены уже на вашем балансе.','The tokens are already on your balance.'):p.type==='usd'?T('Деньги уже на балансе в профиле. Вывести можно от ','The money is already on the balance in your profile. You can withdraw from ')+usdS(d.minPayout)+'.':auto?T('Выигрыш записан в истории магазина.','The prize is in your shop history.'):T('Подарок уже у команды Hunter Team. Напишем вам в бота, как только всё будет готово.','The Hunter Team has your prize request. We will message you in the bot when it is ready.')),
-      again?el('button',{type:'button',class:'wf-spin',onclick:()=>{x();spin(demo)}},demo?T('Крутить демо ещё','Spin the demo again'):T('Крутить ещё','Spin again'),demo||isFree()?null:el('span',{class:'wf-pr'},tokIco(),hpN(d.price))):null,
+      demo||no?null:el('p',{},p.type==='tok'?T('Токены уже на вашем балансе.','The tokens are already on your balance.'):p.type==='usd'?T('Деньги уже на балансе в профиле. Вывести можно от ','The money is already on the balance in your profile. You can withdraw from ')+usdS(d.minPayout)+'.':p.type==='spin'?T('Free Spin уже у вас — крутите, когда захотите.','Free Spin is already yours — use it any time.'):auto?T('Выигрыш записан в истории магазина.','The prize is in your shop history.'):T('Подарок уже у команды Hunter Team. Напишем вам в бота, как только всё будет готово.','The Hunter Team has your prize request. We will message you in the bot when it is ready.')),
+      again?el('button',{type:'button',class:'wf-spin',onclick:()=>{x();spin(demo)}},demo?T('Крутить демо ещё','Spin the demo again'):T('Крутить ещё','Spin again'),demo||gratis()?null:el('span',{class:'wf-pr'},tokIco(),hpN(d.price))):null,
       el('button',{type:'button',class:'wf-lnk',onclick:x},demo||no?T('Закрыть','Close'):T('Забрать и закрыть','Take it and close'))));
     showPop(sh)};
-  const spin=async demo=>{if(busy)return;busy=true;drawBtn();
-    let i,r=null;const free=!demo&&isFree();
+  // Один прокрут: выбор сервера (или демо), вращение; отдаёт {p, r, free} после остановки, null — не вышло
+  const roll=(demo,fast)=>new Promise(async done=>{
+    let i,r=null;const day=!demo&&isFree(),bonus=!demo&&!day&&d.bonus>0,free=day||bonus;
     if(demo){let v=Math.random()*d.prizes.reduce((a,p)=>a+p.p,0);i=0;while(i<d.prizes.length-1&&v>=d.prizes[i].p)v-=d.prizes[i++].p}
-    else try{r=await api('/points/wheel/'+id+'/spin',{method:'POST',body:{ver:d.ver,free}});i=r.i;if(!free)d.balance-=d.price;d.freeLeft=r.freeLeft;setFree();balCache=null}
-    catch(x){toast(x.message);try{const f=setEn(await api('/points/wheel/'+id));if(!closed){d=f;setFree();busy=false;drawAll()}}catch{busy=false;if(!closed)drawBtn()}return}
+    else try{r=await api('/points/wheel/'+id+'/spin',{method:'POST',body:{ver:d.ver,free:day,bonus}});if(bonus)d.bonus--;i=r.i;if(!free)d.balance-=d.price;d.freeLeft=r.freeLeft;setFree();balCache=null}
+    catch(x){toast(x.message);try{const f=setEn(await api('/points/wheel/'+id));if(!closed){d=f;setFree();busy=false;drawAll()}}catch{busy=false;if(!closed)drawBtn()}return done(null)}
     const p=d.prizes[i],st=360/d.prizes.length;
     if(r)pending=p.type==='none'?T('Колесо: без выигрыша','Wheel: no prize'):T('Выигрыш: ','You won: ')+nm(p);
-    if(closed){if(pending)toast(pending);return}
+    if(closed){if(pending)toast(pending);return done(null)}
     drawBtn();
     // Шесть оборотов и остановка внутри нужного сектора (не ровно по центру)
     const stop=-(order.indexOf(i)*st)+(Math.random()-.5)*st*.7,cur=((rot%360)+360)%360;
-    rot=rot-cur+360*6+((stop%360)+360)%360;
-    stage.classList.add('run');disc.style.transform='rotate('+rot+'deg)';
-    timer=setTimeout(()=>{stage.classList.remove('run');busy=false;pending=null;if(r)d.balance=r.balance;drawBtn();result(p,demo,r&&r.auto);
-      try{if(p.type!=='none')tg.HapticFeedback.notificationOccurred('success')}catch{}if(r)refresh()},calm?300:5300);
-  };
+    rot=rot-cur+360*(fast?3:6)+((stop%360)+360)%360;
+    stage.classList.toggle('fast',!!fast);stage.classList.add('run');disc.style.transform='rotate('+rot+'deg)';
+    timer=setTimeout(()=>{stage.classList.remove('run');pending=null;if(r){d.balance=r.balance;d.bonus=r.bonus}
+      try{if(p.type!=='none')tg.HapticFeedback.notificationOccurred('success')}catch{}done({p,r,free})},calm?300:fast?2600:5300);
+  });
+  const spin=async demo=>{if(busy)return;busy=true;drawBtn();const x=await roll(demo);if(!x)return;
+    busy=false;drawBtn();result(x.p,demo,x.r&&x.r.auto);if(x.r)refresh()};
+  // Автопрокрут: выбрать, сколько раз, и крутить подряд; «Стоп» — на большой кнопке
+  const autoAsk=()=>{if(busy)return;const x=()=>{if(pop===sh)pop=null;sh.remove()};let n=0;
+    const fr=(isFree()?1:0)+(d.bonus||0),cost=k=>Math.max(0,k-fr)*d.price,go=el('button',{type:'button',class:'wf-spin',onclick:()=>{if(!n)return;x();autoRun(n)}});
+    const opts=[5,10,25,50].map(k=>{const miss=cost(k)-d.balance,b=el('button',{type:'button',class:'wf-an',onclick:()=>{n=k;draw()}},el('b',{},String(k)),el('span',{},tokIco(),hpN(cost(k))));b.disabled=miss>0;b._k=k;return b});
+    const draw=()=>{opts.forEach(b=>{b.classList.toggle('on',b._k===n);b.setAttribute('aria-pressed',String(b._k===n))});go.disabled=!n;
+      go.replaceChildren(...(n?[T('Запустить','Start'),el('span',{class:'wf-pr'},tokIco(),hpN(cost(n)))]:[opts.every(b=>b.disabled)?T('Не хватает токенов','Not enough tokens'):T('Выберите количество','Choose how many')]))};draw();
+    const sh=el('div',{class:'wf-pop',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===sh)x()}},el('div',{class:'wf-win'},el('h3',{},T('Автопрокрут','Auto-spin')),
+      el('p',{},T('Колесо само прокрутится столько раз, сколько вы выберете. Остановить можно в любой момент — токены списываются за каждый прокрут отдельно.','The wheel will spin as many times as you choose. You can stop at any moment — tokens are charged for each spin separately.')+(fr?T(' Сначала пойдут бесплатные (Free Spin): ',' Free Spin goes first: ')+fr+'.':'')),
+      el('div',{class:'wf-ans'},opts),el('div',{class:'wf-rest'},T('На балансе:','Balance:'),tokIco(),el('b',{},hpN(d.balance))),go,el('button',{type:'button',class:'wf-lnk',onclick:x},T('Отмена','Cancel'))));
+    showPop(sh)};
+  const autoRun=async n=>{if(busy)return;busy=true;run={n,left:n,stop:false};const won=new Map();let spins=0,paid=0,none=0,tok=0,usd=0,sp=0;
+    while(run.left>0&&!run.stop&&!closed&&(gratis()||d.balance>=d.price)){
+      drawBtn();const x=await roll(false,true);if(!x||closed)break;
+      const p=x.p;run.left--;spins++;if(!x.free)paid+=d.price;
+      if(p.type==='none')none++;else if(p.type==='tok')tok+=p.n;else if(p.type==='usd')usd+=p.n;else if(p.type==='spin')sp+=p.n;else won.set(nm(p),{icon:p.icon,n:((won.get(nm(p))||{}).n||0)+1});
+      drawBtn();const chip=el('div',{class:'wf-chip'+(p.type==='none'?' no':''),role:'status'},p.type==='none'?T('Пусто','Empty'):nm(p));stage.append(chip);
+      await new Promise(z=>setTimeout(z,1000));chip.remove()}
+    if(closed)return;run=null;busy=false;drawBtn();refresh();if(!spins)return;
+    const x=()=>{if(pop===sh)pop=null;sh.remove()},any=tok||usd||sp||won.size;
+    const sh=el('div',{class:'wf-pop',role:'dialog','aria-modal':'true'},el('div',{class:'wf-win'},el('div',{class:'wf-wt'},T('Автопрокрут закончен','Auto-spin finished')),
+      el('h3',{},any?T('Вы выиграли','You won'):T('В этот раз пусто','Nothing this time')),
+      any?el('div',{class:'wf-pz',style:'justify-content:center'},usd?el('span',{},usdS(usd)):null,tok?el('span',{},tokIco(),'+'+tk(tok)):null,sp?el('span',{},'+'+spS(sp)):null,...[...won].map(([t,v])=>el('span',{'data-raw':''},el('i',{style:'font-style:normal'},v.icon),t+(v.n>1?' ×'+v.n:'')))):null,
+      el('p',{},T('Прокрутов: ','Spins: ')+spins+T(' · без выигрыша: ',' · no prize: ')+none+T(' · потрачено: ',' · spent: ')+tk(paid)),
+      won.size?el('p',{},T('Подарки выдаёт команда Hunter Team, всё записано в истории магазина.','Gifts are handed out by the Hunter Team, everything is in your shop history.')):null,
+      el('button',{type:'button',class:'wf-spin',onclick:x},T('Понятно','Got it'))));showPop(sh)};
   const refresh=async()=>{try{const f=setEn(await api('/points/wheel/'+id));if(closed||busy)return;if(f.ver!==d.ver||f.lock!==d.lock||f.free!==d.free){d=f;setFree();drawAll()}else{const l=JSON.stringify(f.live)!==JSON.stringify(d.live);d=f;setFree();if(l)drawLive();drawBtn()}}catch{}};
   const infoB=el('button',{type:'button',class:'wf-bk','aria-label':T('Правила колеса','Wheel rules'),onclick:info},'i');
   const ov=el('div',{class:'wf',role:'dialog','aria-modal':'true','aria-label':d.name},live,el('div',{class:'wf-in'},
-    el('div',{class:'wf-slog'},T('Крути и забирай ','Spin and win '),el('em',{},T('подарки','prizes')),infoB),stage,spinB,rest,demoB));
+    el('div',{class:'wf-slog'},T('Крути и забирай ','Spin and win '),el('em',{},T('подарки','prizes')),infoB),stage,spinB,rest,el('div',{class:'wf-row'},demoB,autoB)));
   // Нижнее меню остаётся на экране: через него и уходят с колеса (плюс «Назад» в Telegram)
   const nav=document.querySelector('nav.tabs');if(nav)ov.style.paddingBottom=Math.ceil(innerHeight-nav.getBoundingClientRect().top)+30+'px';
   document.body.classList.add('wf-on');

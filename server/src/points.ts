@@ -133,7 +133,7 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
     `SELECT tg_id::text AS tg, title, price, status, answer, created_at, spin_id FROM points_orders
       WHERE ($1::text[] IS NULL OR tg_id::text = ANY($1)) AND unit = 'tok'`, [ids])).rows;
   const spins = (await db.query(
-    `SELECT tg_id::text AS tg, title, price, tokens, usd::float AS usd, created_at FROM points_spins
+    `SELECT tg_id::text AS tg, title, price, tokens, spins, usd::float AS usd, created_at FROM points_spins
       WHERE ($1::text[] IS NULL OR tg_id::text = ANY($1)) ORDER BY id`, [ids])).rows;
   const friends = (await db.query(
     `SELECT w.referrer_id::text AS tg, w.tokens, w.created_at, d.first_name FROM referral_rewards w JOIN leads d ON d.tg_id = w.tg_id
@@ -175,6 +175,7 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   for (const p of promos) add(p.tg, { at: p.created_at, kind: 'promo', n: p.tokens, unit: 'tok', text: 'Промокод ' + p.code });
   for (const w of spins) {
     if (w.usd > 0) add(w.tg, { at: w.created_at, kind: 'win', n: 0, unit: 'tok', text: 'Выигрыш: $' + String(w.usd).replace('.', ',') + ' — на балансе' });
+    if (w.spins > 0) add(w.tg, { at: w.created_at, kind: 'win', n: 0, unit: 'tok', text: `Выигрыш: +${w.spins} Free Spin` });
     if (w.price > 0) add(w.tg, { at: w.created_at, kind: 'buy', n: -w.price, unit: 'tok', text: w.title + ' · прокрут' });
     if (w.tokens > 0) add(w.tg, { at: w.created_at, kind: 'wintok', n: w.tokens, unit: 'tok', text: w.title + ' · выигрыш' });
   }
@@ -229,9 +230,9 @@ const refBalance = async (tgId: number): Promise<number> => (await balanceOf(tgI
 
 /**
  * Колесо фортуны (продукт kind = 'wheel'). Цена продукта — цена прокрута, prizes — подарки с вероятностью p в % (сумма 100, шаг 0,01).
- * type: usd — $n на баланс клиента в профиле; item — товар магазина (item_id, label — вариант цены; скрытый товар тоже можно), tok — n токенов, none — без выигрыша.
+ * type: spin — n бесплатных прокрутов этого же колеса; usd — $n на баланс клиента в профиле; item — товар магазина (item_id, label — вариант цены; скрытый товар тоже можно), tok — n токенов, none — без выигрыша.
  */
-type Prize = { type: 'item' | 'tok' | 'usd' | 'none'; p: number; color: string; short: string; n: number; item_id: number; label: string };
+type Prize = { type: 'item' | 'tok' | 'usd' | 'spin' | 'none'; p: number; color: string; short: string; n: number; item_id: number; label: string };
 type PrizeView = Prize & { icon: string; name: string; val: number; auto: boolean };
 const COLORS = ['', 'gold', 'red', 'green'];
 // Коротко: «Кешбэк на баланс Pocket Option» + «Кешбэк $25» → «Кешбэк $25» (подпись варианта уже говорит, что это); «VIP-чат» + «месяц» → «VIP-чат — месяц»
@@ -243,6 +244,7 @@ async function wheelPrizes(it: any): Promise<PrizeView[]> {
   const items = new Map<number, any>((await db.query(`SELECT id, icon, name, price, opts, auto FROM points_items WHERE kind = 'item'`)).rows.map((x: any) => [x.id, x]));
   return ((Array.isArray(it.prizes) ? it.prizes : []) as Prize[]).map((z) => {
     if (z.type === 'tok') return { ...z, icon: '', name: `+${z.n} ${tokW(z.n)}`, val: z.n, auto: true };
+    if (z.type === 'spin') return { ...z, icon: '', name: `+${z.n} Free Spin`, val: 0, auto: true };
     if (z.type === 'usd') return { ...z, icon: '', name: '$' + String(z.n).replace('.', ','), val: 0, auto: true };
     const x = z.type === 'item' ? items.get(z.item_id) : null;
     if (!x) return { ...z, type: 'none', icon: '', name: 'Без выигрыша', val: 0, auto: true };
@@ -256,6 +258,9 @@ const wheelVer = (it: any, z: PrizeView[]) => createHash('sha1').update(JSON.str
 const FREE_MS = 24 * 3600_000;
 const freeLeft = async (tgId: number): Promise<number> =>
   Number((await db.query(`SELECT greatest(0, $2 - extract(epoch FROM now() - max(created_at)) * 1000)::float AS ms FROM points_spins WHERE tg_id = $1 AND free`, [tgId, FREE_MS])).rows[0].ms ?? 0);
+// Выигранные и ещё не потраченные прокруты этого колеса
+const bonusLeft = async (tgId: number, id: number): Promise<number> =>
+  Number((await db.query(`SELECT greatest(0, coalesce(sum(spins), 0) - count(*) FILTER (WHERE bonus)) AS n FROM points_spins WHERE tg_id = $1 AND item_id = $2`, [tgId, id])).rows[0].n);
 async function wheelOf(tgId: number, id: number) {
   const it = (await db.query(`SELECT * FROM points_items WHERE id = $1 AND active AND kind = 'wheel'`, [id])).rows[0];
   if (!it) return null;
@@ -266,16 +271,16 @@ async function wheelOf(tgId: number, id: number) {
   // Стримеры и аналитики, пока у клиентов нет ни одного выигрыша, видят выигрыши друг друга; клиентам выигрыши сотрудников не показываем никогда
   const role = (await db.query(`SELECT lead_role FROM leads WHERE tg_id = $1`, [tgId])).rows[0]?.lead_role;
   const wins = async (roles: string[] | null) => (await db.query(
-    `SELECT w.id, CASE WHEN w.prize_type = 'usd' THEN regexp_replace(w.prize_name, '^Кешбэк ', '') ELSE w.prize_name END AS prize, CASE WHEN w.prize_type = 'usd' THEN '' ELSE w.prize_icon END AS icon, w.tokens AS n, d.first_name AS name FROM points_spins w JOIN leads d ON d.tg_id = w.tg_id
+    `SELECT w.id, CASE WHEN w.prize_type = 'usd' THEN regexp_replace(w.prize_name, '^Кешбэк ', '') ELSE w.prize_name END AS prize, CASE WHEN w.prize_type = 'usd' THEN '' ELSE w.prize_icon END AS icon, w.tokens AS n, w.spins, d.first_name AS name FROM points_spins w JOIN leads d ON d.tg_id = w.tg_id
       WHERE w.prize_type <> 'none' AND ($1::text[] IS NULL OR coalesce(d.lead_role, 'lead') = ANY($1)) AND d.removed_at IS NULL AND d.banned_at IS NULL
       ORDER BY w.id DESC LIMIT 20`, [roles])).rows;
   let won = await wins(role === 'admin' ? null : ['lead']);
   if (!won.length && ['streamer', 'analyst'].includes(role)) won = await wins(['streamer', 'analyst']);
   const live = won
-    .map((x: any) => ({ id: x.id, icon: x.icon, prize: giftName(...((t: string) => { const i = t.indexOf(' — '); return (i < 0 ? [t, ''] : [t.slice(0, i), t.slice(i + 3)]) as [string, string]; })(String(x.prize ?? ''))), n: x.n, name: (String(x.name ?? '').trim().split(/\s+/)[0] ?? '').replace(/[@./:]/g, '').slice(0, 14) || 'Клиент' }));
+    .map((x: any) => ({ id: x.id, icon: x.icon, prize: giftName(...((t: string) => { const i = t.indexOf(' — '); return (i < 0 ? [t, ''] : [t.slice(0, i), t.slice(i + 3)]) as [string, string]; })(String(x.prize ?? ''))), n: x.n, spins: x.spins, name: (String(x.name ?? '').trim().split(/\s+/)[0] ?? '').replace(/[@./:]/g, '').slice(0, 14) || 'Клиент' }));
   return {
     en: await shopEn(), id: it.id, name: it.name, descr: it.descr, price: it.price, balance, live, ver: wheelVer(it, z),
-    free: !!it.free, freeLeft: it.free ? await freeLeft(tgId) : 0, minPayout: (await refRates()).minPayout,
+    free: !!it.free, freeLeft: it.free ? await freeLeft(tgId) : 0, bonus: await bonusLeft(tgId, it.id), minPayout: (await refRates()).minPayout,
     review: await reviewBonus(tgId),
     lessons: { reg: await lessonReg(tgId), tok: LESSON_TOK, all: LESSON_COUNT, paid: Number((await db.query(`SELECT count(*) AS n FROM lesson_progress WHERE tg_id = $1 AND tokens > 0`, [tgId])).rows[0].n) },
     lock: rank < it.rank ? s.ranks[Math.min(it.rank, s.ranks.length - 1)].name : null,
@@ -409,10 +414,13 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
       if (String((req.body ?? {}).ver ?? '') !== wheelVer(it, z)) return reply.code(409).send({ error: 'Колесо обновилось — посмотрите новые подарки и цену', changed: true });
       const free = (req.body as any)?.free === true;
       if (free && (!it.free || (await freeLeft(tgId)) > 0)) return reply.code(409).send({ error: 'Бесплатный прокрут ещё не готов', changed: true });
-      const price = free ? 0 : it.price;
+      const bonus = !free && (req.body as any)?.bonus === true;
+      const bonusN = await bonusLeft(tgId, it.id);
+      if (bonus && bonusN < 1) return reply.code(409).send({ error: 'Free Spin закончились', changed: true });
+      const price = free || bonus ? 0 : it.price;
       const s = await pointsSettings();
       const me = sumUp((await ledgers([tgId], s)).get(String(tgId)) ?? [], s);
-      if (!free && me.rank < it.rank) return reply.code(400).send({ error: `Откроется с ранга «${s.ranks[Math.min(it.rank, s.ranks.length - 1)].name}»` });
+      if (!free && !bonus && me.rank < it.rank) return reply.code(400).send({ error: `Откроется с ранга «${s.ranks[Math.min(it.rank, s.ranks.length - 1)].name}»` });
       if (me.balance < price) return reply.code(400).send({ error: `Не хватает ${price - me.balance} ${tokW(price - me.balance)}` });
       const w = z.map((x) => Math.round(x.p * 100));
       const total = w.reduce((a, x) => a + x, 0);
@@ -424,8 +432,8 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
       try {
         await c.query('BEGIN');
         const sp = await c.query(
-          `INSERT INTO points_spins (tg_id, item_id, price, title, prize_type, prize_name, prize_icon, tokens, usd, free) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-          [tgId, it.id, price, it.name, win.type, win.name, win.icon, win.type === 'tok' ? win.n : 0, win.type === 'usd' ? win.n : 0, free]);
+          `INSERT INTO points_spins (tg_id, item_id, price, title, prize_type, prize_name, prize_icon, tokens, usd, free, spins, bonus) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+          [tgId, it.id, price, it.name, win.type, win.name, win.icon, win.type === 'tok' ? win.n : 0, win.type === 'usd' ? win.n : 0, free, win.type === 'spin' ? win.n : 0, bonus]);
         if (win.type === 'item') await c.query(
           `INSERT INTO points_orders (tg_id, item_key, item_id, title, price, status, done_at, unit, spin_id) VALUES ($1,$2,$3,$4,0,$5,$6,'tok',$7)`,
           [tgId, 'item' + win.item_id, win.item_id, win.name, win.auto ? 'done' : 'new', win.auto ? new Date() : null, sp.rows[0].id]);
@@ -436,7 +444,7 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
       } finally {
         c.release();
       }
-      return { i: k, auto: win.auto, balance: me.balance - price + (win.type === 'tok' ? win.n : 0), freeLeft: free ? FREE_MS : it.free ? await freeLeft(tgId) : 0 };
+      return { i: k, auto: win.auto, bonus: bonusN - (bonus ? 1 : 0) + (win.type === 'spin' ? win.n : 0), balance: me.balance - price + (win.type === 'tok' ? win.n : 0), freeLeft: free ? FREE_MS : it.free ? await freeLeft(tgId) : 0 };
     } finally { spending.delete(tgId); }
   });
   // Обмен реферального баланса на токены по курсу из настроек (весь баланс или часть)
@@ -683,17 +691,20 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     const its = new Map<number, any>((await db.query(`SELECT id, opts FROM points_items WHERE kind = 'item'`)).rows.map((x: any) => [x.id, x]));
     const out: Prize[] = [];
     for (const [i, z] of list.entries()) {
-      const type = z?.type === 'item' ? 'item' : z?.type === 'tok' ? 'tok' : z?.type === 'usd' ? 'usd' : 'none';
+      const type = z?.type === 'item' ? 'item' : z?.type === 'tok' ? 'tok' : z?.type === 'usd' ? 'usd' : z?.type === 'spin' ? 'spin' : 'none';
       const p = r2(Number(z?.p)), n = type === 'usd' ? r2(Number(z?.n) || 0) : Math.round(Number(z?.n) || 0), id = Number(z?.item_id) || 0;
       if (!(p > 0 && p <= 100)) return `Подарок ${i + 1}: вероятность — больше 0 и до 100 %`;
       if (type === 'tok' && !(n > 0 && n <= 1e6)) return `Подарок ${i + 1}: укажите, сколько токенов`;
       if (type === 'usd' && !(n > 0 && n <= 10000)) return `Подарок ${i + 1}: укажите сумму в $`;
+      if (type === 'spin' && !(n > 0 && n <= 20)) return `Подарок ${i + 1}: Free Spin — от 1 до 20`;
       const x = its.get(id);
       if (type === 'item' && !x) return `Подарок ${i + 1}: выберите товар`;
       const label = type === 'item' ? h.str(z.label, 60) : '';
       if (label && !(x.opts ?? []).some((o: any) => o.label === label)) return `Подарок ${i + 1}: такого варианта товара больше нет`;
-      out.push({ type, p, color: COLORS.includes(z?.color) ? z.color : '', short: type === 'item' ? h.str(z?.short, 24).trim() : '', n: type === 'tok' || type === 'usd' ? n : 0, item_id: type === 'item' ? id : 0, label });
+      out.push({ type, p, color: COLORS.includes(z?.color) ? z.color : '', short: type === 'item' ? h.str(z?.short, 24).trim() : '', n: type === 'tok' || type === 'usd' || type === 'spin' ? n : 0, item_id: type === 'item' ? id : 0, label });
     }
+    // Прокруты выигрывают новые прокруты: больше 0,5 в среднем — колесо раздаёт слишком много
+    if (out.reduce((a, z) => a + (z.type === 'spin' ? z.p * z.n : 0), 0) > 50) return 'Слишком много Free Spin: в среднем за один прокрут должно выпадать не больше 0,5. Уменьшите шанс или количество';
     const sum = out.reduce((a, z) => a + Math.round(z.p * 100), 0);
     return sum === 10000 ? out : `Сумма вероятностей должна быть 100 %, сейчас ${String(sum / 100).replace('.', ',')} %`;
   };

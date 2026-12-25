@@ -2247,20 +2247,21 @@ async function shopItems(){
     const N=v=>Number(String(v).replace(',','.'))||0,F=v=>String(Math.round(v*100)/100).replace('.',',');
     const good=z=>goods.find(g=>g.id===z.item_id&&g.label===(z.label||''));
     const val=z=>z.type==='tok'?N(z.n):z.type==='item'?(good(z)||{val:0}).val:0;
-    const vTxt=z=>z.type==='none'?'—':z.type==='usd'?'$'+F(N(z.n)):val(z)+' ток.';
-    const drawSum=()=>{const t=Math.round(list.reduce((a,z)=>a+N(z.p),0)*100)/100,ev=list.reduce((a,z)=>a+N(z.p)*val(z),0)/100,evU=list.reduce((a,z)=>a+(z.type==='usd'?N(z.p)*N(z.n):0),0)/100,uT=evU>0?' + $'+(evU<.1?String(Math.round(evU*1000)/1000).replace('.',','):F(evU)):'',pr=N(price.value),left=pr-ev,ok=t===100;
+    const vTxt=z=>z.type==='none'?'—':z.type==='spin'?F(N(z.n)*N(price.value))+' ток.':z.type==='usd'?'$'+F(N(z.n)):val(z)+' ток.';
+    const drawSum=()=>{const t=Math.round(list.reduce((a,z)=>a+N(z.p),0)*100)/100,sp=list.reduce((a,z)=>a+(z.type==='spin'?N(z.p)*N(z.n):0),0)/100,k=sp<.95?1/(1-sp):20,ev=k*list.reduce((a,z)=>a+N(z.p)*val(z),0)/100,evU=k*list.reduce((a,z)=>a+(z.type==='usd'?N(z.p)*N(z.n):0),0)/100,uT=evU>0?' + $'+(evU<.1?String(Math.round(evU*1000)/1000).replace('.',','):F(evU)):'',pr=N(price.value),left=pr-ev,ok=t===100;
       const c=(b,l,col)=>el('div',{style:'flex:1;min-width:190px;background:var(--bg2,transparent);border:1px solid var(--line);border-radius:12px;padding:12px 14px'},el('b',{style:'display:block;font-size:18px'+(col?';color:'+col:'')},b),el('span',{class:'mut sm'},l));
-      sum.replaceChildren(c(F(t)+' %'+(ok?' ✓':''),ok?'Сумма вероятностей':t<100?'Не хватает '+F(100-t)+' % до 100':'Лишние '+F(t-100)+' %',ok?'var(--ok)':'var(--bad)'),c(F(ev)+' ток.'+uT,'В среднем отдаёте за один прокрут'),
+      sum.replaceChildren(c(F(t)+' %'+(ok?' ✓':''),ok?'Сумма вероятностей':t<100?'Не хватает '+F(100-t)+' % до 100':'Лишние '+F(t-100)+' %',ok?'var(--ok)':'var(--bad)'),c(F(ev)+' ток.'+uT,'В среднем отдаёте за один прокрут'+(sp>0?' (вместе с Free Spin)':'')),sp>0?c(F(sp),sp>.5?'Free Spin в среднем с одного прокрута — нельзя больше 0,5':'Free Spin выпадает в среднем с одного прокрута',sp>.5?'var(--bad)':''):null,
         c(F(left)+' ток.'+(pr>0?' ('+Math.round(left/pr*100)+' %)':''),left<0?'Токенов отдаёте больше, чем стоит прокрут':'Остаётся вам токенов с платного прокрута',left<0?'var(--bad)':''),
         free.checked?c(F(ev*30)+' ток.'+(evU>0?' + $'+F(evU*30):''),'Стоит один клиент в месяц, если крутит бесплатно каждый день'):null)};
     const COL=[['','Обычный'],['gold','🟡 Золотой'],['red','🔴 Красный'],['green','🟢 Зелёный']];
     const drawRows=()=>{box.replaceChildren(...list.map((z,i)=>{
-      const type=el('select',{style:'width:112px','aria-label':'Тип подарка'},el('option',{value:'item'},'Товар'),el('option',{value:'tok'},'Токены'),el('option',{value:'usd'},'Деньги $'),el('option',{value:'none'},'Пусто'));type.value=z.type;
-      type.addEventListener('change',()=>{z.type=type.value;if(z.type==='item'&&!good(z)&&goods[0]){z.item_id=goods[0].id;z.label=goods[0].label}drawRows()});
+      const type=el('select',{style:'width:126px','aria-label':'Тип подарка'},el('option',{value:'item'},'Товар'),el('option',{value:'tok'},'Токены'),el('option',{value:'usd'},'Деньги $'),el('option',{value:'spin'},'Free Spin'),el('option',{value:'none'},'Пусто'));type.value=z.type;
+      type.addEventListener('change',()=>{z.type=type.value;if(z.type==='item'&&!good(z)&&goods[0]){z.item_id=goods[0].id;z.label=goods[0].label}if(z.type==='spin'&&!(N(z.n)>=1&&N(z.n)<=20&&N(z.n)%1===0))z.n=1;drawRows()});
       let what;
       if(z.type==='item'){what=el('select',{style:'width:230px','aria-label':'Товар'},...(good(z)?[]:[el('option',{value:'-1'},'Выберите товар')]),...goods.map((g,k)=>el('option',{value:k},g.t+(g.off?' (скрыт)':''))));what.value=String(goods.indexOf(good(z)));what.addEventListener('change',()=>{const g=goods[Number(what.value)];if(!g)return;z.item_id=g.id;z.label=g.label;drawRows()})}
       else if(z.type==='tok'){const n=shopNum(z.n||'',{min:'1',step:'1',style:'width:90px','aria-label':'Сколько токенов'});n.addEventListener('input',()=>{z.n=N(n.value);vCell.textContent=vTxt(z);drawSum()});what=el('span',{style:'display:inline-flex;gap:8px;align-items:center'},n,'токенов')}
       else if(z.type==='usd'){const n=shopNum(z.n||'',{min:'0.01',step:'0.01',style:'width:90px','aria-label':'Сумма, $'});n.addEventListener('input',()=>{z.n=N(n.value);vCell.textContent=vTxt(z);drawSum()});what=el('span',{style:'display:inline-flex;gap:8px;align-items:center'},'$',n,'на баланс')}
+      else if(z.type==='spin'){const n=shopNum(z.n||'',{min:'1',max:'20',step:'1',style:'width:90px','aria-label':'Сколько Free Spin'});n.addEventListener('input',()=>{z.n=N(n.value);vCell.textContent=vTxt(z);drawSum()});what=el('span',{style:'display:inline-flex;gap:8px;align-items:center'},n,'Free Spin')}
       else what=el('span',{class:'mut'},'Без выигрыша');
       const short=z.type==='item'?el('input',{value:z.short||'',maxlength:'24',placeholder:'как название',style:'width:140px','aria-label':'Подпись на колесе'}):null;if(short)short.addEventListener('input',()=>{z.short=short.value});
       const col=el('select',{style:'width:142px','aria-label':'Цвет сектора'},...COL.map(([v,t])=>el('option',{value:v},t)));col.value=z.color||'';col.addEventListener('change',()=>{z.color=col.value});
@@ -2271,13 +2272,13 @@ async function shopItems(){
         el('td',{class:'mut sm'},z.type==='item'&&good(z)&&!good(z).auto?'подтверждение':'автоматически'),
         el('td',{},list.length>4?el('button',{type:'button',class:'btn o s',style:'color:var(--bad)',title:'Убрать подарок',onclick:()=>{list.splice(i,1);drawRows()}},'✕'):null))}));drawSum();addB.disabled=list.length>=16};
     const addB=el('button',{class:'btn o s',type:'button',style:'justify-self:start',onclick:()=>{list.push({type:'tok',n:1,p:''});drawRows()}},'+ Подарок');
-    price.addEventListener('input',drawSum);drawRows();
+    price.addEventListener('input',()=>{if(list.some(z=>z.type==='spin'))drawRows();else drawSum()});drawRows();
     const save=async()=>{const body={kind:'wheel',icon:icon.value,name:name.value,descr:descr.value,price:price.value,rank:Number(rk.value),active:active.checked,free:free.checked,prizes:list.map(z=>({type:z.type,item_id:z.item_id,label:z.label,short:z.short,color:z.color,n:z.n,p:N(z.p)}))};
       try{if(it.id)await api('/points/items/'+it.id,{method:'PATCH',body});else await api('/points/items',{method:'POST',body});shopEdit=null;toast('Сохранено');render({soft:true})}catch(x){toast(x.message)}};
     return el('div',{class:'card',style:'display:grid;gap:14px;border-color:var(--acc)'},el('b',{},it.id?'Изменить продукт':'Новый продукт'),
       el('div',{style:'display:flex;gap:12px;flex-wrap:wrap;align-items:end'},shopField('Тип продукта',kindSel(it,'wheel')),shopField('Значок',icon),el('div',{style:'flex:1;min-width:200px'},shopField('Название',name)),shopField('Цена прокрута, токенов',price),shopField('Крутить можно с ранга',rk)),
       shopField('Описание',descr),
-      el('div',{class:'mut sm'},'Подарок-товар берётся из «Продуктов» — подойдёт и скрытый: он не продаётся в магазине, но выпадает на колесе. «Деньги $» копятся на балансе клиента в профиле: он выводит их сам (заявки — «Подключение» → «Рефералы») или меняет на токены. Клиент по кнопке «i» видит правила и список призов без процентов.'),
+      el('div',{class:'mut sm'},'Подарок-товар берётся из «Продуктов» — подойдёт и скрытый: он не продаётся в магазине, но выпадает на колесе. «Деньги $» копятся на балансе клиента в профиле: он выводит их сам (заявки — «Подключение» → «Рефералы») или меняет на токены. «Free Spin» — бесплатные прокруты этого же колеса, копятся и не сгорают. Клиент по кнопке «i» видит правила и список призов без процентов.'),
       el('div',{style:'overflow-x:auto'},el('table',{class:'wf-t'},el('thead',{},el('tr',{},...['Тип','Подарок','Подпись на колесе','Цвет сектора','Вероятность','Выпадает','Стоимость','Выдача',''].map(t=>el('th',{},t)))),box)),
       addB,sum,
       el('label',{style:'display:flex;gap:8px;align-items:center;cursor:pointer'},active,'Показывать клиентам'),
