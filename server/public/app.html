@@ -819,8 +819,14 @@ function shell(title,body){
   if(topFor!==tab){topFor=tab;scrollTo(0,0)}   // другой раздел открываем с начала, а не с места прокрутки прошлого
 }
 let wfClose=null; // открыто колесо фортуны — нижнее меню сначала закрывает его
+// На главную с любого экрана — сразу: из памяти, а если её нет — каркас, пока грузятся данные. Прокрутка вверх вместе со сменой экрана (topFor)
+let homeFast=false;
+function goHome(){tab='home';topFor='';homeFast=true;const nv=root.querySelector('nav.tabs');if(nv)navOn(nv,'home');render()}
+/** Пока открыт сигнал, заранее грузим данные главной, чтобы возврат был мгновенным */
+const warmHome=()=>homePaths().filter(p=>!HC.has(p)).forEach(p=>api(p).catch(()=>{}));
 function go(t){
   if(wfClose)return wfClose(t);
+  if(t==='home')return goHome();
   tab=t;
 const nv=document.querySelector('nav.tabs');if(nv)navOn(nv,t);   // сразу, не дожидаясь ответа сервера
   render();
@@ -1095,7 +1101,12 @@ const hState=()=>{const a=hcGet('/signals/active'),q=hcGet('/signals/request'),d
 async function renderHome(cached){
   if(!me)await refreshMe();
   const ps=homePaths();
-  if(!(cached&&ps.every(p=>{const c=HC.get(p);return c&&Date.now()-c.t<18e5}))){hLoad(ps);return viewHome()}
+  if(!(cached&&ps.every(p=>{const c=HC.get(p);return c&&Date.now()-c.t<18e5}))){
+    hLoad(ps);
+    if(root.querySelector('nav.tabs')&&!root.querySelector('main .pc'))
+      shell('Hunter AI',[profileCard(),stats4(FN()?{deals:0,wins:0,losses:0,rate:null}:me.stats),el('div',{class:'card',style:'display:grid;place-items:center;min-height:230px'},el('span',{class:'spin'}))]);
+    return viewHome();
+  }
   HP=new Map(ps.map(p=>[p,Promise.resolve(hcGet(p))]));
   await viewHome();
   const was=hState(),m0=mutN,node=root.querySelector('main');
@@ -1108,7 +1119,7 @@ async function render(){
   clearTimers();
   const n=++rSeq,from=shownTab;shownTab=tab;
   try{
-    if(tab==='home')await renderHome(from&&from!=='home');
+    if(tab==='home'){const fast=homeFast;homeFast=false;await renderHome(fast||(from&&from!=='home'))}
     else if(tab==='deals')await viewDeals();
     else if(tab==='trainer')await viewTrainer();
     else if(tab==='shop')await viewShop();
@@ -1328,7 +1339,7 @@ async function signalPairs(){
     if(open){const inp=head.querySelector('input');if(inp)setTimeout(()=>inp.focus(),0)}
   };
   paint();
-  shell('Анализ',[el('button',{class:'back',type:'button',onclick:()=>{tab='home';render()}},'‹ Назад'),box,
+  shell('Анализ',[el('button',{class:'back',type:'button',onclick:()=>{goHome()}},'‹ Назад'),box,
     FN()&&FN().stage==='trial'?fdBadge('Учебный анализ ',el('b',{},(FN().used+1)+' из 3'),' — открывайте сделку на ',el('b',{},'демо-счёте'),'.'):null,go,
     el('div',{class:'note'},'Перед началом торговли проверяйте процент выплаты на платформе Pocket Option: он может меняться.')]);
 }
@@ -1403,8 +1414,8 @@ function signalLive(sg,skew,cfg){
   // Пропустить сигнал (доступно всем): он закроется и можно запросить новый
   const skipBtn=el('button',{class:'btn o',type:'button',onclick:async()=>{
     skipBtn.disabled=true;
-    if(sg.demo){toast('Сигнал пропущен');tab='home';render();return}
-    try{await api('/signals/'+sg.id+'/skip',{method:'POST'});toast('Сигнал пропущен');tab='home';render()}
+    if(sg.demo){toast('Сигнал пропущен');goHome();return}
+    try{await api('/signals/'+sg.id+'/skip',{method:'POST'});toast('Сигнал пропущен');goHome()}
     catch(e){toast(e.message);skipBtn.disabled=false}}},'Пропустить');
   const idle=el('div',{class:'two'},rate,skipBtn);
   const pm=()=>{rateBox.replaceChildren(el('b',{style:'font-size:15px'},'Чем закончился сигнал?'),
@@ -1460,8 +1471,9 @@ function signalRated(sg,result,step){
     ...(!more?[el('button',{class:'btn',type:'button',onclick:goHome},'На главную')]:[
     el('button',{class:'btn o',type:'button',onclick:()=>signalPrep(sg.pair,sg.expiry_sec||sg.expiry_min*60)},'Повторить анализ · '+sg.pair),
     el('button',{class:'btn',type:'button',onclick:()=>signalPairs()},'Запросить новый анализ'),
-    el('button',{class:'btn o',type:'button',onclick:()=>{toast('Торговля завершена');tab='home';render()}},'Завершить торговлю')]),
+    el('button',{class:'btn o',type:'button',onclick:()=>{toast('Торговля завершена');goHome()}},'Завершить торговлю')]),
     el('p',{class:'sm',style:'margin:0'},'Не пытайтесь отыграться и торгуйте только той суммой, которую готовы потерять.')]);
+  scrollTo(0,0);warmHome();
 }
 /** Кнопка «Сигнал» в меню: есть активный сигнал — сразу его экран (свой по запросу важнее, иначе ближайший последний от аналитика), нет — главная */
 async function goSignal(){
@@ -1480,14 +1492,13 @@ async function goSignal(){
   tab=shownTab='home';rDone=n;
   signalResult({signal:sg,cfg:a.cfg,now:a.now});
 }
-const goHome=()=>{tab='home';scrollTo(0,0);render()};
 function signalResult(r){
   clearTimers();
   if(r.skew===undefined)r.skew=Date.parse(r.now)-Date.now();
   shell('Сигнал',[signalLive(r.signal,r.skew!==undefined?r.skew:Date.parse(r.now)-Date.now(),r.cfg),
     el('button',{class:'btn o',type:'button',onclick:goHome},'На главную'),
     el('p',{class:'sm',style:'margin:0'},(r.signal.requested_by||r.signal.demo?'Это мнение ИИ-ассистента, а не гарантия результата.':'Это мнение аналитика, а не гарантия результата.')+' Торгуйте только той суммой, которую готовы потерять.')]);
-  sigView=r;scrollTo(0,0);
+  sigView=r;scrollTo(0,0);warmHome();
 }
 
 async function refreshMe(){me=await api('/me');syncLang();syncTheme();if(window.hunterNy)hunterNy(me.leadRole==='admin');return me}
@@ -1531,7 +1542,7 @@ async function fdAct(action,extra){
 function fdBar(){
   if(!me||!me.funnelDemo)return null;
   return el('div',{class:'fd-bar',role:'status'},el('span',{},'🧪 Демонстрация новой воронки: регистрация и пополнение придут сами через 5 сек'),
-    el('button',{type:'button',onclick:async()=>{await fdAct('exit');toast('Демонстрация завершена');tab='home';render()}},'Выйти'));
+    el('button',{type:'button',onclick:async()=>{await fdAct('exit');toast('Демонстрация завершена');goHome()}},'Выйти'));
 }
 const fdBadge=(...k)=>el('div',{class:'fd-badge'},el('span',{'aria-hidden':'true'},'🧪'),el('span',{},...k));
 const fdCnt=n=>el('div',{class:'fd-cnt'},[1,2,3].map(i=>el('i',{class:i<=n?'on':''})));
@@ -1594,11 +1605,11 @@ function funnelGate(pair,sec){
   clearTimers();
   const reg=async r=>{
     if(me.funnelDemo){const res=await fdAct('region',{region:r});if(!res)return;
-      toast('Демонстрация: ссылка не открывается, регистрация придёт через 5 сек');tab='home';render();return}
+      toast('Демонстрация: ссылка не открывается, регистрация придёт через 5 сек');goHome();return}
     const url=me.registerUrl&&me.registerUrl[r];
     if(!url){toast('Ссылка регистрации для этого региона пока не настроена. Напишите нам через «Поддержка».');return}
     try{const x=await api('/funnel',{method:'POST',body:{action:'region',region:r}});me.funnel=x.funnel;me.region=r}catch(e){toast(e.message);return}
-    openLink(url);tab='home';render();
+    openLink(url);goHome();
   };
   shell('Анализ',[el('button',{class:'back',type:'button',onclick:()=>signalPairs()},'‹ Назад'),
     (()=>{const t=new Date(nowMs()+32000),p2=n=>String(n).padStart(2,'0'),row=(k,v,st)=>el('div',{class:'r'},el('span',{},k),el('b',{style:st||''},v));
@@ -2844,7 +2855,7 @@ function welcomeTeam(demo){
       el('b',{class:'wt-t'},'Вы в команде Hunter Team!'),
       el('div',{class:'sm',style:'text-align:center'},'Пополнение получено, доступ открыт навсегда. Сигналы и анализ — без ограничений.'),
       me.manager?el('div',{class:'wt-trd'},traderBlock()):null,
-      el('button',{class:'btn',type:'button',onclick:()=>{v.remove();if(!demo)api('/welcome',{method:'POST'}).catch(()=>{});tab='home';render()}},'Получить первый сигнал')));
+      el('button',{class:'btn',type:'button',onclick:()=>{v.remove();if(!demo)api('/welcome',{method:'POST'}).catch(()=>{});goHome()}},'Получить первый сигнал')));
   document.body.append(v);
 }
 /** Подсказка «Это ваш профиль» у кнопки «Профиль» в меню: один раз всем. Экран затемнён, пока не нажмут ✕, «Открыть» или саму кнопку */
