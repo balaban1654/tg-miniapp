@@ -40,12 +40,12 @@ html,body{margin:0;height:100%}
 /* Полосу прокрутки не показываем, листать экран можно как обычно */
 html{scrollbar-width:none;-ms-overflow-style:none}
 html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0}
-body{font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#1a0f33,#0d0817 45%) fixed,var(--bg);color:var(--fg);font:14px/1.5 var(--fb);overscroll-behavior:none}
+body{font-variant-numeric:tabular-nums;background:var(--bg);color:var(--fg);font:14px/1.5 var(--fb);overscroll-behavior:none}
 h1,h2,h3{font-family:var(--fd);margin:0;line-height:1.25}
 button{font:inherit;color:inherit}
 [hidden]{display:none!important}
 #root{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
-.hd{position:sticky;top:0;z-index:5;background:#0d0817ee;backdrop-filter:blur(8px);padding:calc(12px + var(--fs-t,0px)) 16px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hd{position:sticky;top:0;z-index:5;background:#0d0817ee;backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(12px + var(--fs-t,0px)) 16px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .brand{display:flex;gap:8px;align-items:center;font:700 15px var(--fd)}
 .logo{width:34px;height:34px;border-radius:50%;background:var(--acc);display:grid;place-items:center;font:700 12px var(--fd);overflow:hidden;flex:none;border:1.5px solid var(--acc)}
 .logo img{width:100%;height:100%;object-fit:cover;display:block}
@@ -485,7 +485,6 @@ html[data-theme=light] .wf,html[data-theme=light] .wf-pop{--bg:#0d0817;--bg2:#15
 
 /* Светлая тема (Профиль → Тема): та же вёрстка, другая палитра. Включается атрибутом data-theme="light" у <html> */
 html[data-theme=light]{--bg:#f6f4fb;--bg2:#efeaf9;--card:#ffffff;--card2:#f3effc;--line:#e3dcf3;--fg:#1b1530;--mut:#6d6585;--acc:#7c3aed;--acc2:#7c3aed;--acc3:#6a2fe0;--ok:#13996a;--warn:#d97706;--bad:#e11d48;color-scheme:light}
-html[data-theme=light] body{background:linear-gradient(180deg,#efe9fb,#f6f4fb 45%) fixed,var(--bg)}
 html[data-theme=light] .hd{background:rgba(246,244,251,.92);border-bottom:1px solid var(--line)}
 html[data-theme=light] body:not(.wf-on) .tabs{--gl:rgba(255,255,255,.6);--gt:#544a6d;--ga:#7026e6;--gb:rgba(143,77,255,.13);--gh:rgba(255,255,255,.95);--gm:rgba(255,255,255,.55);box-shadow:0 12px 30px rgba(70,35,140,.24),0 0 0 1px rgba(90,50,170,.08),inset 0 0 16px var(--gm),inset 0 -6px 12px -8px var(--gh)}
 html[data-theme=light] .pay.g,html[data-theme=light] .gw-p-row{background:rgba(27,21,48,.05)}
@@ -675,7 +674,7 @@ try{const u=tg&&tg.initDataUnsafe;if(u&&u.start_param&&u.user&&!u.user.allows_wr
 function applyTheme(t){
   const light=t==='light',c=light?'#f6f4fb':'#0d0817';
   if(light)document.documentElement.setAttribute('data-theme','light');else document.documentElement.removeAttribute('data-theme');
-  try{tg&&tg.setHeaderColor&&tg.setHeaderColor(c);tg&&tg.setBackgroundColor&&tg.setBackgroundColor(c);tg&&tg.setBottomBarColor&&tg.setBottomBarColor(light?'#ffffff':'#0b0616')}catch{}
+  try{tg&&tg.setHeaderColor&&tg.setHeaderColor(c);tg&&tg.setBackgroundColor&&tg.setBackgroundColor(c);tg&&tg.setBottomBarColor&&tg.setBottomBarColor(c)}catch{}
   const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',c);
 }
 applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'light':'dark');
