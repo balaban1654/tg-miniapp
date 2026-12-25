@@ -1,6 +1,6 @@
 import { fraudCheck } from './fraud.js';
 import { referralAppRoutes } from './referral.js';
-import { pointsRoutes, pointsOpen, LESSON_TOK } from './points.js';
+import { pointsRoutes, pointsOpen, lessonReg, LESSON_TOK } from './points.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHash, createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import { db, attachLead } from './db.js';
@@ -555,7 +555,9 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
   });
   app.get('/trainer', { preHandler: auth }, async (req) => {
     const done = new Map<number, number>((await db.query('SELECT lesson, tokens FROM lesson_progress WHERE tg_id = $1', [req.tg!.id])).rows.map((x) => [x.lesson, x.tokens]));
-    return LESSONS.map((l) => ({ ...l, done: done.has(l.id), tok: LESSON_TOK, paid: (done.get(l.id) ?? 0) > 0 }));
+    const reg = await lessonReg(req.tg!.id);
+    // paid — токены начислены; wait — урок пройден, токены придут после регистрации
+    return LESSONS.map((l) => { const t = (done.get(l.id) ?? 0) > 0; return { ...l, done: done.has(l.id), tok: LESSON_TOK, reg, paid: t && reg, wait: t && !reg }; });
   });
 
   app.post<{ Params: { id: string } }>('/trainer/:id/done', { preHandler: auth }, async (req, reply) => {
@@ -565,7 +567,7 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
     const r = await db.query(
       `INSERT INTO lesson_progress (tg_id, lesson, tokens, tok_at) VALUES ($1,$2,$3,now())
        ON CONFLICT (tg_id, lesson) DO UPDATE SET tokens = excluded.tokens, tok_at = now() WHERE lesson_progress.tokens = 0`, [req.tg!.id, id, LESSON_TOK]);
-    return { ok: true, tokens: r.rowCount ? LESSON_TOK : 0 };
+    return { ok: true, tokens: r.rowCount ? LESSON_TOK : 0, wait: !(await lessonReg(req.tg!.id)) };
   });
 
   // Активные сигналы клиента. Общий (от аналитика) работает так же, как сигнал по запросу: свёрнутая карточка, полный экран с

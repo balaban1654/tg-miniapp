@@ -9,6 +9,13 @@ import type { Role } from './auth.js';
 /** Уроки тренажёра: сколько их и сколько токенов за каждый (один раз за урок) */
 export const LESSON_COUNT = 3;
 export const LESSON_TOK = 10;
+/** Токены за уроки действуют только у зарегистрированных на Pocket Option (решение владельца 25.12): пройденное раньше ждёт и начисляется само после регистрации.
+ *  Смотрим и на события: после «Разрешить новую регистрацию» основного Pocket ID временно нет, а токены остаются. Сотрудникам — без условия */
+const LESSON_REG = (d: string) => `(coalesce(${d}.lead_role, 'lead') NOT IN ('lead', 'test') OR ${d}.trader_id IS NOT NULL
+  OR EXISTS (SELECT 1 FROM events le WHERE le.tg_id = ${d}.tg_id AND le.type IN ('reg', 'ftd')))`;
+export async function lessonReg(tgId: number): Promise<boolean> {
+  return !!(await db.query(`SELECT ${LESSON_REG('d')} AS ok FROM leads d WHERE d.tg_id = $1`, [tgId])).rows[0]?.ok;
+}
 
 /**
  * Hunter Points — программа лояльности (схема с 23.12, решение владельца). Две отдельные величины:
@@ -104,8 +111,8 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
     `SELECT w.referrer_id::text AS tg, w.tokens, w.created_at, d.first_name FROM referral_rewards w JOIN leads d ON d.tg_id = w.tg_id
       WHERE w.tokens > 0 AND ($1::text[] IS NULL OR w.referrer_id::text = ANY($1))`, [ids])).rows;
   const les = (await db.query(
-    `SELECT tg_id::text AS tg, lesson, tokens, tok_at FROM lesson_progress
-      WHERE tokens > 0 AND ($1::text[] IS NULL OR tg_id::text = ANY($1))`, [ids])).rows;
+    `SELECT p.tg_id::text AS tg, p.lesson, p.tokens, p.tok_at FROM lesson_progress p JOIN leads d ON d.tg_id = p.tg_id
+      WHERE p.tokens > 0 AND ${LESSON_REG('d')} AND ($1::text[] IS NULL OR p.tg_id::text = ANY($1))`, [ids])).rows;
   const promos = (await db.query(
     `SELECT u.tg_id::text AS tg, u.tokens, u.created_at, p.code FROM promo_uses u JOIN promo_codes p ON p.id = u.code_id
       WHERE ($1::text[] IS NULL OR u.tg_id::text = ANY($1))`, [ids])).rows;
@@ -237,7 +244,7 @@ async function wheelOf(tgId: number, id: number) {
   return {
     en: await shopEn(), id: it.id, name: it.name, descr: it.descr, price: it.price, balance, live, ver: wheelVer(it, z),
     free: !!it.free, freeLeft: it.free ? await freeLeft(tgId) : 0, minPayout: (await refRates()).minPayout,
-    lessons: { tok: LESSON_TOK, all: LESSON_COUNT, paid: Number((await db.query(`SELECT count(*) AS n FROM lesson_progress WHERE tg_id = $1 AND tokens > 0`, [tgId])).rows[0].n) },
+    lessons: { reg: await lessonReg(tgId), tok: LESSON_TOK, all: LESSON_COUNT, paid: Number((await db.query(`SELECT count(*) AS n FROM lesson_progress WHERE tg_id = $1 AND tokens > 0`, [tgId])).rows[0].n) },
     lock: rank < it.rank ? s.ranks[Math.min(it.rank, s.ranks.length - 1)].name : null,
     prizes: z.map(({ type, icon, name, short, color, n, p }) => ({ type, icon, name, short, color, n, p })),
   };

@@ -1036,7 +1036,7 @@ async function openWheel(id){
       el('h4',{},T('Как получить дополнительные прокруты?','How to get more spins?')),
       row(1,el('b',{},T('Пригласите друга','Invite a friend')),refTile()),
       row(2,el('b',{},T('Пройдите уроки в тренажёре','Complete the trainer lessons')),
-        el('span',{},T('За каждый урок — '+tk(d.lessons.tok)+', один раз. ',tk(d.lessons.tok)+' for each lesson, once. ')+(d.lessons.paid>=d.lessons.all?T('Все уроки пройдены, токены начислены ✓','All lessons are done, tokens credited ✓'):T('Получено: '+d.lessons.paid+' из '+d.lessons.all+'.','Received: '+d.lessons.paid+' of '+d.lessons.all+'.'))),
+        el('span',{},T('За каждый урок — '+tk(d.lessons.tok)+', один раз. ',tk(d.lessons.tok)+' for each lesson, once. ')+(!d.lessons.reg?T('Начисляются после регистрации на Pocket Option.'+(d.lessons.paid?' Пройдено: '+d.lessons.paid+' из '+d.lessons.all+'.':''),'Credited after you register on Pocket Option.'+(d.lessons.paid?' Completed: '+d.lessons.paid+' of '+d.lessons.all+'.':'')):d.lessons.paid>=d.lessons.all?T('Все уроки пройдены, токены начислены ✓','All lessons are done, tokens credited ✓'):T('Получено: '+d.lessons.paid+' из '+d.lessons.all+'.','Received: '+d.lessons.paid+' of '+d.lessons.all+'.'))),
         d.lessons.paid>=d.lessons.all?null:el('button',{type:'button',class:'wf-lnk',onclick:()=>close('trainer')},T('Открыть тренажёр ›','Open the trainer ›'))),
       row(3,el('b',{},T('Выполняйте задания','Complete tasks')),el('span',{},T('За каждое задание — токены.','Tokens for every task.')),el('span',{class:'wf-soon'},T('Скоро','Coming soon'))),
       d.free?row(4,el('b',{},T('1 бесплатный прокрут каждый день','1 free spin every day')),el('span',{},T('Раз в 24 часа. Сколько осталось до следующего — на кнопке «Крутить».','Once every 24 hours. The time left is shown on the “Spin” button.'))):null,
@@ -2331,7 +2331,7 @@ function lesson1(n=1){
 /** Урок пройден: отметить на сервере; токены — один раз за урок. true — начислены и показаны */
 async function lessonDone(n){
   try{const r=await api('/trainer/'+n+'/done',{method:'POST'});if(!r.tokens||!shopOn())return false;balCache=null;
-    toast(TL('+'+tokS(r.tokens)+' за урок '+n,'+'+tkL(r.tokens)+' for lesson '+n));return true}catch{return false}
+    toast(r.wait?TL(tokS(r.tokens)+' за урок '+n+' придут после регистрации',tkL(r.tokens)+' for lesson '+n+' will come after registration'):TL('+'+tokS(r.tokens)+' за урок '+n,'+'+tkL(r.tokens)+' for lesson '+n));return true}catch{return false}
 }
 async function viewTrainer(sel){
   if(!me)await refreshMe();
@@ -2345,8 +2345,8 @@ async function viewTrainer(sel){
   const next=lessons.find(l=>!l.done)||lessons[0];
   shell('Тренажёр',[el('div',{},el('h2',{style:'font-size:20px'},'Тренажёр'),
     el('p',{class:'sm',style:'margin:8px 0 0;font-size:14px;line-height:1.5'},'Три урока на учебном графике: как настроить терминал и зайти по сигналу. Учебный баланс 1 000 $ — рисковать нечем.'),
-      shopOn()&&lessons.some(l=>!l.paid)?el('p',{class:'sm ls-t'},tokIco(),TL('За каждый пройденный урок — '+tokS(lessons[0].tok),tkL(lessons[0].tok)+' for every completed lesson')):null),
-    lessons.map(l=>el('button',{class:'lesson',type:'button',onclick:()=>viewTrainer(l.id)},el('div',{class:'num'+(l.done?' done':'')},l.done?'✓':l.id),el('div',{style:'flex:1;min-width:0'},el('b',{},'Урок '+l.id+' · '+l.title),el('div',{class:'sm'},l.sub)),shopOn()?el('span',{class:'ls-tk'+(l.paid?' got':''),'aria-label':(l.paid?TL('Получено: ','Received: '):TL('За урок: ','For the lesson: '))+tkL(l.tok)},(l.paid?'✓ ':'+')+l.tok,tokIco()):null)),
+      shopOn()&&lessons.some(l=>!l.paid)?el('p',{class:'sm ls-t'},tokIco(),el('span',{},TL('За каждый пройденный урок — '+tokS(lessons[0].tok),tkL(lessons[0].tok)+' for every completed lesson')+(lessons[0].reg?'':TL('. Начислим после регистрации на Pocket Option','. Credited after you register on Pocket Option')))):null),
+    lessons.map(l=>el('button',{class:'lesson',type:'button',onclick:()=>viewTrainer(l.id)},el('div',{class:'num'+(l.done?' done':'')},l.done?'✓':l.id),el('div',{style:'flex:1;min-width:0'},el('b',{},'Урок '+l.id+' · '+l.title),el('div',{class:'sm'},l.sub)),shopOn()?el('span',{class:'ls-tk'+(l.paid?' got':''),'aria-label':(l.paid?TL('Получено: ','Received: '):l.wait?TL('После регистрации: ','After registration: '):TL('За урок: ','For the lesson: '))+tkL(l.tok)},(l.paid?'✓ ':l.wait?'🔒 ':'+')+l.tok,tokIco()):null)),
     lessons.every(l=>l.done)
       ?[needReg()?el('button',{class:'btn',type:'button',onclick:()=>go('home')},'Зарегистрироваться'):null,
         el('button',{class:needReg()?'btn o':'btn',type:'button',onclick:()=>viewTrainer(1)},'Пройти заново'),demoBtn]
