@@ -146,7 +146,7 @@ main{flex:1;padding:6px 16px calc(110px + max(env(safe-area-inset-bottom,0px),va
 .pc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px}
 .since{display:flex;align-items:center;gap:8px;font-size:13px;line-height:17px;white-space:nowrap}.since svg{width:32px;height:32px;flex:none;display:block}.since span{display:block}
 .ht{display:grid;gap:10px;min-width:0}.ht button{font-family:var(--fb);color:inherit;text-align:left;cursor:pointer}.ht small{font-size:12px;color:var(--mut)}
-.ht-top{display:flex;justify-content:space-between;align-items:center}.ht-top>b{font:700 16px var(--fd)}.ht .my-deals{color:var(--acc2);margin:-10px 0}
+.ht-top{display:flex;justify-content:space-between;align-items:center}.ht-top>b{font:700 16px var(--fd)}.ht:empty{display:none}
 .ht-c{display:flex;align-items:center;gap:13px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:13px 14px}.ht-x{flex:1;min-width:0;display:grid;gap:3px}.ht-x b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ht-a{position:relative;flex:none;width:46px;height:46px}.ht-a img{width:46px;height:46px;border-radius:50%;object-fit:cover;display:block;box-shadow:0 0 0 1.5px var(--acc)}.ht-a i{position:absolute;right:-4px;bottom:-3px;width:21px;height:21px;box-sizing:border-box;border-radius:50%;background:#2aabee;border:2px solid var(--card);display:grid;place-items:center}
 .ht-o{flex:none;background:rgba(42,171,238,.18);color:#5cc4f7;font:700 13px var(--fb);border-radius:13px;padding:9px 13px}
@@ -783,7 +783,7 @@ const shopOn=()=>!!(me&&(me.points||me.leadRole==='admin'||me.leadRole==='stream
 
 const clockNow=()=>new Date(nowMs()).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 setInterval(()=>{const t=clockNow();document.querySelectorAll('.clk').forEach(n=>{if(n.textContent!==t)n.textContent=t})},250);
-const navKey=t=>t==='deals'||t==='media'?'home':t==='balance'||t==='referral'?'profile':t;   // разделы, которых нет в меню
+const navKey=t=>t==='deals'?'home':t==='balance'||t==='referral'?'profile':t;   // разделы, которых нет в меню
 function navOn(nav,t){
   const k=navKey(t),i=TABS_ALL.findIndex(x=>x[0]===k),dr=nav.querySelector('.drop');
   nav.querySelectorAll('button').forEach((b,n)=>{b.classList.toggle('on',n===i);if(n===i)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
@@ -1109,7 +1109,6 @@ async function render(){
     if(tab==='home')await renderHome(from&&from!=='home');
     else if(tab==='deals')await viewDeals();
     else if(tab==='trainer')await viewTrainer();
-    else if(tab==='media')await viewMedia();
     else if(tab==='shop')await viewShop();
     else if(tab==='tasks')viewTasks();
     else if(tab==='profile')viewProfile();
@@ -2331,12 +2330,6 @@ function lessonView(l){
     finish]);
 }
 
-/** Иконка «открыть во внешней ссылке»: квадрат со стрелкой */
-function extIcon(){
-  const n=el('span',{class:'ext','aria-hidden':'true'});
-  n.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 14v4.5a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 014 18.5v-11A1.5 1.5 0 015.5 6H10"/><path d="M14 4h6v6"/><path d="M20 4l-9 9"/></svg>';
-  return n;
-}
 /** Круг с аватаркой из Telegram. Пока не загрузилась или нет фото, показываем первую букву */
 /** Флаг страны картинкой: на Windows эмодзи-флаги показываются буквами */
 function flagImg(cc){
@@ -2349,18 +2342,6 @@ function subsText(n){
   if(n==null)return '';
   const v=n>=1e6?(n/1e6).toFixed(1).replace('.',',')+' млн':n>=1e4?Math.round(n/1e3)+' тыс.':n>=1e3?(n/1e3).toFixed(1).replace('.',',')+' тыс.':String(n);
   return v+' подписчиков';
-}
-function mediaAva(x,size){
-  const n=el('div',{class:'ava',style:size?'width:'+size+'px;height:'+size+'px;flex:none':''},(x.title||'?').slice(0,1).toUpperCase());
-  if(x.photo){const img=new Image();img.alt='';img.onload=()=>n.replaceChildren(img);img.src=x.photo}
-  return n;
-}
-/** Аватарка трейдера: пока его смена идёт, вокруг красное кольцо, нажатие открывает эфир (а не личку) */
-function traderAva(t){
-  const a=mediaAva(t);
-  if(!t.live)return a;
-  const go=e=>{e.stopPropagation();openLink(t.live)};
-  return el('div',{class:'avl',role:'link',tabindex:'0',title:'Сейчас в эфире',onclick:go,onkeydown:e=>{if(e.key==='Enter')go(e)}},a,el('i',{class:'lvb'},'LIVE'));
 }
 
 const IC_IMG='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M10 14L21 3M21 14v5a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h5"/></svg>';
@@ -2456,52 +2437,6 @@ function reviewsAll(d,changed){
       list));
   document.addEventListener('keydown',onKey);document.body.append(v);
 }
-/** Лента отзывов: сама листается каждые 4 сек по кругу, точки снизу.
- *  Палец — пауза, листаешь сам; через 8 сек без касаний снова сама. На ПК (мышь): стрелки при наведении, наведение — пауза */
-function rvCarousel(items){
-  const chips=items.map(r=>{const c=reviewCard(r);c.classList.add('rv-chip');return c});
-  const strip=el('div',{class:'rv-strip'},chips);
-  // До 10 отзывов — точки, больше — счётчик «3 / 15»
-  const many=chips.length>10,dots=el('div',{class:'rv-dots'+(many?' n':'')},many?null:chips.map((_,i)=>el('i',{onclick:()=>goTo(i,true)})));
-  const pc=matchMedia('(hover:hover) and (pointer:fine)').matches;
-  let idle=0,hover=false,cur=0;
-  const pause=()=>{idle=Date.now()+8000};
-  const last=()=>strip.scrollLeft>=strip.scrollWidth-strip.clientWidth-4;
-  const near=()=>{const x=strip.scrollLeft;let b=0;chips.forEach((c,i)=>{if(Math.abs(c.offsetLeft-chips[0].offsetLeft-x)<Math.abs(chips[b].offsetLeft-chips[0].offsetLeft-x))b=i});return last()?chips.length-1:b};
-  function goTo(i,user){if(user)pause();const n=chips.length;i=(i%n+n)%n;strip.scrollTo({left:chips[i].offsetLeft-chips[0].offsetLeft,behavior:'smooth'})}
-  const mark=()=>{cur=near();if(many)dots.textContent=(cur+1)+' / '+chips.length;else [...dots.children].forEach((x,i)=>x.classList.toggle('on',i===cur))};
-  let raf=0;strip.addEventListener('scroll',()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(mark)},{passive:true});
-  ['touchstart','pointerdown'].forEach(e=>strip.addEventListener(e,pause,{passive:true}));
-  const wrap=el('div',{class:'rv-car'+(pc?' pc':'')},strip);
-  if(pc){
-    wrap.addEventListener('mouseenter',()=>{hover=true});wrap.addEventListener('mouseleave',()=>{hover=false;pause()});
-    wrap.append(el('button',{type:'button',class:'rv-arr l','aria-label':'Назад',onclick:()=>goTo(cur-1,true)},'‹'),
-      el('button',{type:'button',class:'rv-arr r','aria-label':'Вперёд',onclick:()=>goTo(last()?0:cur+1,true)},'›'));
-  }
-  const tm=setInterval(()=>{if(!wrap.isConnected){clearInterval(tm);return}
-    if(hover||document.hidden||Date.now()<idle||chips.length<2)return;goTo(last()?0:cur+1)},4000);
-  setTimeout(mark,0);
-  return el('div',{style:'display:grid;gap:8px'},wrap,chips.length>1?dots:null);
-}
-async function reviewsBlock(){
-  let d={items:[],count:0,avg:0,dist:{}};
-  try{d=await api('/reviews')}catch{}
-  const box=el('div',{style:'display:grid;gap:10px'});
-  const reload=async()=>{const n=await reviewsBlock();box.replaceWith(n)};
-  const total=d.items.length,en=isEn();
-  // Итог: оценка, звёзды, число отзывов и полоски — сколько поставили 5, 4, 3, 2, 1
-  const dist=d.dist||{},mx=Math.max(1,...[1,2,3,4,5].map(k=>dist[k]||0));
-  const sum=d.count?el('div',{class:'card rv-sum2'},
-    el('div',{class:'rv-avg'},el('b',{},String(d.avg).replace('.',',')),starsEl(Math.round(d.avg)),el('span',{class:'sm'},d.count+' '+(en?'reviews':plural(d.count,'отзыв','отзыва','отзывов')))),
-    el('div',{class:'rv-bars'},...[5,4,3,2,1].map(k=>el('div',{class:'rv-bar'},el('span',{},String(k)),el('i',{},el('u',{style:'width:'+Math.round((dist[k]||0)/mx*100)+'%'})))))):null;
-  // Лента свежих отзывов вбок; нажатие — все отзывы
-  const strip=total?rvCarousel(d.items):el('div',{class:'card sm',style:'text-align:center;line-height:1.5'},'Отзывов пока нет. Станьте первым, кто поделится опытом.');
-  box.append(...[
-    el('div',{class:'md-h'},el('b',{},'Отзывы'),total?allLink(()=>reviewsAll(d,reload)):null),
-    sum,strip,
-    el('button',{class:'btn o sm2',type:'button',onclick:()=>reviewDialog(reload)},'Добавить отзыв')].filter(Boolean));
-  return box;
-}
 /** Новости команды: строками — число и месяц, заголовок, первая строка; нажатие раскрывает текст на месте. Свежие (3 дня) — «NEW».
  *  На странице три последние, «Все →» открывает полный список */
 function newsRow(n){
@@ -2524,38 +2459,38 @@ function newsAll(items){
       el('div',{class:'card nw-list'},items.map(newsRow))));
   document.addEventListener('keydown',onKey);document.body.append(v);
 }
-const allLink=(fn,n)=>el('button',{type:'button',class:'all-lnk',onclick:fn},(isEn()?'All':'Все')+(n?' '+n:'')+' →');
-function newsBlock(items){
-  const head=el('div',{class:'md-h'},el('b',{},'Новости команды'),items.length>3?allLink(()=>newsAll(items)):null);
-  if(!items.length)return el('div',{style:'display:grid;gap:10px'},head,el('div',{class:'card',style:'display:grid;gap:6px'},el('b',{style:'font-size:14px'},'Скоро здесь появятся новости'),el('div',{class:'sm',style:'line-height:1.5'},'Обновления тренажёра, итоги недели, новые трейдеры и важные объявления команды. Заглядывайте сюда почаще, чтобы ничего не пропустить.')));
-  return el('div',{style:'display:grid;gap:10px'},head,el('div',{class:'card nw-list'},items.slice(0,3).map(newsRow)));
-}
-/** Блок «Hunter Team» в конце «Сигнала»: канал, отзывы и новости; «Подробнее» — раздел «Медиа».
- *  Экран его не ждёт: рисуется из памяти (HT), раз в 2 минуты обновляется; нет данных — нет плитки (заголовок с «Подробнее» есть всегда: другого входа в «Медиа» нет) */
+/** Блок «Hunter Team — медиа» в конце «Сигнала»: каналы, отзывы (нажатие — все отзывы и «Добавить») и новости. Отдельного раздела «Медиа» нет.
+ *  Экран его не ждёт: рисуется из памяти (HT), раз в 2 минуты обновляется; нет данных — нет плитки */
 let HT=null;
 const HT_TG='<svg viewBox="0 0 24 24" width="11" height="11" fill="#fff" aria-hidden="true"><path d="M21.5 4.3L18.3 19.2c-.2 1-.9 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.4-4.8 8.7-7.9c.4-.3-.1-.5-.6-.2L6.3 13.1l-4.6-1.4c-1-.3-1-1 .2-1.500l18-6.900c.8-.3 1.600.2 1.600 1z"/></svg>';
 const htIco=p=>svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>');
+const rvIc=()=>htIco('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.900-.8z"/>');
 function teamBlock(){
   const box=el('section',{class:'ht','aria-label':'Hunter Team'}),key=String(VIEW_AS||'');
   const draw=()=>{
-    const [m,news,rev]=HT?HT.d:[],en=isEn(),c=m&&m.channels[0],n=news&&news[0];
+    const [m,news,rev]=HT?HT.d:[],en=isEn(),chs=(m&&m.channels)||[],n=news&&news[0];
     const tiles=[];
     if(rev&&rev.count)tiles.push(el('button',{type:'button',class:'ht-t ht-r',onclick:()=>reviewsAll(rev)},
-      el('span',{class:'ht-h'},htIco('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.900-.8z"/>'),TL('Отзывы','Reviews')),
+      el('span',{class:'ht-h'},rvIc(),TL('Отзывы','Reviews')),
       el('b',{class:'ht-n'},rev.avg.toFixed(1).replace('.',en?'.':',')),starsEl(Math.round(rev.avg)),
       el('small',{},rev.count+' '+(en?(rev.count===1?'review':'reviews'):plural(rev.count,'отзыв','отзыва','отзывов')))));
+    else if(rev)tiles.push(el('button',{type:'button',class:'ht-t ht-r',onclick:()=>rev.items.length?reviewsAll(rev):reviewDialog(()=>{HT=null;render()},true)},
+      el('span',{class:'ht-h'},rvIc(),TL('Отзывы','Reviews')),el('b',{class:'ht-nt'},TL('Станьте первым, кто поделится опытом','Be the first to share your experience')),el('small',{},TL('Добавить отзыв','Add a review'))));
     if(n)tiles.push(el('button',{type:'button',class:'ht-t ht-w',onclick:()=>newsAll(news)},
       el('span',{class:'ht-h'},htIco('<rect x="3" y="4.5" width="14" height="15" rx="2.5"/><path d="M17 9h4v8a2.5 2.5 0 0 1-2.5 2.5H14M7 9h6M7 13h6M7 16h3"/>'),TL('Новости','News'),Date.now()-new Date(n.created_at)<3*864e5?el('i',{},'NEW'):null),
       el('b',{class:'ht-nt','data-raw':''},en&&n.title_en?n.title_en:n.title),
       el('small',{},new Date(n.created_at).toLocaleDateString(en?'en-GB':'ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Kyiv'}))));
-    let ava=null;
-    if(c){ava=el('span',{class:'ht-a'},el('img',{src:'/img/logo-256.webp',alt:''}),el('i',{},svgEl(HT_TG)));
-      if(c.photo){const im=new Image();im.alt='';im.onload=()=>ava.firstChild.replaceWith(im);im.src=c.photo}}
+    const chRow=c=>{
+      const ava=el('span',{class:'ht-a'},el('img',{src:'/img/logo-256.webp',alt:''}),el('i',{},svgEl(HT_TG)));
+      if(c.photo){const im=new Image();im.alt='';im.onload=()=>ava.firstChild.replaceWith(im);im.src=c.photo}
+      return el('button',{type:'button',class:'ht-c',onclick:()=>openLink(c.url)},ava,
+        el('span',{class:'ht-x'},el('b',{},el('span',{'data-raw':''},c.title),flagImg(c.country)),el('small',{},c.members!=null?subsText(c.members):TL('Telegram-канал','Telegram channel'))),
+        el('span',{class:'ht-o'},TL('Открыть','Open')));
+    };
+    if(!chs.length&&!tiles.length){box.replaceChildren();return}
     box.replaceChildren(...[
-      el('div',{class:'ht-top'},el('b',{},'Hunter Team'),el('button',{type:'button',class:'my-deals',onclick:()=>go('media')},TL('Подробнее','More'),htIco('<path d="M9 5l7 7-7 7"/>'))),
-      c?el('button',{type:'button',class:'ht-c',onclick:()=>openLink(c.url)},ava,
-        el('span',{class:'ht-x'},el('b',{'data-raw':''},c.title),el('small',{},c.members!=null?subsText(c.members):TL('Telegram-канал','Telegram channel'))),
-        el('span',{class:'ht-o'},TL('Открыть','Open'))):null,
+      el('div',{class:'ht-top'},el('b',{},'Hunter Team — '+TL('медиа','media'))),
+      ...chs.map(chRow),
       tiles.length?el('div',{class:'ht-g'},tiles):null].filter(Boolean));
   };
   if(HT&&HT.key!==key)HT=null;
@@ -2569,16 +2504,6 @@ function teamBlock(){
     if(!same&&box.isConnected)draw();
   });
   return box;
-}
-async function viewMedia(){
-  if(!me)await refreshMe();
-  const m=await api('/media');
-  const news=await api('/news').catch(()=>[]);
-  const ch=m.channels.length?m.channels.map(c=>el('button',{class:'lesson',type:'button',onclick:()=>openLink(c.url)},mediaAva(c,44),el('div',{style:'flex:1'},el('b',{},c.title,flagImg(c.country)),el('div',{class:'sm'},[c.channelTitle&&c.channelTitle!==c.title?c.channelTitle:c.subtitle||'',c.members!=null?(c.channelTitle||c.subtitle?' · ':'')+subsText(c.members):''].join(''))),extIcon())):[el('div',{class:'card sm'},'Каналы скоро появятся.')];
-  const tr=m.traders.length?el('div',{class:'two'},m.traders.map(t=>el('div',{class:'card tr'},el('div',{class:'tl'+(t.contact?' lk':''),...(t.contact?{role:'link',tabindex:'0',onclick:()=>openLink(t.contact.url),onkeydown:e=>{if(e.key==='Enter')openLink(t.contact.url)}}:{})},traderAva(t),el('div',{style:'min-width:0'},el('b',{},t.title,flagImg(t.country)),t.contact?el('span',{class:'un'},'@'+t.contact.handle):null)),el('div',{style:'text-align:center'},el('div',{class:'sm'},t.subtitle||t.channelTitle||'Трейдер команды')),el('button',{class:'btn o sm2',type:'button',onclick:()=>openLink(t.url)},'Канал трейдера')))):el('div',{class:'card sm'},'Трейдеры скоро появятся.');
-  const liveNow=m.traders.filter(t=>t.live);
-  const liveHint=liveNow.length?el('div',{class:'livehint',role:'status'},el('i',{class:'ld'}),el('div',{},el('b',{},liveNow.length>1?'Сейчас в эфире: '+liveNow.map(t=>t.title).join(', '):liveNow[0].title+' сейчас в эфире'),el('div',{class:'sm'},'Чтобы открыть прямой эфир, нажмите на аватарку трейдера с красным кольцом.'))):null;
-  shell('Медиа',[el('button',{class:'back',type:'button',onclick:()=>go('home')},'‹ К сигналу'),liveHint,el('b',{},'Каналы команды'),ch,...(m.showTraders===false?[]:[el('b',{},'Наши трейдеры'),tr]),newsBlock(news),await reviewsBlock()]);
 }
 
 const ROLE_NAME={lead:'Лид',test:'Лид',moder:'Модер',admin:'Админ',streamer:'Стример',analyst:'Аналитик',buyer:'Медиабайер'};
@@ -3174,17 +3099,16 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
     await refreshMe();
     if(window.__dg)window.__dg.step='главный экран';
     if(window.__splash)window.__splash(92,'Открываем личный кабинет');
-    // Кнопка из пуша «Оставить отзыв»: открываем вкладку «Медиа» и сразу окно отзыва
+    // Кнопка из пуша «Оставить отзыв»: сразу окно отзыва поверх «Сигнала»
     let goReview=false;
     try{const u=new URL(location.href);if(u.searchParams.get('go')==='review'){goReview=true;u.searchParams.delete('go');history.replaceState(null,'',u.pathname+u.search+u.hash)}}catch{}
-    if(goReview)tab='media';
     await render();
     root.setAttribute('data-ok','1');
     // «Онлайн» в Office: пока Mini App открыт и на экране, раз в 30 с отмечаемся на сервере
     const ping=()=>{if(!document.hidden)api('/ping',{method:'POST'}).catch(()=>{})};
     ping();setInterval(ping,30000);document.addEventListener('visibilitychange',ping);
     if(window.__splash)window.__splash(100);
-    if(goReview)reviewDialog(()=>render());
+    if(goReview)reviewDialog(()=>{HT=null;render()},true);
   }catch(e){
     if(window.__splashHide)window.__splashHide();
     // Сетевой сбой (запрос до сервера не дошёл): подсказываем, что проверить

@@ -2067,8 +2067,8 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
     let sent = false;
     if (!cur.reply && cur.tg_id && !cur.by_admin && cur.status === 'published') {
       const msg = cur.lang === 'en'
-        ? 'Hunter Team replied to your review. Open the app → «Signal» → «Hunter Team» at the bottom → «Reviews».'
-        : 'Hunter Team ответила на ваш отзыв. Откройте приложение → «Сигнал» → внизу «Hunter Team» → «Отзывы».';
+        ? 'Hunter Team replied to your review. Open the app → «Signal» → «Hunter Team — media» at the bottom → «Reviews».'
+        : 'Hunter Team ответила на ваш отзыв. Откройте приложение → «Сигнал» → внизу «Hunter Team — медиа» → «Отзывы».';
       try { await bot.api.sendMessage(Number(cur.tg_id), msg); sent = true; } catch { /* бот заблокирован — не страшно */ }
     }
     return { ok: true, sent };
