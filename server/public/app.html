@@ -59,9 +59,8 @@ button{font:inherit;color:inherit}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
 .hr{display:flex;gap:8px;align-items:center}
 .ava.lg{width:58px;height:58px;font-size:20px}
-.ava img,.avb img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.ava img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
 .pillb{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:none;border-radius:99px;padding:6px 12px;font-size:12px;color:var(--mut);cursor:pointer}
-.avb{overflow:hidden;width:32px;height:32px;border-radius:50%;border:2px solid var(--acc);background:var(--card2);color:var(--acc2);font:700 12px var(--fd);cursor:pointer;display:grid;place-items:center;padding:0}
 main{flex:1;padding:6px 16px calc(110px + max(env(safe-area-inset-bottom,0px),var(--fs-b,0px)));display:grid;gap:12px;align-content:start}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
 .card.hero{border-color:var(--acc);display:grid;gap:10px;position:relative;overflow:hidden;
@@ -146,7 +145,7 @@ main{flex:1;padding:6px 16px calc(110px + max(env(safe-area-inset-bottom,0px),va
 .pbadge.w{color:var(--ok);border-color:var(--ok);background:#3ddc9712}.pbadge.l{color:var(--bad);border-color:var(--bad);background:#ff6b8a12}.pbadge.n{color:var(--mut);border-color:var(--line)}
 .pc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px}
 .since{display:flex;align-items:center;gap:8px;font-size:13px;line-height:17px;white-space:nowrap}.since svg{width:32px;height:32px;flex:none;display:block}.since span{display:block}
-.ht{display:grid;gap:10px;min-width:0}.ht:empty{display:none}.ht button{font-family:var(--fb);color:inherit;text-align:left;cursor:pointer}.ht small{font-size:12px;color:var(--mut)}
+.ht{display:grid;gap:10px;min-width:0}.ht button{font-family:var(--fb);color:inherit;text-align:left;cursor:pointer}.ht small{font-size:12px;color:var(--mut)}
 .ht-top{display:flex;justify-content:space-between;align-items:center}.ht-top>b{font:700 16px var(--fd)}.ht .my-deals{color:var(--acc2);margin:-10px 0}
 .ht-c{display:flex;align-items:center;gap:13px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:13px 14px}.ht-x{flex:1;min-width:0;display:grid;gap:3px}.ht-x b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ht-a{position:relative;flex:none;width:46px;height:46px}.ht-a img{width:46px;height:46px;border-radius:50%;object-fit:cover;display:block;box-shadow:0 0 0 1.5px var(--acc)}.ht-a i{position:absolute;right:-4px;bottom:-3px;width:21px;height:21px;box-sizing:border-box;border-radius:50%;background:#2aabee;border:2px solid var(--card);display:grid;place-items:center}
@@ -192,10 +191,10 @@ html[data-theme=light] .ht-r .ht-h{color:#a16207}html[data-theme=light] .ht-o{co
 .rv-arr{display:none;position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:36px;height:36px;border-radius:50%;background:rgba(28,18,51,.92);border:1px solid var(--acc);color:var(--acc2);font:800 20px/1 var(--fd);cursor:pointer;place-items:center;padding:0 0 3px}
 .rv-arr.l{left:-4px}.rv-arr.r{right:-4px}.rv-car.pc:hover .rv-arr{display:grid}
 .tr-block{position:fixed;inset:0;z-index:9997}
-.ph-hole{position:fixed;z-index:9998;border-radius:50%;box-shadow:0 0 0 9999px rgba(5,2,12,.74),0 0 0 3px var(--acc2),0 0 26px 6px rgba(155,92,255,.6);pointer-events:none;animation:phP 1.8s ease-in-out infinite}
+.ph-hole{position:fixed;z-index:9998;border-radius:20px;box-shadow:0 0 0 9999px rgba(5,2,12,.74),0 0 0 3px var(--acc2),0 0 26px 6px rgba(155,92,255,.6);pointer-events:none;animation:phP 1.8s ease-in-out infinite}
 @keyframes phP{50%{box-shadow:0 0 0 9999px rgba(5,2,12,.74),0 0 0 5px var(--acc2),0 0 34px 10px rgba(155,92,255,.45)}}
 .ph-tip{position:fixed;z-index:9999;right:12px;width:min(300px,calc(100vw - 24px));background:var(--card);border:1px solid var(--acc);border-radius:16px;padding:14px 16px;color:var(--fg);box-shadow:0 14px 40px rgba(0,0,0,.6)}
-.ph-tip:before{content:'';position:absolute;top:-8px;right:var(--ar,20px);width:14px;height:14px;background:var(--card);border-left:1px solid var(--acc);border-top:1px solid var(--acc);transform:rotate(45deg)}
+.ph-tip:before{content:'';position:absolute;bottom:-8px;right:var(--ar,20px);width:14px;height:14px;background:var(--card);border-right:1px solid var(--acc);border-bottom:1px solid var(--acc);transform:rotate(45deg)}
 .ph-x{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:none;display:grid;place-items:center;color:var(--mut);font-size:14px;cursor:pointer}
 .ph-row{display:flex;gap:12px;align-items:center;margin:0 30px 12px 0}.ph-ic{flex:none;width:40px;height:40px;border-radius:12px;background:var(--card2,#251847);display:grid;place-items:center;font-size:19px}
 .ph-row b{display:block;font-size:15px;margin-bottom:2px}.ph-row .s{color:var(--mut);font-size:13px;line-height:1.35}
@@ -777,14 +776,14 @@ function support(){
 let liveSignalOn=false;
 function clearTimers(){timers.forEach(clearInterval);timers.forEach(clearTimeout);timers=[];liveSignalOn=false}
 
-const ICON={home:'<circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M8 16a5.7 5.7 0 0 1 0-8M16 8a5.7 5.7 0 0 1 0 8M5 19a9.9 9.9 0 0 1 0-14M19 5a9.9 9.9 0 0 1 0 14"/>',tasks:'<rect x="4.5" y="4.5" width="15" height="16.5" rx="3"/><path d="M9 4.5V3h6v1.5"/><path d="M8.8 13.2l2.3 2.3 4.3-4.8"/>',deals:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',trainer:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',media:'<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2l5 2.8-5 2.8z"/>',shop:'<path d="M5 8h14l-1.2 12.2H6.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>'};
-const TABS_ALL=[['tasks','Задания'],['shop','Магазин'],['home','Сигнал'],['trainer','Тренажёр'],['media','Медиа']];
+const ICON={profile:'<circle cx="12" cy="8" r="4.2"/><path d="M4.2 20.5c.7-4 3.9-6.2 7.8-6.2s7.1 2.2 7.8 6.2"/>',home:'<circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M8 16a5.7 5.7 0 0 1 0-8M16 8a5.7 5.7 0 0 1 0 8M5 19a9.9 9.9 0 0 1 0-14M19 5a9.9 9.9 0 0 1 0 14"/>',tasks:'<rect x="4.5" y="4.5" width="15" height="16.5" rx="3"/><path d="M9 4.5V3h6v1.5"/><path d="M8.8 13.2l2.3 2.3 4.3-4.8"/>',deals:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',trainer:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',media:'<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2l5 2.8-5 2.8z"/>',shop:'<path d="M5 8h14l-1.2 12.2H6.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>'};
+const TABS_ALL=[['tasks','Задания'],['shop','Магазин'],['home','Сигнал'],['trainer','Тренажёр'],['profile','Профиль']];
 // «Магазин» (Hunter Points): остальным — экран «в стадии тестирования» (viewShop). Открыт пока только админам Mini App (и в режиме «смотреть как»); me.points — открыт всем
 const shopOn=()=>!!(me&&(me.points||me.leadRole==='admin'||me.leadRole==='streamer'||VIEW_AS));
 
 const clockNow=()=>new Date(nowMs()).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 setInterval(()=>{const t=clockNow();document.querySelectorAll('.clk').forEach(n=>{if(n.textContent!==t)n.textContent=t})},250);
-const navKey=t=>t==='deals'?'home':t;
+const navKey=t=>t==='deals'||t==='media'?'home':t==='balance'||t==='referral'?'profile':t;   // разделы, которых нет в меню
 function navOn(nav,t){
   const k=navKey(t),i=TABS_ALL.findIndex(x=>x[0]===k),dr=nav.querySelector('.drop');
   nav.querySelectorAll('button').forEach((b,n)=>{b.classList.toggle('on',n===i);if(n===i)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
@@ -801,21 +800,21 @@ function navBar(){
   }
   navOn(nav,tab);return nav;
 }
+let topFor='';
 function shell(title,body){
-  const init=(me.name||'?').trim().slice(0,1).toUpperCase();
   const isSig=title==='Сигнал';
   const nav=navBar(),kids=[
     el('div',{class:'hd'+(isSig?' hd-sig':'')},
       el('div',{class:'brand'},el('div',{class:'logo',...((VIEW_AS||me.leadRole==='admin')?{role:'button',tabindex:'0',title:'Посмотреть приложение глазами случайного пользователя',style:'cursor:pointer',onclick:viewAsRandom}:{})},(()=>{const i=new Image();i.alt='H';i.src='/img/logo-256.webp';i.draggable=false;return i})()),el('div',{class:'bname'},el('b',{},title||'Hunter AI'),el('span',{class:'onl2'},el('i'),'онлайн'))),
       isSig?el('span',{class:'clk hd-clk'},clockNow()):null,
-      el('div',{class:'hr'},el('button',{class:'pillb',type:'button','aria-label':'Поддержка',title:'Поддержка',onclick:support},svgEl(CHAT_ICON),isSig?null:'Поддержка'),
-        withPhoto(el('button',{class:'avb',type:'button','aria-label':'Профиль',onclick:()=>go('profile')},init)))),
+      el('div',{class:'hr'},el('button',{class:'pillb',type:'button','aria-label':'Поддержка',title:'Поддержка',onclick:support},svgEl(CHAT_ICON),isSig?null:'Поддержка'))),
     viewAsBar(),
     fdBar(),
     (me.profileHint||VIEW_AS||title==='Профиль'?null:(clearTimeout(phTimer),phTimer=setTimeout(profileHint,1000),null)),
     el('main',{},body)].filter(x=>x!==null&&x!==undefined&&x!==false);
   // Меню не пересоздаём — иначе капля не успевает перетечь
   if(nav.parentNode===root){[...root.childNodes].forEach(x=>{if(x!==nav)x.remove()});nav.before(...kids)}else root.replaceChildren(...kids,nav);
+  if(topFor!==tab){topFor=tab;scrollTo(0,0)}   // другой раздел открываем с начала, а не с места прокрутки прошлого
 }
 let wfClose=null; // открыто колесо фортуны — нижнее меню сначала закрывает его
 function go(t){
@@ -824,7 +823,7 @@ function go(t){
 const nv=document.querySelector('nav.tabs');if(nv)navOn(nv,t);   // сразу, не дожидаясь ответа сервера
   render();
 }
-// Подсказка у аватарки: один раз, через секунду после первого показа экрана
+// Подсказка у кнопки «Профиль»: один раз, через секунду после первого показа экрана
 let phTimer=null;
 
 /* ===== Магазин: Hunter Points. Сервер: points.ts. Поинты — за пополнения, двигают ранг; токены — с торговли (кешбэк % × множитель ранга), на них покупки. Суммы в $ клиенту не показываем ===== */
@@ -2532,14 +2531,14 @@ function newsBlock(items){
   return el('div',{style:'display:grid;gap:10px'},head,el('div',{class:'card nw-list'},items.slice(0,3).map(newsRow)));
 }
 /** Блок «Hunter Team» в конце «Сигнала»: канал, отзывы и новости; «Подробнее» — раздел «Медиа».
- *  Экран его не ждёт: рисуется из памяти (HT), раз в 2 минуты обновляется; нет данных — нет плитки */
+ *  Экран его не ждёт: рисуется из памяти (HT), раз в 2 минуты обновляется; нет данных — нет плитки (заголовок с «Подробнее» есть всегда: другого входа в «Медиа» нет) */
 let HT=null;
 const HT_TG='<svg viewBox="0 0 24 24" width="11" height="11" fill="#fff" aria-hidden="true"><path d="M21.5 4.3L18.3 19.2c-.2 1-.9 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.4-4.8 8.7-7.9c.4-.3-.1-.5-.6-.2L6.3 13.1l-4.6-1.4c-1-.3-1-1 .2-1.500l18-6.900c.8-.3 1.600.2 1.600 1z"/></svg>';
 const htIco=p=>svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>');
 function teamBlock(){
   const box=el('section',{class:'ht','aria-label':'Hunter Team'}),key=String(VIEW_AS||'');
   const draw=()=>{
-    const [m,news,rev]=HT.d,en=isEn(),c=m&&m.channels[0],n=news&&news[0];
+    const [m,news,rev]=HT?HT.d:[],en=isEn(),c=m&&m.channels[0],n=news&&news[0];
     const tiles=[];
     if(rev&&rev.count)tiles.push(el('button',{type:'button',class:'ht-t ht-r',onclick:()=>reviewsAll(rev)},
       el('span',{class:'ht-h'},htIco('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.900-.8z"/>'),TL('Отзывы','Reviews')),
@@ -2549,7 +2548,6 @@ function teamBlock(){
       el('span',{class:'ht-h'},htIco('<rect x="3" y="4.5" width="14" height="15" rx="2.5"/><path d="M17 9h4v8a2.5 2.5 0 0 1-2.5 2.5H14M7 9h6M7 13h6M7 16h3"/>'),TL('Новости','News'),Date.now()-new Date(n.created_at)<3*864e5?el('i',{},'NEW'):null),
       el('b',{class:'ht-nt','data-raw':''},en&&n.title_en?n.title_en:n.title),
       el('small',{},new Date(n.created_at).toLocaleDateString(en?'en-GB':'ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Kyiv'}))));
-    if(!c&&!tiles.length){box.replaceChildren();return}
     let ava=null;
     if(c){ava=el('span',{class:'ht-a'},el('img',{src:'/img/logo-256.webp',alt:''}),el('i',{},svgEl(HT_TG)));
       if(c.photo){const im=new Image();im.alt='';im.onload=()=>ava.firstChild.replaceWith(im);im.src=c.photo}}
@@ -2560,7 +2558,8 @@ function teamBlock(){
         el('span',{class:'ht-o'},TL('Открыть','Open'))):null,
       tiles.length?el('div',{class:'ht-g'},tiles):null].filter(Boolean));
   };
-  if(HT&&HT.key===key)draw();else HT=null;
+  if(HT&&HT.key!==key)HT=null;
+  draw();
   if(!HT||Date.now()-HT.t>12e4)Promise.all(['/media','/news','/reviews'].map(p=>api(p).catch(()=>null))).then(d=>{
     if(String(VIEW_AS||'')!==key)return;
     const old=HT&&HT.key===key?HT.d:[];
@@ -2579,7 +2578,7 @@ async function viewMedia(){
   const tr=m.traders.length?el('div',{class:'two'},m.traders.map(t=>el('div',{class:'card tr'},el('div',{class:'tl'+(t.contact?' lk':''),...(t.contact?{role:'link',tabindex:'0',onclick:()=>openLink(t.contact.url),onkeydown:e=>{if(e.key==='Enter')openLink(t.contact.url)}}:{})},traderAva(t),el('div',{style:'min-width:0'},el('b',{},t.title,flagImg(t.country)),t.contact?el('span',{class:'un'},'@'+t.contact.handle):null)),el('div',{style:'text-align:center'},el('div',{class:'sm'},t.subtitle||t.channelTitle||'Трейдер команды')),el('button',{class:'btn o sm2',type:'button',onclick:()=>openLink(t.url)},'Канал трейдера')))):el('div',{class:'card sm'},'Трейдеры скоро появятся.');
   const liveNow=m.traders.filter(t=>t.live);
   const liveHint=liveNow.length?el('div',{class:'livehint',role:'status'},el('i',{class:'ld'}),el('div',{},el('b',{},liveNow.length>1?'Сейчас в эфире: '+liveNow.map(t=>t.title).join(', '):liveNow[0].title+' сейчас в эфире'),el('div',{class:'sm'},'Чтобы открыть прямой эфир, нажмите на аватарку трейдера с красным кольцом.'))):null;
-  shell('Медиа',[liveHint,el('b',{},'Каналы команды'),ch,...(m.showTraders===false?[]:[el('b',{},'Наши трейдеры'),tr]),newsBlock(news),await reviewsBlock()]);
+  shell('Медиа',[el('button',{class:'back',type:'button',onclick:()=>go('home')},'‹ К сигналу'),liveHint,el('b',{},'Каналы команды'),ch,...(m.showTraders===false?[]:[el('b',{},'Наши трейдеры'),tr]),newsBlock(news),await reviewsBlock()]);
 }
 
 const ROLE_NAME={lead:'Лид',test:'Лид',moder:'Модер',admin:'Админ',streamer:'Стример',analyst:'Аналитик',buyer:'Медиабайер'};
@@ -2901,12 +2900,12 @@ function welcomeTeam(demo){
       el('button',{class:'btn',type:'button',onclick:()=>{v.remove();if(!demo)api('/welcome',{method:'POST'}).catch(()=>{});tab='home';render()}},'Получить первый сигнал')));
   document.body.append(v);
 }
-/** Подсказка «Это ваш профиль» у аватарки: один раз всем. Экран затемнён, пока не нажмут ✕, «Открыть» или саму аватарку */
+/** Подсказка «Это ваш профиль» у кнопки «Профиль» в меню: один раз всем. Экран затемнён, пока не нажмут ✕, «Открыть» или саму кнопку */
 function profileHint(){
   if(me.profileHint||VIEW_AS||tab==='profile'||document.querySelector('.ph-hole,.tr-hole,.wt-ov,.wf'))return;
   // Пока идёт заставка загрузки — ждём, подсказка появляется только после неё
   if(document.getElementById('splash')){clearTimeout(phTimer);phTimer=setTimeout(profileHint,700);return}
-  const av=document.querySelector('.hd .avb');if(!av)return;
+  const av=document.querySelectorAll('nav.tabs button')[TABS_ALL.findIndex(x=>x[0]==='profile')];if(!av)return;
   const en=prefGet('pref_lang','ru')==='en';
   let done=false;
   const close=open=>{if(done)return;done=true;me.profileHint=true;api('/profile-hint',{method:'POST'}).catch(()=>{});[hole,tip,block].forEach(x=>x.remove());removeEventListener('resize',place);if(open)go('profile')};
@@ -2916,7 +2915,7 @@ function profileHint(){
     el('button',{type:'button',class:'ph-x','aria-label':en?'Close':'Закрыть',onclick:()=>close(false)},'✕'),
     el('div',{class:'ph-row'},el('div',{class:'ph-ic'},'👤'),el('div',{},el('b',{},en?'This is your profile':'Это ваш профиль'),el('div',{class:'s'},en?'Trader, language, theme and a bonus for a friend — all here':'Трейдер, язык, тема и бонус за друга — всё здесь'))),
     el('button',{type:'button',class:'ph-go',onclick:()=>close(true)},en?'Open':'Открыть'));
-  function place(){const r=av.getBoundingClientRect();Object.assign(hole.style,{left:r.left-5+'px',top:r.top-5+'px',width:r.width+10+'px',height:r.height+10+'px'});tip.style.top=r.bottom+16+'px';tip.style.setProperty('--ar',Math.max(14,innerWidth-r.right+r.width/2-19)+'px')}
+  function place(){const r=av.getBoundingClientRect();Object.assign(hole.style,{left:r.left-5+'px',top:r.top-5+'px',width:r.width+10+'px',height:r.height+10+'px'});tip.style.bottom=innerHeight-r.top+18+'px';tip.style.setProperty('--ar',Math.max(14,innerWidth-r.right+r.width/2-19)+'px')}
   document.body.append(block,hole,tip);place();addEventListener('resize',place);
 }
 function profileTour(force){
