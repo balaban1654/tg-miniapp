@@ -146,6 +146,16 @@ main{flex:1;padding:6px 16px calc(110px + max(env(safe-area-inset-bottom,0px),va
 .pbadge.w{color:var(--ok);border-color:var(--ok);background:#3ddc9712}.pbadge.l{color:var(--bad);border-color:var(--bad);background:#ff6b8a12}.pbadge.n{color:var(--mut);border-color:var(--line)}
 .pc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px}
 .since{display:flex;align-items:center;gap:8px;font-size:13px;line-height:17px;white-space:nowrap}.since svg{width:32px;height:32px;flex:none;display:block}.since span{display:block}
+.ht{display:grid;gap:10px;min-width:0}.ht:empty{display:none}.ht button{font-family:var(--fb);color:inherit;text-align:left;cursor:pointer}.ht small{font-size:12px;color:var(--mut)}
+.ht-top{display:flex;justify-content:space-between;align-items:center}.ht-top>b{font:700 16px var(--fd)}.ht .my-deals{color:var(--acc2);margin:-10px 0}
+.ht-c{display:flex;align-items:center;gap:13px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:13px 14px}.ht-x{flex:1;min-width:0;display:grid;gap:3px}.ht-x b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ht-a{position:relative;flex:none;width:46px;height:46px}.ht-a img{width:46px;height:46px;border-radius:50%;object-fit:cover;display:block;box-shadow:0 0 0 1.5px var(--acc)}.ht-a i{position:absolute;right:-4px;bottom:-3px;width:21px;height:21px;box-sizing:border-box;border-radius:50%;background:#2aabee;border:2px solid var(--card);display:grid;place-items:center}
+.ht-o{flex:none;background:rgba(42,171,238,.18);color:#5cc4f7;font:700 13px var(--fb);border-radius:13px;padding:9px 13px}
+.ht-g{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}.ht-t{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;border-radius:18px;padding:14px;border:1px solid}
+.ht-r{background:linear-gradient(150deg,rgba(255,201,77,.2),rgba(255,201,77,.03) 65%),var(--card);border-color:rgba(255,201,77,.28)}.ht-w{background:linear-gradient(150deg,rgba(155,92,255,.32),rgba(155,92,255,.05) 65%),var(--card);border-color:rgba(155,92,255,.4)}
+.ht-h{display:flex;align-items:center;gap:6px;font:700 12px var(--fb);color:var(--acc2)}.ht-r .ht-h{color:#ffd268}.ht-h svg{width:15px;height:15px;flex:none}.ht-h i{font:700 10px var(--fb);background:var(--acc);color:#fff;border-radius:7px;padding:2px 6px}
+.ht-n{font:800 32px/1.1 var(--fd)}.ht-nt{font-size:14px;line-height:1.35;max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.ht-t small{margin-top:auto}
+html[data-theme=light] .ht-r .ht-h{color:#a16207}html[data-theme=light] .ht-o{color:#0b78b5}html[data-theme=light] .ht-w{background:linear-gradient(150deg,rgba(124,58,237,.16),rgba(124,58,237,.03) 65%),var(--card);border-color:rgba(124,58,237,.3)}html[data-theme=light] .ht-r{border-color:rgba(217,160,30,.45)}
 .my-deals{flex:none;display:flex;align-items:center;gap:3px;background:none;border:0;padding:10px 0 10px 8px;margin:-6px 0;color:var(--acc2);font:600 14px var(--fb);white-space:nowrap;cursor:pointer}.my-deals svg{width:16px;height:16px;flex:none}
 .ic svg{width:44px;height:44px;color:var(--acc2)}
 .card.grad{background:linear-gradient(135deg,var(--acc3),#3a1c8a);border:0}
@@ -1641,7 +1651,7 @@ async function funnelHome(){
     // Закрытую карточку «Получить анализ» под замком тут не показываем — только пополнение
   }
   const live=!f.demo&&f.stage==='trial'?await signalCard().catch(()=>[]):[];
-  shell('Hunter AI',[profileCard(),zero,...live,...[].concat(main),...past].filter(Boolean));
+  shell('Hunter AI',[profileCard(),zero,...live,...[].concat(main),...past,teamBlock()].filter(Boolean));
 }
 async function viewHome(){
   if(!me)await refreshMe();
@@ -1659,7 +1669,7 @@ async function viewHome(){
         got>0?el('p',{class:'sm',style:'margin:0;color:var(--acc2);font-weight:700'},'Пополнено: '+usd(got).replace(',00 $',' $')+' из '+min+' $'):null,
         el('button',{class:'btn',type:'button',onclick:()=>openLink(cfgPocketUrl())},'Открыть Pocket Option'),
         el('p',{class:'sm',style:'margin:0'},'Торговля связана с риском потери денег. Сигналы не гарантируют результат.')),
-      ...await pastSignals().catch(()=>[])].filter(Boolean));
+      ...await pastSignals().catch(()=>[]),teamBlock()].filter(Boolean));
     watchAccess();
     return;
   }
@@ -1696,7 +1706,7 @@ async function viewHome(){
         me.offer?offerBanner():null,
         btnBox,
         el('p',{class:'sm',style:'margin:0'},'Нажимая «Зарегистрироваться», вы подтверждаете, что вам 18+ и вы понимаете: торговля связана с риском потери денег.')),
-      ...await pastSignals().catch(()=>[])]);
+      ...await pastSignals().catch(()=>[]),teamBlock()]);
     watchAccess();
     return;
   }
@@ -1730,7 +1740,7 @@ async function viewHome(){
     if(tab!=='home'||liveSignalOn)return;
     try{const x=await homeSig();if(sig0!==null&&x!==sig0)render()}catch{}
   },20000));
-  items.push(...await pastSignals().catch(()=>[]));
+  items.push(...await pastSignals().catch(()=>[]),teamBlock());
   items.push(el('p',{class:'sm',style:'margin:0;text-align:center'},'Торговля бинарными опционами связана с риском потери капитала. Сигналы не гарантируют результат.'));
   shell('Hunter AI',items);
 }
@@ -2514,6 +2524,46 @@ function newsBlock(items){
   const head=el('div',{class:'md-h'},el('b',{},'Новости команды'),items.length>3?allLink(()=>newsAll(items)):null);
   if(!items.length)return el('div',{style:'display:grid;gap:10px'},head,el('div',{class:'card',style:'display:grid;gap:6px'},el('b',{style:'font-size:14px'},'Скоро здесь появятся новости'),el('div',{class:'sm',style:'line-height:1.5'},'Обновления тренажёра, итоги недели, новые трейдеры и важные объявления команды. Заглядывайте сюда почаще, чтобы ничего не пропустить.')));
   return el('div',{style:'display:grid;gap:10px'},head,el('div',{class:'card nw-list'},items.slice(0,3).map(newsRow)));
+}
+/** Блок «Hunter Team» в конце «Сигнала»: канал, отзывы и новости; «Подробнее» — раздел «Медиа».
+ *  Экран его не ждёт: рисуется из памяти (HT), раз в 2 минуты обновляется; нет данных — нет плитки */
+let HT=null;
+const HT_TG='<svg viewBox="0 0 24 24" width="11" height="11" fill="#fff" aria-hidden="true"><path d="M21.5 4.3L18.3 19.2c-.2 1-.9 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.4-4.8 8.7-7.9c.4-.3-.1-.5-.6-.2L6.3 13.1l-4.6-1.4c-1-.3-1-1 .2-1.500l18-6.900c.8-.3 1.600.2 1.600 1z"/></svg>';
+const htIco=p=>svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>');
+function teamBlock(){
+  const box=el('section',{class:'ht','aria-label':'Hunter Team'}),key=String(VIEW_AS||'');
+  const draw=()=>{
+    const [m,news,rev]=HT.d,en=isEn(),c=m&&m.channels[0],n=news&&news[0];
+    const tiles=[];
+    if(rev&&rev.count)tiles.push(el('button',{type:'button',class:'ht-t ht-r',onclick:()=>reviewsAll(rev)},
+      el('span',{class:'ht-h'},htIco('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.900-.8z"/>'),TL('Отзывы','Reviews')),
+      el('b',{class:'ht-n'},rev.avg.toFixed(1).replace('.',en?'.':',')),starsEl(Math.round(rev.avg)),
+      el('small',{},rev.count+' '+(en?(rev.count===1?'review':'reviews'):plural(rev.count,'отзыв','отзыва','отзывов')))));
+    if(n)tiles.push(el('button',{type:'button',class:'ht-t ht-w',onclick:()=>newsAll(news)},
+      el('span',{class:'ht-h'},htIco('<rect x="3" y="4.5" width="14" height="15" rx="2.5"/><path d="M17 9h4v8a2.5 2.5 0 0 1-2.5 2.5H14M7 9h6M7 13h6M7 16h3"/>'),TL('Новости','News'),Date.now()-new Date(n.created_at)<3*864e5?el('i',{},'NEW'):null),
+      el('b',{class:'ht-nt','data-raw':''},en&&n.title_en?n.title_en:n.title),
+      el('small',{},new Date(n.created_at).toLocaleDateString(en?'en-GB':'ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Kyiv'}))));
+    if(!c&&!tiles.length){box.replaceChildren();return}
+    let ava=null;
+    if(c){ava=el('span',{class:'ht-a'},el('img',{src:'/img/logo-256.webp',alt:''}),el('i',{},svgEl(HT_TG)));
+      if(c.photo){const im=new Image();im.alt='';im.onload=()=>ava.firstChild.replaceWith(im);im.src=c.photo}}
+    box.replaceChildren(...[
+      el('div',{class:'ht-top'},el('b',{},'Hunter Team'),el('button',{type:'button',class:'my-deals',onclick:()=>go('media')},TL('Подробнее','More'),htIco('<path d="M9 5l7 7-7 7"/>'))),
+      c?el('button',{type:'button',class:'ht-c',onclick:()=>openLink(c.url)},ava,
+        el('span',{class:'ht-x'},el('b',{'data-raw':''},c.title),el('small',{},c.members!=null?subsText(c.members):TL('Telegram-канал','Telegram channel'))),
+        el('span',{class:'ht-o'},TL('Открыть','Open'))):null,
+      tiles.length?el('div',{class:'ht-g'},tiles):null].filter(Boolean));
+  };
+  if(HT&&HT.key===key)draw();else HT=null;
+  if(!HT||Date.now()-HT.t>12e4)Promise.all(['/media','/news','/reviews'].map(p=>api(p).catch(()=>null))).then(d=>{
+    if(String(VIEW_AS||'')!==key)return;
+    const old=HT&&HT.key===key?HT.d:[];
+    d=d.map((x,i)=>x||old[i]||null);   // не ответило — оставляем прежнее
+    const same=JSON.stringify(d)===JSON.stringify(old);
+    HT={key,d,t:d.every(Boolean)?Date.now():0};
+    if(!same&&box.isConnected)draw();
+  });
+  return box;
 }
 async function viewMedia(){
   if(!me)await refreshMe();
