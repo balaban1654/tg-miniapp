@@ -774,7 +774,8 @@ function support(){
   try{if(tg&&tg.close)setTimeout(()=>tg.close(),300)}catch{}
 }
 let liveSignalOn=false;
-function clearTimers(){timers.forEach(clearInterval);timers.forEach(clearTimeout);timers=[];liveSignalOn=false}
+function clearTimers(){timers.forEach(clearInterval);timers.forEach(clearTimeout);timers=[];liveSignalOn=false;sigView=null}
+let sigView=null;   // открыт полный экран сигнала
 
 const ICON={profile:'<circle cx="12" cy="8" r="4.2"/><path d="M4.2 20.5c.7-4 3.9-6.2 7.8-6.2s7.1 2.2 7.8 6.2"/>',home:'<circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M8 16a5.7 5.7 0 0 1 0-8M16 8a5.7 5.7 0 0 1 0 8M5 19a9.9 9.9 0 0 1 0-14M19 5a9.9 9.9 0 0 1 0 14"/>',tasks:'<rect x="4.5" y="4.5" width="15" height="16.5" rx="3"/><path d="M9 4.5V3h6v1.5"/><path d="M8.8 13.2l2.3 2.3 4.3-4.8"/>',deals:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',trainer:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',media:'<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2l5 2.8-5 2.8z"/>',shop:'<path d="M5 8h14l-1.2 12.2H6.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>'};
 const TABS_ALL=[['tasks','Задания'],['shop','Магазин'],['home','Сигнал'],['trainer','Тренажёр'],['profile','Профиль']];
@@ -795,7 +796,7 @@ function navBar(){
   if(!nav||nav._lang!==lang){
     nav=el('nav',{class:'tabs'},el('div',{},el('i',{class:'drop off','aria-hidden':'true'}),TABS_ALL.map(([k,t])=>{
       const ic=svgEl('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(k==='home'?1.9:1.7)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[k]+'</svg>');
-      return el('button',{type:'button',class:k==='home'?'main':'',onclick:()=>go(k)},k==='home'?el('span',{class:'rd'},ic):ic,el('span',{},t))})));
+      return el('button',{type:'button',class:k==='home'?'main':'',onclick:()=>k==='home'?goSignal():go(k)},k==='home'?el('span',{class:'rd'},ic):ic,el('span',{},t))})));
     nav._lang=lang;
   }
   navOn(nav,tab);return nav;
@@ -1115,7 +1116,7 @@ async function render(){
     else if(tab==='referral')viewReferral();
     else if(tab==='balance')await viewBalance();
   }catch(e){shell('Hunter AI',el('div',{class:'card err'},e.message))}
-  if(rDone>n)return render();   // этот раздел ответил позже, чем открыли следующий: возвращаем открытый
+  if(rDone>n)return sigView?signalResult(sigView):render();   // этот раздел ответил позже, чем открыли следующий: возвращаем открытый
   rDone=n;
 }
 
@@ -1455,17 +1456,37 @@ function signalRated(sg,result,step){
       el('b',{style:'font-size:20px;color:var(--'+(win?'ok':'bad')+')'},win?'Плюс':'Минус'),
       el('div',{class:'sm'},sg.pair+(win?' · '+(step===1?'со входа':'с перекрытия '+(step-1)):'')),
       el('div',{class:'sm'},sg.demo?'Демонстрация: в статистику не записано.':'Оценка записана в статистику.')),
-    ...(!more?[el('button',{class:'btn',type:'button',onclick:()=>{tab='home';render()}},'К сигналу')]:[
+    ...(!more?[el('button',{class:'btn',type:'button',onclick:goHome},'На главную')]:[
     el('button',{class:'btn o',type:'button',onclick:()=>signalPrep(sg.pair,sg.expiry_sec||sg.expiry_min*60)},'Повторить анализ · '+sg.pair),
     el('button',{class:'btn',type:'button',onclick:()=>signalPairs()},'Запросить новый анализ'),
     el('button',{class:'btn o',type:'button',onclick:()=>{toast('Торговля завершена');tab='home';render()}},'Завершить торговлю')]),
     el('p',{class:'sm',style:'margin:0'},'Не пытайтесь отыграться и торгуйте только той суммой, которую готовы потерять.')]);
 }
+/** Кнопка «Сигнал» в меню: есть активный сигнал — сразу его экран (свой по запросу важнее, иначе ближайший последний от аналитика), нет — главная */
+async function goSignal(){
+  if(wfClose)wfClose('home');
+  if(sigView){scrollTo({top:0,behavior:'smooth'});return}
+  const f=FN();
+  if(f&&(f.demo||f.stage!=='trial'))return go('home');
+  const nv=root.querySelector('nav.tabs');if(nv)navOn(nv,'home');
+  const n=++rSeq,c=HC.get('/signals/active');
+  // Помним свежий ответ с сигналом — открываем сразу; иначе ждём сервер не дольше 0,7 сек, чтобы кнопка не «висела»
+  let a=c&&Date.now()-c.t<6e4?hcGet('/signals/active'):null;
+  if(!a||!a.signals.length)a=await Promise.race([api('/signals/active').catch(()=>null),new Promise(k=>setTimeout(k,700,null))]);
+  if(rSeq!==n)return;   // уже нажали другой раздел
+  const l=(a&&a.signals)||[],own=l.filter(x=>x.requested_by),sg=(own.length?own:l).slice(-1)[0];
+  if(!sg)return go('home');
+  tab=shownTab='home';rDone=n;
+  signalResult({signal:sg,cfg:a.cfg,now:a.now});
+}
+const goHome=()=>{tab='home';scrollTo(0,0);render()};
 function signalResult(r){
   clearTimers();
+  if(r.skew===undefined)r.skew=Date.parse(r.now)-Date.now();
   shell('Сигнал',[signalLive(r.signal,r.skew!==undefined?r.skew:Date.parse(r.now)-Date.now(),r.cfg),
-    el('button',{class:'btn o',type:'button',onclick:()=>{tab='home';render()}},'К сигналу'),
-    el('p',{class:'sm',style:'margin:0'},'Это мнение аналитика, а не гарантия результата. Торгуйте только той суммой, которую готовы потерять.')]);
+    el('button',{class:'btn o',type:'button',onclick:goHome},'На главную'),
+    el('p',{class:'sm',style:'margin:0'},(r.signal.requested_by||r.signal.demo?'Это мнение ИИ-ассистента, а не гарантия результата.':'Это мнение аналитика, а не гарантия результата.')+' Торгуйте только той суммой, которую готовы потерять.')]);
+  sigView=r;scrollTo(0,0);
 }
 
 async function refreshMe(){me=await api('/me');syncLang();syncTheme();if(window.hunterNy)hunterNy(me.leadRole==='admin');return me}
@@ -1947,7 +1968,7 @@ async function viewDeals(){
       isAll?null:el('button',{class:'btn r',type:'button',onclick:()=>clear('/deals?'+dealQuery())},'За выбранный период'+(dealRng.from?' ('+(dealRng.from===dealRng.to?drDmy(dealRng.from):drDmy(dealRng.from)+' – '+drDmy(dealRng.to))+')':'')),
       el('button',{class:'btn r',type:'button',style:isAll?'':'background:none;border:1px solid var(--bad);color:var(--bad)',onclick:()=>clear('/deals?all=1')},'За всё время'),
       el('button',{class:'btn o',type:'button',onclick:()=>confirmBox.replaceChildren()},'Отмена')))}},svgEl(TRASH));
-  shell('Мои сделки',[el('button',{class:'back',type:'button',onclick:()=>go('home')},'‹ К сигналу'),el('div',{style:'display:flex;gap:8px;align-items:center'},pickBtn,trash),confirmBox,sum,chart,el('b',{},'История'),hist,el('b',{},'Перекрытия'),ovr]);
+  shell('Мои сделки',[el('button',{class:'back',type:'button',onclick:()=>go('home')},'‹ На главную'),el('div',{style:'display:flex;gap:8px;align-items:center'},pickBtn,trash),confirmBox,sum,chart,el('b',{},'История'),hist,el('b',{},'Перекрытия'),ovr]);
 }
 
 let lessons=null;
@@ -2970,7 +2991,7 @@ function viewProfile(){
     me.tourReplay&&!VIEW_AS?el('button',{class:'back',type:'button',onclick:async e=>{const b=e.currentTarget;b.disabled=true;
       try{await api('/profile-tour/replay',{method:'POST'});me.tourReplay=false;b.remove();scrollTo({top:0});setTimeout(()=>profileTour(true),300)}catch(x){toast(x.message);b.remove()}}},'💡 Показать подсказки ещё раз'):null,
     me.leadRole==='admin'?el('button',{class:'btn gw-open',type:'button',onclick:()=>viewGiveaway()},'🎁 Провести розыгрыш'):null,
-    el('button',{class:'back',type:'button',onclick:()=>go('home')},'‹ К сигналу')]);
+    el('button',{class:'back',type:'button',onclick:()=>go('home')},'‹ На главную')]);
 }
 /** Виджет HUNTER TEAM для Pocket Option: личный загрузчик для расширения «User JavaScript and CSS».
  *  Показывается тем, кому виджет положен (подключённые клиенты и сотрудники); сам код виджета на сервере и обновляется у всех сразу */

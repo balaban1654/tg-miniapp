@@ -133,12 +133,13 @@ window.HUNTER_EN = {
   'Торговля завершена': 'Trading finished',
   'Завершить торговлю': 'Finish trading',
   'Не пытайтесь отыграться и торгуйте только той суммой, которую готовы потерять.': 'Do not try to win it back, and trade only with money you are ready to lose.',
-  'К сигналу': 'To signal',
+  'На главную': 'Back to home',
   'Задания': 'Tasks',
   'В стадии тестирования': 'In testing',
   'Скоро магазин откроется для всех.': 'The shop will open for everyone soon.',
   'Раздел в разработке': 'Coming soon',
   'Скоро здесь появятся задания.': 'Tasks will appear here soon.',
+  'Это мнение ИИ-ассистента, а не гарантия результата. Торгуйте только той суммой, которую готовы потерять.': 'This is the AI assistant’s opinion, not a guaranteed result. Trade only with money you are ready to lose.',
   'Это мнение аналитика, а не гарантия результата. Торгуйте только той суммой, которую готовы потерять.': 'This is the analyst’s opinion, not a guaranteed result. Trade only with money you are ready to lose.',
   'Вход на 45 секунде, перекрытия на 15, 45, 15 секундах! Максимум 4 события, дальше не идём.': 'Entry at second 45, martingale at seconds 15, 45, 15! Maximum 4 steps, then we stop.',
   '1–3% от депозита': '1–3% of deposit',
@@ -451,7 +452,7 @@ window.HUNTER_EN = {
   'Копировать': 'Copy',
   'Показать': 'Show',
   'Скрыть': 'Hide',
-  '‹ К сигналу': '‹ To signal',
+  '‹ На главную': '‹ Home',
   'Telegram ID': 'Telegram ID',
 
   // Розыгрыш (админ)
