@@ -190,6 +190,8 @@ export async function balanceOf(tgId: number) {
   return { earned: r2(e), won: r2(w), paid: r2(p.paid), pending: r2(p.pending), balance: r2(e + w - p.paid - p.pending) };
 }
 
+/** Вывод на USDT BEP20 пока выключен (решение владельца 25.12): клиент выводит только на счёт Pocket Option. Старые заявки в USDT выплачиваются как раньше */
+const PAYOUT_USDT = false;
 const BEP20_RE = /^0x[a-fA-F0-9]{40}$/;
 
 /** Mini App: ссылка, статистика, друзья, заявка на выплату */
@@ -231,10 +233,11 @@ export async function referralAppRoutes(app: FastifyInstance, auth: (req: Fastif
     const method = b.method === 'usdt' ? 'usdt' : b.method === 'pocket' ? 'pocket' : null;
     let wallet = String(b.wallet ?? '').trim();
     if (!method) return reply.code(400).send({ error: 'Выберите, куда вывести' });
+    if (method === 'usdt' && !PAYOUT_USDT) return reply.code(400).send({ error: 'Сейчас вывод только на счёт Pocket Option' });
     // На Pocket Option только на счёт, привязанный к боту: свой номер вписать нельзя
     if (method === 'pocket') {
       const pid = (await db.query('SELECT trader_id FROM leads WHERE tg_id = $1', [tgId])).rows[0]?.trader_id as string | null;
-      if (!pid) return reply.code(400).send({ error: 'К боту не привязан счёт Pocket Option. Выберите вывод на USDT BEP20' });
+      if (!pid) return reply.code(400).send({ error: 'К боту не привязан счёт Pocket Option. Напишите в поддержку — поможем' });
       wallet = String(pid);
     }
     if (method === 'usdt' && !BEP20_RE.test(wallet)) return reply.code(400).send({ error: 'Адрес USDT BEP20 начинается с 0x и содержит 42 символа' });

@@ -3036,23 +3036,17 @@ async function viewBalance(){
   const mkErr=()=>el('div',{class:'sm',role:'alert',style:'color:var(--bad)'});
   const lab=t=>el('div',{class:'sm'},t);
   // Вывод
-  let method='pocket';
-  const wallet=el('input',{class:'rf-in',autocomplete:'off',spellcheck:'false','aria-label':TL('Куда вывести','Where to withdraw')}),amt=el('input',{class:'rf-in',inputmode:'decimal',autocomplete:'off',value:String(bal>0?bal:''),'aria-label':TL('Сумма вывода, $','Amount, $')});
-  const hint=el('div',{class:'sm'}),err=mkErr(),seg=el('div',{class:'seg'});
-  const drawSeg=()=>{seg.replaceChildren(...[['pocket','Счёт Pocket Option'],['usdt','USDT BEP20']].map(([k,t])=>el('button',{type:'button',class:k===method?'on':'','aria-pressed':String(k===method),onclick:()=>{method=k;drawSeg()}},t)));
-    // Pocket Option: только счёт, привязанный к боту, поменять нельзя
-    const pk=method==='pocket';
-    wallet.placeholder=pk?'Счёт не привязан':'Адрес кошелька 0x…';wallet.value=pk?(d.pocketId||''):'';wallet.readOnly=pk;wallet.style.opacity=pk?'.75':'';err.textContent='';
-    hint.textContent=pk?(d.pocketId?'Зачислим на торговый счёт, привязанный к боту. Другой номер указать нельзя.':'К боту не привязан счёт Pocket Option. Выберите USDT BEP20.'):'Только сеть BNB Smart Chain (BEP20). Перевод в другой сети потеряется.'};
-  drawSeg();
-  const okOut=d.canPayout&&!pend&&bal>0&&bal>=minP&&!VIEW_AS;
+  // Вывод пока только на счёт Pocket Option, привязанный к боту: поменять нельзя (USDT выключен — PAYOUT_USDT в referral.ts)
+  const wallet=el('input',{class:'rf-in',readonly:'',style:'opacity:.75',value:d.pocketId||'',placeholder:'Счёт не привязан','aria-label':TL('Счёт Pocket Option','Pocket Option account')}),amt=el('input',{class:'rf-in',inputmode:'decimal',autocomplete:'off',value:String(bal>0?bal:''),'aria-label':TL('Сумма вывода, $','Amount, $')});
+  const hint=el('div',{class:'sm'},d.pocketId?'Зачислим на торговый счёт, привязанный к боту. Другой номер указать нельзя.':TL('К боту не привязан счёт Pocket Option. Напишите в поддержку — поможем.','No Pocket Option account is linked to the bot. Message support and we will help.')),err=mkErr();
+  const okOut=d.pocketId&&d.canPayout&&!pend&&bal>0&&bal>=minP&&!VIEW_AS;
   const send=el('button',{class:'btn',type:'button',disabled:okOut?null:'',onclick:async()=>{err.textContent='';send.disabled=true;
-    try{const r=await api('/referral/payout',{method:'POST',body:{method,wallet:wallet.value.trim(),amount:num(amt.value)}});toast(TL('Заявка на '+usdS(r.amount)+' отправлена','Request for '+usdS(r.amount)+' sent'));render()}catch(x){err.textContent=x.message;send.disabled=false}}},TL('Вывести','Withdraw'));
+    try{const r=await api('/referral/payout',{method:'POST',body:{method:'pocket',amount:num(amt.value)}});toast(TL('Заявка на '+usdS(r.amount)+' отправлена','Request for '+usdS(r.amount)+' sent'));render()}catch(x){err.textContent=x.message;send.disabled=false}}},TL('Вывести','Withdraw'));
   const why=!d.canPayout?TL('Вывод откроется после подключения к боту — когда вы пополните счёт Pocket Option.','Withdrawals open once you are connected — after you top up your Pocket Option account.')
     :pend?TL('Заявка на '+usdS(-pend.n)+' на рассмотрении. Новую можно отправить после выплаты.','Your request for '+usdS(-pend.n)+' is under review. You can send a new one after it is paid.')
     :bal<minP?TL('Вывод — от '+usdS(minP)+'. Осталось накопить '+usdS(minP-bal)+'.','Withdrawals start at '+usdS(minP)+'. You need '+usdS(minP-bal)+' more.'):TL('Вывод — от '+usdS(minP)+'.','Withdrawals start at '+usdS(minP)+'.');
   const out=el('div',{class:'card',id:'blOut',style:'display:grid;gap:10px;scroll-margin-top:calc(70px + var(--fs-t,0px))'},el('b',{style:'font:700 15px var(--fd)'},TL('Вывод средств','Withdrawal')),el('div',{class:'sm'},why),
-    ...(d.canPayout&&!pend&&bal>=minP&&bal>0?[lab(TL('Сумма, $','Amount, $')),amt,seg,wallet,hint,err,send]:[]));
+    ...(d.canPayout&&!pend&&bal>=minP&&bal>0?[lab(TL('Сумма, $','Amount, $')),amt,lab(TL('Счёт Pocket Option','Pocket Option account')),wallet,hint,err,send]:[]));
   // Обмен $ на токены
   const canEx=d.tok&&d.tok.rate>0;let exch=null;
   if(canEx){
