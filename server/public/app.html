@@ -791,7 +791,7 @@ let sigView=null;   // открыт полный экран сигнала
 const ICON={profile:'<circle cx="12" cy="8" r="4.2"/><path d="M4.2 20.5c.7-4 3.9-6.2 7.8-6.2s7.1 2.2 7.8 6.2"/>',home:'<circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M8 16a5.7 5.7 0 0 1 0-8M16 8a5.7 5.7 0 0 1 0 8M5 19a9.9 9.9 0 0 1 0-14M19 5a9.9 9.9 0 0 1 0 14"/>',tasks:'<rect x="4.5" y="4.5" width="15" height="16.5" rx="3"/><path d="M9 4.5V3h6v1.5"/><path d="M8.8 13.2l2.3 2.3 4.3-4.8"/>',deals:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',trainer:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',media:'<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2l5 2.8-5 2.8z"/>',shop:'<path d="M5 8h14l-1.2 12.2H6.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>'};
 const TABS_ALL=[['tasks','Задания'],['shop','Магазин'],['home','Сигнал'],['trainer','Тренажёр'],['profile','Профиль']];
 // «Магазин» (Hunter Points): остальным — экран «в стадии тестирования» (viewShop). Открыт пока только админам Mini App (и в режиме «смотреть как»); me.points — открыт всем
-const shopOn=()=>!!(me&&(me.points||me.leadRole==='admin'||me.leadRole==='streamer'||VIEW_AS));
+const shopOn=()=>!!(me&&(me.points||['admin','streamer','analyst'].includes(me.leadRole)||VIEW_AS));
 
 const clockNow=()=>new Date(nowMs()).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 setInterval(()=>{const t=clockNow();document.querySelectorAll('.clk').forEach(n=>{if(n.textContent!==t)n.textContent=t})},250);
@@ -890,14 +890,14 @@ async function viewShop(){
     const info=it.descr?el('button',{type:'button',class:'hp-i','aria-label':TL('Описание','Description'),onclick:()=>{const o=desc.hidden;desc.hidden=!o;info.classList.toggle('on',o)}},'i'):null;
     if(desc)desc.addEventListener('click',()=>{desc.hidden=true;info.classList.remove('on')});
     const many=it.opts&&it.opts.length>1;
-    card.append(info||'',el('div',{class:'hp-top'},el('span',{class:'e'},lock?'🔒':it.icon),el('span',{class:'hp-pr'},many?el('span',{class:'ot'},TL('от','from')):'',el('b',{},hpN(it.price)),tokIco())),el('b',{'data-raw':''},shE(it.name)),
+    card.append(info||'',el('div',{class:'hp-top'},el('span',{class:'e'},lock?'🔒':it.icon),el('span',{class:'hp-pr'},many?el('span',{class:'ot'},TL('от','from')):'',tokIco(),el('b',{},hpN(it.price)))),el('b',{'data-raw':''},shE(it.name)),
       lock?el('span',{class:'lkt'},TL('С ранга «'+rk(it.rank).name+'»','From '+shE(rk(it.rank).name))):many?el('span',{class:'sm'},it.opts.length+' '+TL(it.opts.length<5?'варианта':'вариантов','options')):it.kind==='wheel'?el('span',{class:'sm'},it.free?TL('1 прокрут в день бесплатно','1 free spin a day'):TL('за один прокрут','per spin')):el('span'),
       el('button',{type:'button',class:'hp-buy',onclick:()=>it.kind==='wheel'?openWheel(it.id).catch(x=>toast(x.message)):shopBuy(it,d)},TL('Обменять','Redeem')),
       desc||'');
     return card;
   }));
   shell(TL('Магазин','Shop'),el('div',{class:'stack',style:'display:grid;gap:12px'},
-    me.points?null:el('div',{class:'card sm',style:'border-color:var(--warn)'},TL('Видно только админам и стримерам — клиенты магазин пока не видят.','Visible to admins and streamers only — clients do not see the shop yet.')),
+    me.points?null:el('div',{class:'card sm',style:'border-color:var(--warn)'},TL('Видно только админам, стримерам и аналитикам — клиенты магазин пока не видят.','Visible to admins, streamers and analysts only — clients do not see the shop yet.')),
     hero,ex,promo,
     el('h3',{style:'font-size:15px'},TL('Магазин','Shop')),items));
 }
@@ -955,7 +955,7 @@ function shopBuy(it,d){
   const drawBuy=()=>{buy.disabled=!!sel.why||!!VIEW_AS;buy.textContent=sel.why?(d.rank<sel.rank?TL('Откроется с ранга «'+rkN(sel.rank)+'»','Opens at '+rkN(sel.rank)):TL('Не хватает '+tokS(sel.price-d.balance),'You need '+tokS(sel.price-d.balance)+' more')):TL('Обменять за ','Redeem for ')+tokS(sel.price)};
   const list=many?el('div',{class:'hp-opts'},...vs.map(v=>{
     const b=el('button',{type:'button',class:'hp-opt'+(v.why?' off':'')+(v===sel?' on':''),onclick:()=>{if(v.why)return;sel=v;list.querySelectorAll('.hp-opt').forEach(x=>x.classList.remove('on'));b.classList.add('on');err.textContent='';drawBuy()}},
-      el('span',{class:'l'},el('b',{'data-raw':''},shE(v.label)),v.why?el('span',{class:'sm'},(d.rank<v.rank?'🔒 ':'')+v.why):null),el('span',{class:'hp-pr'},el('b',{},hpN(v.price)),tokIco()));
+      el('span',{class:'l'},el('b',{'data-raw':''},shE(v.label)),v.why?el('span',{class:'sm'},(d.rank<v.rank?'🔒 ':'')+v.why):null),el('span',{class:'hp-pr'},tokIco(),el('b',{},hpN(v.price))));
     return b})):null;
   drawBuy();
   const sh=el('div',{class:'rv-sheet',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===sh)close()}},
@@ -993,7 +993,7 @@ async function openWheel(id){
     let o='<svg viewBox="0 0 340 340" class="wf-disc" aria-hidden="true"><defs>'+[['gold','#ffe08a','#d9971c'],['red','#ff6f8f','#b3123f'],['green','#4fe0a0','#0d7a4b'],['n0','#43279a','#27135c'],['n1','#331c78','#1c0d45']].map(([k,a,b])=>'<radialGradient id="wf-'+k+'" gradientUnits="userSpaceOnUse" cx="170" cy="170" r="150"><stop offset=".3" stop-color="'+b+'"/><stop offset="1" stop-color="'+a+'"/></radialGradient>').join('')+'</defs>';
     order.forEach((x,i)=>{const p=d.prizes[x],a=i*st-st/2;o+='<path d="M170 170L'+pt(a,150)+'A150 150 0 0 1 '+pt(a+st,150)+'Z" fill="url(#wf-'+(p.color||'n'+i%2)+')" stroke="#e9b949" stroke-opacity=".45"/>'});
     order.forEach((x,i)=>{const p=d.prizes[x];o+='<g transform="rotate('+(i*st)+' 170 170)" text-anchor="middle" fill="'+(p.color==='gold'?'#2b1700':'#fff')+'">';
-      if(p.type==='tok'){const s='+'+p.n;o+='<text x="170" y="56" font-weight="800" font-size="'+Math.min(23,wAt(112)*.85/(s.length*.62)).toFixed(1)+'">'+s+'</text><g transform="translate(160 62)">'+tokIco().innerHTML.replace('width="18" height="18"','width="20" height="20"')+'</g>'}
+      if(p.type==='tok'){const s='+'+p.n;o+='<g transform="translate(159 36)">'+tokIco().innerHTML.replace('width="18" height="18"','width="22" height="22"')+'</g><text x="170" y="80" font-weight="800" font-size="'+Math.min(22,wAt(94)*.85/(s.length*.62)).toFixed(1)+'">'+s+'</text>'}
       else if(p.type==='none')o+='<text x="170" y="56" font-weight="700" font-size="'+Math.min(13,wAt(112)*.85/3.4).toFixed(1)+'" fill="#b9a9e6">'+T('Пусто','Empty')+'</text>';
       else{const l=two(shE(p.short)||nm(p).slice(0,24)),f=Math.max(6,Math.min(13,wAt(l.length>1?80:92)*.86/(Math.max(...l.map(s=>s.length))*.66)));
         o+='<text x="170" y="58" font-size="'+Math.min(25,wAt(120)*.6).toFixed(1)+'">'+esc(p.icon)+'</text>'+l.map((s,k)=>'<text x="170" y="'+(75+k*(f+1)).toFixed(1)+'" font-weight="'+(k?700:800)+'" font-size="'+f.toFixed(1)+'">'+esc(s)+'</text>').join('')}
@@ -2351,7 +2351,7 @@ async function viewTrainer(sel){
   shell('Тренажёр',[el('div',{},el('h2',{style:'font-size:20px'},'Тренажёр'),
     el('p',{class:'sm',style:'margin:8px 0 0;font-size:14px;line-height:1.5'},'Три урока на учебном графике: как настроить терминал и зайти по сигналу. Учебный баланс 1 000 $ — рисковать нечем.'),
       shopOn()&&lessons.some(l=>!l.paid)?el('p',{class:'sm ls-t'},tokIco(),el('span',{},TL('За каждый пройденный урок — '+tokS(lessons[0].tok),tkL(lessons[0].tok)+' for every completed lesson')+(lessons[0].reg?'':TL('. Начислим после регистрации на Pocket Option','. Credited after you register on Pocket Option')))):null),
-    lessons.map(l=>el('button',{class:'lesson',type:'button',onclick:()=>viewTrainer(l.id)},el('div',{class:'num'+(l.done?' done':'')},l.done?'✓':l.id),el('div',{style:'flex:1;min-width:0'},el('b',{},'Урок '+l.id+' · '+l.title),el('div',{class:'sm'},l.sub)),shopOn()?el('span',{class:'ls-tk'+(l.paid?' got':''),'aria-label':(l.paid?TL('Получено: ','Received: '):l.wait?TL('После регистрации: ','After registration: '):TL('За урок: ','For the lesson: '))+tkL(l.tok)},(l.paid?'✓ ':l.wait?'🔒 ':'+')+l.tok,tokIco()):null)),
+    lessons.map(l=>el('button',{class:'lesson',type:'button',onclick:()=>viewTrainer(l.id)},el('div',{class:'num'+(l.done?' done':'')},l.done?'✓':l.id),el('div',{style:'flex:1;min-width:0'},el('b',{},'Урок '+l.id+' · '+l.title),el('div',{class:'sm'},l.sub)),shopOn()?el('span',{class:'ls-tk'+(l.paid?' got':''),'aria-label':(l.paid?TL('Получено: ','Received: '):l.wait?TL('После регистрации: ','After registration: '):TL('За урок: ','For the lesson: '))+tkL(l.tok)},tokIco(),(l.paid?'✓ ':l.wait?'🔒 ':'+')+l.tok):null)),
     lessons.every(l=>l.done)
       ?[needReg()?el('button',{class:'btn',type:'button',onclick:()=>go('home')},'Зарегистрироваться'):null,
         el('button',{class:needReg()?'btn o':'btn',type:'button',onclick:()=>viewTrainer(1)},'Пройти заново'),demoBtn]
@@ -3006,7 +3006,7 @@ async function viewBalance(){
   const drawH=()=>{if(hseg)hseg.replaceChildren(...[['all',TL('Все','All')],['usd','$'],['tok',TL('Токены','Tokens')]].map(([k,t])=>el('button',{type:'button',class:k===balFlt?'on':'','aria-pressed':String(k===balFlt),onclick:()=>{balFlt=k;drawH()}},t)));
     const l=all.filter(h=>!hseg||balFlt==='all'||h.k===balFlt).slice(0,150);
     hist.replaceChildren(...(l.length?l.map(h=>{const off=h.st&&h.st===ST.rejected;return el('div',{class:'rf-li'},el('span',{style:'min-width:0'},el('span',{'data-raw':''},h.t),el('span',{class:'sm',style:'display:block'},dmy(h.at)+(h.why?' · '+h.why:''))),
-      el('span',{style:'text-align:right;white-space:nowrap;flex:none'},el('b',{style:'display:inline-flex;align-items:center;gap:5px;color:'+(off?'var(--mut)':h.n<0?'var(--fg)':'var(--ok)')+(off?';text-decoration:line-through':'')},h.k==='usd'?(h.n>0?'+':'')+usdS(h.n):[(h.n>0?'+':'−')+hpN(Math.abs(h.n)),tokIco()]),
+      el('span',{style:'text-align:right;white-space:nowrap;flex:none'},el('b',{style:'display:inline-flex;align-items:center;gap:5px;color:'+(off?'var(--mut)':h.n<0?'var(--fg)':'var(--ok)')+(off?';text-decoration:line-through':'')},h.k==='usd'?(h.n>0?'+':'')+usdS(h.n):[tokIco(),(h.n>0?'+':'−')+hpN(Math.abs(h.n))]),
         h.st?el('div',{style:'font-size:11px;color:'+h.st[1]},h.st[0]):null))}):[el('div',{class:'sm',style:'text-align:center;padding:6px'},TL('Пока пусто.','Nothing here yet.'))]))};
   drawH();
   shell(TL('Баланс','Balance'),[

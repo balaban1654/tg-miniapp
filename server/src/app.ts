@@ -269,9 +269,9 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
   await referralAppRoutes(app, auth);
   await pointsRoutes(app, auth);
 
-  // ---- Демонстрация новой воронки: админ и стримеры проходят её один раз, регистрация и пополнение «приходят» через 5 секунд ----
+  // ---- Демонстрация новой воронки: админ, стримеры и аналитики проходят её один раз, регистрация и пополнение «приходят» через 5 секунд ----
   // Демонстрация для сотрудников (один раз): у клиентов воронка работает по-настоящему. Выключить — пустой массив
-  const DEMO_ROLES: string[] = ['admin', 'streamer'];
+  const DEMO_ROLES: string[] = ['admin', 'streamer', 'analyst'];
   const DEMO_WAIT_MS = 5000;
   type FunnelDemo = { stage: 'new' | 'wait' | 'trial' | 'done3' | 'depwait'; used: number; region?: string; due?: string };
   /** Текущее состояние демонстрации или null (не положена, уже пройдена). Просроченное ожидание сразу переводит дальше */

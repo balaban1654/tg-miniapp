@@ -2167,7 +2167,7 @@ async function shopSettings(){
     try{await api('/points/settings',{method:'PUT',body:{open:open.checked,refOn:refOn.checked,ptsUsd:ptsUsd.value,reg:reg.value,ftd:ftd.value,refRate:refRate.value,ranks}});toast('Настройки сохранены');render({soft:true})}catch(x){toast(x.message)}}},'Сохранить');
   return[
     el('div',{class:'card',style:'display:grid;gap:14px'},
-      el('label',{style:'display:flex;gap:10px;align-items:center;cursor:pointer'},open,el('b',{},'Магазин открыт всем клиентам'),el('span',{class:'mut sm'},'выключено — видят только админы и стримеры Mini App')),
+      el('label',{style:'display:flex;gap:10px;align-items:center;cursor:pointer'},open,el('b',{},'Магазин открыт всем клиентам'),el('span',{class:'mut sm'},'выключено — видят только админы, стримеры и аналитики Mini App')),
       el('h3',{style:'font-size:15px'},'Поинты — двигают ранг'),
       el('div',{class:'mut sm'},'За депозиты клиента (FTD и додепы основного Pocket ID). Не тратятся. Клиент видит поинты, но не суммы в $.'),
       el('div',{style:'display:flex;gap:16px;flex-wrap:wrap'},shopField('Поинтов за $1 депозита',ptsUsd),shopField('Поинтов за регистрацию',reg,'один раз'),shopField('Поинтов за первый депозит',ftd,'бонус, один раз')),
