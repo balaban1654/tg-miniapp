@@ -217,6 +217,8 @@ export async function referralAppRoutes(app: FastifyInstance, auth: (req: Fastif
       invited: friends.length,
       deposited: friends.filter((f) => f.reward != null).length,
       ...(await balanceOf(tgId)),
+      // Токены за друзей — всего начислено (страница «Рефералы»; призы колеса сюда не входят)
+      earnedTok: (await db.query('SELECT coalesce(sum(tokens), 0)::int AS n FROM referral_rewards WHERE referrer_id = $1', [tgId])).rows[0].n as number,
       friends: friends.map((f) => ({ name: String(f.first_name || (f.username ? '@' + f.username : 'Друг')), at: f.created_at, reward: f.reward, tokens: f.tokens ?? 0, rewardedAt: f.rewarded_at })),
       payouts,
       pocketId,
