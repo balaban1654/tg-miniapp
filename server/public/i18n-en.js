@@ -61,6 +61,7 @@ window.HUNTER_EN = {
   'Получить анализ': 'Get analysis',
   'Следующий анализ можно получить через': 'Next analysis available in',
   'Точный вход по вашей паре': 'Precise entry for your pair',
+  'Выберите пару и экспирацию. Hunter AI разберёт структуру рынка, импульс и ликвидность и назовёт направление и точку входа.': 'Choose a pair and expiry. Hunter AI will analyze market structure, momentum and liquidity and give the direction and the entry point.',
   'Выберите пару и экспирацию. Hunter AI разберёт структуру рынка, импульс и ликвидность и назовёт направление и точную минуту входа.': 'Choose a pair and expiry. Hunter AI will analyze market structure, momentum and liquidity and give the direction and the exact entry minute.',
   'Анализ пока недоступен': 'Analysis is not available yet',
   'Пары скоро появятся.': 'Pairs will appear soon.',
