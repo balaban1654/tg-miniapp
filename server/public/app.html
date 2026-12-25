@@ -1108,12 +1108,14 @@ async function openWheel(id){
       el('p',{},T('Колесо само прокрутится столько раз, сколько вы выберете. Остановить можно в любой момент — токены списываются за каждый прокрут отдельно.','The wheel will spin as many times as you choose. You can stop at any moment — tokens are charged for each spin separately.')+(fr?T(' Сначала пойдут бесплатные (Free Spin): ',' Free Spin goes first: ')+fr+'.':'')),
       el('div',{class:'wf-ans'},opts),el('div',{class:'wf-rest'},T('На балансе:','Balance:'),tokIco(),el('b',{},hpN(d.balance))),go,el('button',{type:'button',class:'wf-lnk',onclick:x},T('Отмена','Cancel'))));
     showPop(sh)};
+  // LIVE во время автопрокрута: только полоса, без остального экрана (refresh ждёт конца прокрутов)
+  const liveNow=async()=>{try{const f=setEn(await api('/points/wheel/'+id));if(!closed&&JSON.stringify(f.live)!==JSON.stringify(d.live)){d.live=f.live;drawLive()}}catch{}};
   const autoRun=async n=>{if(busy)return;busy=true;run={n,left:n,stop:false};const won=new Map();let spins=0,paid=0,none=0,tok=0,usd=0,sp=0;
     while(run.left>0&&!run.stop&&!closed&&(gratis()||d.balance>=d.price)){
       drawBtn();const x=await roll(false,true);if(!x||closed)break;
       const p=x.p;run.left--;spins++;if(!x.free)paid+=d.price;
       if(p.type==='none')none++;else if(p.type==='tok')tok+=p.n;else if(p.type==='usd')usd+=p.n;else if(p.type==='spin')sp+=p.n;else won.set(nm(p),{icon:p.icon,n:((won.get(nm(p))||{}).n||0)+1});
-      drawBtn();const chip=el('div',{class:'wf-chip'+(p.type==='none'?' no':''),role:'status'},p.type==='none'?T('Пусто','Empty'):nm(p));stage.append(chip);
+      drawBtn();const chip=el('div',{class:'wf-chip'+(p.type==='none'?' no':''),role:'status'},p.type==='none'?T('Пусто','Empty'):nm(p));stage.append(chip);if(p.type!=='none')liveNow();
       await new Promise(z=>setTimeout(z,1000));chip.remove()}
     if(closed)return;run=null;busy=false;drawBtn();refresh();if(!spins)return;
     const x=()=>{if(pop===sh)pop=null;sh.remove()},any=tok||usd||sp||won.size;
