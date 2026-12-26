@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { leadLog, staffName } from './leadlog.js';
 import { processLead } from './push.js';
 import { requiredFor, markConnected, paidRequired, TOL } from './connect.js';
+import { settlePromoTerm } from './promoaccess.js';
 
 type Ev = 'reg' | 'ftd' | 'dep' | 'wd' | 'comm';
 const EVENTS: Ev[] = ['reg', 'ftd', 'dep', 'wd', 'comm'];
@@ -190,6 +191,8 @@ export async function postbackRoutes(app: FastifyInstance): Promise<void> {
       } else if (cur.status === 'new') {
         await db.query(`UPDATE leads SET status = 'registered' WHERE tg_id = $1`, [tgId]);
       }
+      // Доступ по акции (на месяц) или уже закрытый по сроку: набралась полная сумма — открываем без срока
+      await settlePromoTerm(tgId).catch((e) => console.error('Доступ по акции: сбой', e));
     }
 
     // Комиссия статус и доступ не меняет: «Активный» - только после додепа с суммой после FTD
@@ -209,15 +212,21 @@ export async function postbackRoutes(app: FastifyInstance): Promise<void> {
 /** Сменили основной Pocket ID: статус и доступ клиента — по событиям этого Pocket ID (рег → «Регистрация», депозит от нужной суммы → FTD/«Активный» и доступ).
  *  Сотрудников, тестеров с доступом, удалённых и заблокированных не трогаем */
 export async function recalcByMainPocket(tgId: number): Promise<string | null> {
-  const L = (await db.query(`SELECT status, access, lead_role, is_tester, removed_at, banned_at FROM leads WHERE tg_id = $1`, [tgId])).rows[0];
+  const L = (await db.query(`SELECT status, access, lead_role, is_tester, removed_at, banned_at, access_until, access_ended_at FROM leads WHERE tg_id = $1`, [tgId])).rows[0];
   if (!L || L.removed_at || L.banned_at || !['lead', 'test'].includes(L.lead_role ?? 'lead') || (L.is_tester && L.lead_role !== 'test') || L.status === 'churned') return null;
   const e = (await db.query(
     `SELECT bool_or(type = 'reg') AS reg, bool_or(type = 'ftd') AS ftd, bool_or(type = 'ftd' AND amount IS NULL) AS ftd0,
             bool_or(type = 'dep' AND coalesce(amount, 0) > 0) AS dep, coalesce(sum(amount) FILTER (WHERE type IN ('ftd','dep')), 0)::float AS tot
        FROM events WHERE tg_id = $1 AND type IN ('reg','ftd','dep') AND pocket IS NOT DISTINCT FROM (SELECT trader_id FROM leads WHERE tg_id = $1)`, [tgId])).rows[0];
   const enough = (e.ftd || e.dep) && (e.ftd0 || Number(e.tot) >= (await requiredFor(tgId)).required * TOL);
+  // Подключён по акции на месяц: полной суммы нет, но цена акции внесена — статус и срок остаются как были
+  if (!enough && (L.access_until || L.access_ended_at) && (e.ftd || e.dep) && Number(e.tot) >= (await paidRequired(tgId)) * TOL) {
+    const st = e.dep ? 'active' : 'ftd';
+    await db.query(`UPDATE leads SET status = $2 WHERE tg_id = $1`, [tgId, st]);
+    return st;
+  }
   const status = enough ? (e.dep ? 'active' : 'ftd') : e.reg || e.ftd || e.dep ? 'registered' : 'new';
-  await db.query(`UPDATE leads SET status = $2, access = $3, rereg_at = CASE WHEN $2 = 'new' THEN rereg_at ELSE NULL END WHERE tg_id = $1`, [tgId, status, Boolean(enough)]);
+  await db.query(`UPDATE leads SET status = $2, access = $3, access_until = NULL, access_warned_at = NULL, access_ended_at = NULL, rereg_at = CASE WHEN $2 = 'new' THEN rereg_at ELSE NULL END WHERE tg_id = $1`, [tgId, status, Boolean(enough)]);
   return status;
 }
 

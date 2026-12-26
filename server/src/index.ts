@@ -1,6 +1,7 @@
 import { sendErpPostOnce, sendAdaptPostOnce, sendWeekMonthPostOnce, sendLizaBdayOnce } from './bot.js';
 import { erpTick } from './erp.js';
 import { proxyExpiryTick } from './ttacc.js';
+import { promoTermTick } from './promoaccess.js';
 import { sendChatRulesOnce } from './chat.js';
 import { chatFinesTick, chatFinesAudit } from './chatfines.js';
 import { moveContestBonusesToNov, shortTol90, logActionFtd } from './accounting.js';
@@ -206,6 +207,10 @@ setTimeout(erpT, 60_000);
 // Прокси: напоминание в ветку уведомлений, когда прокси заканчивается / закончился (ttacc.ts)
 const proxyT = () => void proxyExpiryTick().then((n) => n && app.log.info(`Прокси-напоминания: ${n}`)).catch((e) => app.log.error(e, 'Ошибка проверки прокси'));
 setInterval(proxyT, 30 * 60_000);
+// Доступ по акции на месяц: напоминание за 3 дня и закрытие в срок
+const promoT = () => void promoTermTick().then((r) => (r.warned || r.closed) && app.log.info(`Доступ по акции: напомнили ${r.warned}, закрыли ${r.closed}`)).catch((e) => app.log.error(e, 'Ошибка доступа по акции'));
+setInterval(promoT, 10 * 60_000);
+setTimeout(promoT, 60_000);
 setTimeout(proxyT, 70_000);
 setTimeout(() => void sendAdaptPostOnce().then(() => console.log('Пост ERP (адаптация): проверено/отправлено в «Важное»')).catch((e) => console.log('Пост ERP (адаптация) в «Важное»: не отправлено —', (e as { description?: string }).description ?? String(e))), 30_000);
 setTimeout(() => void sendLizaBdayOnce().then((r) => console.log('Поздравление:', r)).catch((e) => console.error('Поздравление: не ушло —', e?.description ?? e?.message ?? e)), 15000);

@@ -2947,14 +2947,17 @@ function roleSel(r){
     try{await api('/staff/'+r.id,{method:'PATCH',body:{role:v}});toast('Роль: '+ROLE[v]);render({soft:true})}catch(x){toast(x.message);sel.value=r.role}});
   return sel;
 }
+/** Дата коротко, ДД.ММ по Киеву */
+const dShort=v=>new Date(v).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',timeZone:'Europe/Kyiv'});
 /** Ячейка «Доступ» (роль в Mini App): нажатие открывает выбор роли; «Снять доступ» — отдельным пунктом */
 function accessCell(r){
   const td=el('td',{});
   const set=async(value,role)=>{try{await api('/leads/'+r.tg_id+'/tester',{method:'PATCH',body:{value,role}});render({soft:true})}catch(x){toast(x.message)}};
   const idle=()=>td.replaceChildren(r.is_tester
     ?el('button',{class:'btn s',type:'button',title:'Роль в Mini App. Нажмите, чтобы сменить роль или снять доступ',onclick:ask},'Доступ: '+lroleName(r.lead_role))
+    :!r.access&&r.access_ended_at?el('button',{class:'btn s o',type:'button',title:'Месяц доступа по акции закончился. Откроется сам, когда внесёт полную сумму',onclick:ask},'Месяц вышел')
     :(r.access||r.status==='ftd'||r.status==='active')
-      ?el('button',{class:'btn s auto-acc',type:'button',title:'Открыт автоматически после первого депозита. Нажмите, чтобы выдать другую роль (стример, админ и т. д.)',onclick:ask},'Доступ: Лид')
+      ?el('button',{class:'btn s auto-acc',type:'button',title:(r.access_until?'По акции на месяц, до '+dShort(r.access_until)+'. ':'')+'Открыт автоматически после первого депозита. Нажмите, чтобы выдать другую роль (стример, админ и т. д.)',onclick:ask},r.access_until?'Лид до '+dShort(r.access_until):'Доступ: Лид')
       :el('button',{class:'btn s o',type:'button',onclick:ask},'Выдать доступ'));
   const ask=()=>{
     const sel=el('select',{'aria-label':'Роль',style:'width:auto'},LROLES.map(([k,n])=>el('option',{value:k,...(r.is_tester&&k===r.lead_role?{selected:''}:{})},n)),r.is_tester?el('option',{value:'__off'},'Снять доступ'):null);
@@ -3057,7 +3060,7 @@ function dlMenu(url){
 function leadsExportCols(o){
   const st=r=>{const role={admin:'Админ',moder:'Модер',streamer:'Стример',analyst:'Аналитик',buyer:'Медиабайер',teamlead:'Тимлидер'};
     if(r.lead_role&&r.lead_role!=='lead'&&r.lead_role!=='test')return role[r.lead_role]||r.lead_role;return (r.lead_role==='test'?'Тест · ':'')+(STATUS[r.stage||r.status]||[r.stage||r.status])[0]+(r.banned?' ⛔':'')+(r.status==='churned'&&(r.stage||r.status)!=='churned'?' (бот ⛔)':'')};
-  const acc=r=>r.old_pocket?'прежний аккаунт':r.is_tester?'Доступ: '+lroleName(r.lead_role):(r.access||r.status==='ftd'||r.status==='active')?'Доступ: Лид':'Нет';
+  const acc=r=>r.old_pocket?'прежний аккаунт':r.is_tester?'Доступ: '+lroleName(r.lead_role):!r.access&&r.access_ended_at?'Месяц вышел':(r.access||r.status==='ftd'||r.status==='active')?'Доступ: Лид':'Нет';
   const isStaff=r=>r.lead_role&&r.lead_role!=='lead'&&r.lead_role!=='test';
   return[
     {k:'date',n:'Пришёл',t:'date',v:r=>r.status_at||r.created_at},
@@ -4271,7 +4274,9 @@ async function openLeadCard(tgId){
   // Лид уже подключён по скидке: показываем эту акцию отдельно, чтобы её можно было убрать
   const connSend=C&&(C.sends||[]).find(q=>q.connected_at&&!q.reverted_at);
   const connDoneBox=C&&canDelOffer&&connSend&&!(!L.access&&['new','registered'].includes(L.status))?el('div',{style:'display:grid;gap:6px'},el('h4',{class:'lc-h'},'Подключение по акции'),
-    el('div',{class:'mut sm'},'Нужно было '+cnMoney(connSend.required)+(connSend.connected_amount!=null?', внесено '+cnMoney(connSend.connected_amount):'')),sendLine(connSend)):null;
+    el('div',{class:'mut sm'},'Нужно было '+cnMoney(connSend.required)+(connSend.connected_amount!=null?', внесено '+cnMoney(connSend.connected_amount):'')),
+    L.access_until||L.access_ended_at?el('div',{class:'sm'},(L.access_until?'Доступ на месяц, до '+dShort(L.access_until):'Месяц закончился '+dShort(L.access_ended_at)+', доступ закрыт')+'. Внесено всего '+cnMoney(C.deposited||0)+' из '+cnMoney(C.base)+' — после полной суммы доступ '+(L.access_until?'станет без срока':'откроется сам')):null,
+    sendLine(connSend)):null;
   const connBox=C&&!L.access&&['new','registered'].includes(L.status)?el('div',{style:'display:grid;gap:8px'},el('h4',{class:'lc-h'},'Подключение'),
     el('div',{class:'lc-grid'},kv('Нужно пополнить',cnMoney(C.required)+' (от '+cnMoney(C.from)+')'),...(C.deposited!==null&&C.deposited!==undefined?[kv('Внесено',cnMoney(C.deposited))]:[]),
       C.offer?kv('Акция',C.offer.name+' до '+new Date(C.offer.until).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',timeZone:'Europe/Kyiv'})):kv('Акция','нет')),
@@ -4281,7 +4286,7 @@ async function openLeadCard(tgId){
       return el('div',{},el('button',{class:'btn',type:'button',disabled:!act&&C.liveUntil?'':null,title:!act&&C.liveUntil?'Акция ещё действует до '+fmtDT(C.liveUntil):act?'Применить скидку к уже внесённому депозиту и открыть доступ':'',onclick:()=>connectDialog(L,C,()=>{close();openLeadCard(tgId)},act)},act?'Активировать скидку':'Предложить скидку'))})()):null;
   box.replaceChildren(...[
     el('div',{class:'lc-head'},el('div',{style:'min-width:0'},el('h3',{style:'font-size:21px;line-height:1.2;overflow:hidden;text-overflow:ellipsis'},fname),L.first_name&&L.username?el('div',{class:'mut',style:'font-size:13px;margin-top:2px'},'@'+L.username):null),
-      el('div',{class:'lc-hr'},el('div',{class:'lc-pills'},pill(L.status),L.rereg_at?el('span',{class:'pill p-pur',title:'Новая регистрация разрешена '+fmtDT(L.rereg_at)+'. Старый Pocket ID в карточке вторым'},'ждёт новой регистрации'):null,L.banned_at?el('span',{class:'pill p-bad',title:L.ban_full?'Полная блокировка: не может писать боту':'Обычная блокировка: может написать в поддержку'},L.ban_full?'заблокирован полностью':'заблокирован'):L.access?el('span',{class:'pill p-ok'},'доступ открыт'):el('span',{class:'pill p-pur'},'доступ закрыт')),
+      el('div',{class:'lc-hr'},el('div',{class:'lc-pills'},pill(L.status),L.rereg_at?el('span',{class:'pill p-pur',title:'Новая регистрация разрешена '+fmtDT(L.rereg_at)+'. Старый Pocket ID в карточке вторым'},'ждёт новой регистрации'):null,L.banned_at?el('span',{class:'pill p-bad',title:L.ban_full?'Полная блокировка: не может писать боту':'Обычная блокировка: может написать в поддержку'},L.ban_full?'заблокирован полностью':'заблокирован'):L.access?el('span',{class:'pill p-ok',title:L.access_until?'Подключился по акции: доступ на месяц. Внесёт полную сумму — станет без срока':''},L.access_until?'доступ до '+dShort(L.access_until):'доступ открыт'):el('span',{class:'pill p-pur',title:L.access_ended_at?'Месяц по акции закончился '+fmtDT(L.access_ended_at)+'. Откроется сам, когда внесёт полную сумму':''},L.access_ended_at?'месяц по акции вышел':'доступ закрыт')),
         el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕'))),
     el('div',{class:'lc-grid'},
       kvc('Telegram ID',L.tg_id),pocketKv(L,cpI,close),(me.role==='admin'||me.role==='teamlead')?el('div',{class:'lc-kv'},el('span',{class:'mut sm'},'Откуда пришёл'),el('b',{style:'display:flex;gap:6px;align-items:center'},origin||'—',
@@ -6714,7 +6719,7 @@ function cnOf(d){
   const need=()=>Math.round(d.minDeposit*(1-(Number(pct.value)||0)/100)*100)/100;
   const upd=()=>{
     const n=need(),p=Number(pct.value)||0;
-    info.replaceChildren(el('span',{class:'mut sm'},'Итог для лида: нужно пополнить '),el('b',{},cnMoney(n)),el('span',{class:'mut sm'},' · засчитывается от '),el('b',{},cnMoney(n*(100-d.tolerance)/100)),el('span',{class:'mut sm'},'  (порог '+cnMoney(d.minDeposit)+')'));
+    info.replaceChildren(el('span',{class:'mut sm'},'Итог для лида: нужно пополнить '),el('b',{},cnMoney(n)),el('span',{class:'mut sm'},' · засчитывается от '),el('b',{},cnMoney(n*(100-d.tolerance)/100)),el('span',{class:'mut sm'},'  (порог '+cnMoney(d.minDeposit)+') · доступ на 1 месяц, дальше — когда внесёт всего '+cnMoney(d.minDeposit)));
     prev.replaceChildren(tgPreview(text.value,p,n,Number(days.value)||1));
   };
   [pct,days,text].forEach(x=>x.addEventListener('input',upd));upd();
@@ -6757,7 +6762,7 @@ async function cnSn(d){
     try{const x=await api('/connect/sends/'+r.id,{method:'DELETE'});toast(x.connected?(x.access?'Акция удалена, доступ остался: внесено не меньше полной суммы':'Акция удалена, доступ закрыт до полной суммы'):'Акция удалена');render({soft:true})}catch(x){toast(x.message)}};
   return[ctrT(table(['Лид','Акция','Отправил','Отправлено','До','Нужно','Итог',''],rows.map(r=>{const st=ST[r.state]||[r.state,''];
     return[el('td',{},el('a',{href:'#',onclick:e=>{e.preventDefault();openLeadCard(r.tg_id)},style:'color:var(--acc2)'},r.lead_name)),td(r.offer_name+' (−'+r.discount_pct+'%)'),td(r.by_name||'—'),td(fmtDT(r.sent_at)),td(fmtDT(r.expires_at)),td(cnMoney(r.required),'n'),
-      el('td',{},el('span',{class:'pill '+st[1],title:r.error||''},st[0]),r.state==='connected'?el('span',{class:'mut sm'},' '+cnMoney(r.connected_amount)):null),
+      el('td',{},el('span',{class:'pill '+st[1],title:r.error||''},st[0]),r.state==='connected'?el('span',{class:'mut sm'},' '+cnMoney(r.connected_amount)+(r.access_until?' · доступ до '+dShort(r.access_until):r.access_ended_at?' · месяц вышел':'')):null),
       el('td',{},el('button',{class:'del-ib',type:'button',title:'Удалить акцию у лида','aria-label':'Удалить акцию у '+r.lead_name,onclick:()=>del(r)},svgIcon(TRASH,17)))]}),'Акции ещё не отправляли'))];
 }
 /** Окно блокировки лида: причина обязательна (быстрый выбор или свой текст) */

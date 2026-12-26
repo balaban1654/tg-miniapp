@@ -4,6 +4,7 @@ import { db } from './db.js';
 import { buildKeyboard, deliver, loadTarget, pickText, processLead, renderText, type Button } from './push.js';
 import { accrueReferral } from './referral.js';
 import { leadLog } from './leadlog.js';
+import { startPromoTerm } from './promoaccess.js';
 
 import type { Role } from './auth.js';
 type Need = (...roles: Role[]) => (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
@@ -49,11 +50,13 @@ export async function paidRequired(tgId: number | string): Promise<number> {
 
 /** Доступ лиду открыт: действующая акция сработала */
 export async function markConnected(tgId: number | string, total: number): Promise<void> {
-  await db.query(
+  const r = await db.query(
     `UPDATE connect_sends SET connected_at = now(), connected_amount = $2
       WHERE tg_id = $1 AND delivery <> 'failed' AND connected_at IS NULL AND expires_at > now()`,
     [tgId, total],
   );
+  // По акции доступ на 1 месяц (внёс полную сумму — без срока)
+  if (r.rowCount) await startPromoTerm(tgId, total);
 }
 
 const usd = (n: number) => '$' + String(r2(n)).replace('.', ',');
@@ -299,6 +302,7 @@ export async function connectRoutes(app: FastifyInstance, h: { need: Need; str: 
       [o.id, o.name, tgId, o.discount_pct, required, String(o.days), me.id, ev.tot],
     );
     await db.query(`UPDATE leads SET status = $2, access = (removed_at IS NULL) WHERE tg_id = $1`, [tgId, ev.dep ? 'active' : 'ftd']);
+    await startPromoTerm(tgId, Number(ev.tot));
     await accrueReferral(tgId).catch((e) => console.error('Реферальный бонус: сбой', e));
     await processLead(tgId).catch(() => {}); // пуши по событию, например «Депозит получен, доступ открыт»
     return { ok: true };
@@ -332,7 +336,7 @@ export async function connectRoutes(app: FastifyInstance, h: { need: Need; str: 
     const me = (req as any).staff as { id: number; role: string };
     const r = await db.query(
       `SELECT s.id, s.tg_id, s.offer_name, s.discount_pct, s.required::float AS required, s.sent_at, s.expires_at, s.delivery, s.error,
-              s.connected_at, s.reverted_at, s.connected_amount::float AS connected_amount,
+              s.connected_at, s.reverted_at, s.connected_amount::float AS connected_amount, d.access_until, d.access_ended_at,
               coalesce(nullif(d.first_name,''), nullif(d.username,''), s.tg_id::text) AS lead_name, d.username, st.name AS by_name
          FROM connect_sends s LEFT JOIN leads d ON d.tg_id = s.tg_id LEFT JOIN staff st ON st.id = s.sent_by
         WHERE ${teamOf(me)}

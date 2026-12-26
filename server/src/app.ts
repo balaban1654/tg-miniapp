@@ -343,7 +343,7 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
   app.get('/me', { preHandler: auth }, async (req) => {
     const u = req.tg!;
     const r = await db.query(
-      `SELECT coalesce(d.status_before_block, d.status) AS status, d.access, d.is_tester, d.lead_role, d.region, d.lang, d.theme, d.created_at, d.trader_id, d.profile_tour_at, d.tour_replay_at, d.profile_hint_at, d.welcome_at, o.name AS manager,
+      `SELECT coalesce(d.status_before_block, d.status) AS status, d.access, d.access_until, d.access_ended_at, d.is_tester, d.lead_role, d.region, d.lang, d.theme, d.created_at, d.trader_id, d.profile_tour_at, d.tour_replay_at, d.profile_hint_at, d.welcome_at, o.name AS manager,
               o.po_promo, o.po_promo_note, o.po_link, o.po_link_ru, o.tg_username AS manager_tg, o.tg_link AS manager_link, d.owner_id, o.live_channel AS manager_channel
          FROM leads d LEFT JOIN staff o ON o.id = d.owner_id WHERE d.tg_id = $1`,
       [u.id],
@@ -403,6 +403,9 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
       deposited: Number(dep.rows[0].s),
       depositCount: dep.rows[0].c,
       minDeposit: rq.required,
+      // Доступ по акции — на месяц: до какого числа; accessEnded — месяц закончился, полная сумма не набрана
+      accessUntil: l.access && l.access_until ? l.access_until : null,
+      accessEnded: Boolean(!l.access && l.access_ended_at),
       offer: rq.offer ? { pct: rq.offer.pct, until: rq.offer.until } : null,
       promo: l.po_promo,
       promoNote: l.po_promo_note,

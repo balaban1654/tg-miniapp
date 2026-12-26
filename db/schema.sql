@@ -1554,3 +1554,9 @@ INSERT INTO review_rewards (tg_id, tokens)
   SELECT DISTINCT tg_id, 0 FROM reviews WHERE tg_id IS NOT NULL AND NOT by_admin AND status = 'published'
      AND NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'review_rewards_1') ON CONFLICT DO NOTHING;
 INSERT INTO app_settings (key, value) VALUES ('review_rewards_1', '1') ON CONFLICT (key) DO NOTHING;
+
+-- Доступ по акции — на 1 месяц: до какого числа открыт (NULL — без срока), когда напомнили, когда закрыт по сроку
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS access_until TIMESTAMPTZ;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS access_warned_at TIMESTAMPTZ;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS access_ended_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS leads_access_until ON leads (access_until) WHERE access_until IS NOT NULL;

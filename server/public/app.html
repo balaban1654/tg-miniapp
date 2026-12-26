@@ -1201,7 +1201,7 @@ const hcGet=p=>{
 const hget=p=>{const x=HP.get(p);if(x){HP.delete(p);return x}return api(p)};
 const hLoad=ps=>{HP=new Map(ps.map(p=>{const x=api(p);x.catch(()=>{});return[p,x]}))};
 const hState=()=>{const a=hcGet('/signals/active'),q=hcGet('/signals/request'),d=hcGet('/deals?period=7');
-  return JSON.stringify([a&&a.signals.map(x=>[x.id,x.taken]),q&&[q.enabled,q.cooldownLeft>0],d&&d.deals.map(x=>[x.id,x.result]),me.stats,me.access,me.status,me.funnel,me.funnelDemo,me.offer])};
+  return JSON.stringify([a&&a.signals.map(x=>[x.id,x.taken]),q&&[q.enabled,q.cooldownLeft>0],d&&d.deals.map(x=>[x.id,x.result]),me.stats,me.access,me.status,me.funnel,me.funnelDemo,me.offer,me.accessUntil,me.accessEnded])};
 async function renderHome(cached){
   if(!me)await refreshMe();
   const ps=homePaths();
@@ -1632,7 +1632,7 @@ const cfgPocketUrl=()=>'https://pocketoption.com/';
 /** Скидка на подключение: сколько и до какого числа действует */
 function offerBanner(){
   const until=new Date(me.offer.until).toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
-  return el('div',{class:'sighint',style:'background:rgba(61,220,151,.12);border-color:rgba(61,220,151,.55)',role:'status'},el('div',{class:'sm',style:'line-height:1.5'},el('b',{style:'color:var(--ok)'},'🔥 Для вас скидка '+me.offer.pct+'%'),el('br'),'Достаточно пополнить счёт на '+(me.minDeposit||10)+' $. Скидка действует до '+until+'.'));
+  return el('div',{class:'sighint',style:'background:rgba(61,220,151,.12);border-color:rgba(61,220,151,.55)',role:'status'},el('div',{class:'sm',style:'line-height:1.5'},el('b',{style:'color:var(--ok)'},'🔥 Для вас скидка '+me.offer.pct+'%'),el('br'),'Достаточно пополнить счёт на '+(me.minDeposit||10)+' $. Скидка действует до '+until+'.',el('br'),TL('По акции доступ открывается на 1 месяц.','The promo gives you access for 1 month.')));
 }
 /* ---------- Новая воронка: «Получить анализ» → регистрация (EU / СНГ) → 3 учебных анализа на демо → пополнение ----------
  * Пока включена только демонстрация (me.funnelDemo): админ и стримеры проходят её один раз,
@@ -1790,10 +1790,37 @@ async function funnelHome(){
   const live=!f.demo&&f.stage==='trial'?await signalCard().catch(()=>[]):[];
   shell('Hunter AI',[profileCard(),zero,...live,...[].concat(main),...past,teamBlock()].filter(Boolean));
 }
+/** Доступ по акции (на месяц): сколько внесено и сколько осталось до доступа без срока */
+const pmUsd=n=>'$'+String(Math.round(Number(n)*100)/100);
+function promoLeft(){
+  const min=me.minDeposit||50,got=Number(me.deposited||0),left=Math.max(1,min-got);
+  return[el('div',{style:'height:8px;border-radius:5px;background:var(--line);overflow:hidden',role:'presentation'},el('div',{style:'height:100%;border-radius:5px;background:var(--acc);width:'+Math.min(100,Math.round(got/min*100))+'%'})),
+    el('p',{class:'sm',style:'margin:0'},TL('Внесено '+pmUsd(got)+' из '+pmUsd(min)+', осталось ','Deposited '+pmUsd(got)+' of '+pmUsd(min)+', left: '),el('b',{},pmUsd(left)))];
+}
+const promoBtn=()=>el('button',{class:'btn',type:'button',onclick:()=>openLink(cfgPocketUrl())},TL('Пополнить счёт','Top up'));
+/** За 3 дня до конца месяца: карточка на главной */
+function promoSoon(){
+  if(!me.accessUntil||Date.parse(me.accessUntil)-nowMs()>3*864e5)return null;
+  const d=new Date(me.accessUntil).toLocaleDateString(TL('ru-RU','en-US'),{day:'numeric',month:'long',timeZone:'Europe/Kyiv'});
+  return el('div',{class:'card',style:'display:grid;gap:10px'},el('h2',{style:'font-size:16px'},TL('Доступ по акции — до '+d,'Promo access until '+d)),
+    el('p',{class:'sm',style:'margin:0'},TL('Хотите пользоваться и дальше? Пополните счёт Pocket Option — доступ продлится сам, уже без срока.','Want to keep using the app? Top up your Pocket Option account: access will be extended automatically, with no time limit.')),...promoLeft(),promoBtn());
+}
+/** Месяц по акции закончился: пополнить до полной суммы, доступ откроется сам */
+async function promoEnded(){
+  const open=await signalCard().catch(()=>[]),past=await pastSignals().catch(()=>[]);
+  shell('Hunter AI',[profileCard(),...open,
+    el('div',{class:'card hero'},heroArt(),el('h2',{style:'font-size:17px'},TL('Месяц по акции закончился','Your promo month has ended')),
+      el('p',{class:'sm',style:'margin:0'},TL('Чтобы пользоваться Hunter AI дальше, пополните счёт Pocket Option. Доступ откроется автоматически, уже без срока.','To keep using Hunter AI, top up your Pocket Option account. Access will unlock automatically, with no time limit.')),
+      ...promoLeft(),promoBtn(),
+      el('p',{class:'sm',style:'margin:0'},'Торговля связана с риском потери денег. Сигналы не гарантируют результат.')),
+    ...past,teamBlock()].filter(Boolean));
+  watchAccess();
+}
 async function viewHome(){
   if(!me)await refreshMe();
   if(FN())return funnelHome();
   if(me.welcome&&!VIEW_AS)setTimeout(()=>welcomeTeam(false),300);
+  if(!me.access&&me.accessEnded)return promoEnded();
   if(!me.access&&me.status==='registered'){
     // Шаг 2: регистрация уже пришла постбеком, ждём пополнения
     const min=me.minDeposit||10,got=Number(me.deposited||0);
@@ -1849,7 +1876,7 @@ async function viewHome(){
   }
   const d=await hget('/deals?period=7');
   const pending=d.deals.find(x=>!x.result);
-  const items=[profileCard(),stats4(me.stats)];
+  const items=[profileCard(),promoSoon(),stats4(me.stats)].filter(Boolean);
   const sigCards=await signalCard().catch(()=>[]);
   const reqCard=sigCards.length||d.deals.find(x=>!x.result)?null:await requestCard().catch(()=>null);
   items.push(...sigCards);
@@ -2970,7 +2997,7 @@ function welcomeTeam(demo){
     el('div',{class:'wt-card'},
       el('div',{class:'wt-badge','aria-hidden':'true'},'🎉'),
       el('b',{class:'wt-t'},'Вы в команде Hunter Team!'),
-      el('div',{class:'sm',style:'text-align:center'},'Пополнение получено, доступ открыт навсегда. Сигналы и анализ — без ограничений.'),
+      el('div',{class:'sm',style:'text-align:center'},me.accessUntil?TL('Пополнение получено, доступ по акции открыт на 1 месяц. Сигналы и анализ — без ограничений.','Top-up received, your promo access is open for 1 month. Signals and analysis — no limits.'):'Пополнение получено, доступ открыт навсегда. Сигналы и анализ — без ограничений.'),
       me.manager?el('div',{class:'wt-trd'},traderBlock()):null,
       el('button',{class:'btn',type:'button',onclick:()=>{v.remove();if(!demo)api('/welcome',{method:'POST'}).catch(()=>{});goHome()}},'Получить первый сигнал')));
   document.body.append(v);

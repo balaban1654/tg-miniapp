@@ -1058,7 +1058,7 @@ function renderCard(d) {
   var fname = L.first_name || (L.username ? '@' + L.username : String(L.tg_id));
   var origin = L.link_source || (L.link_slug ? 'ссылка ' + L.link_slug : L.origin || 'miniapp-org');
   h += '<div class="lk-head"><div style="min-width:0"><h3>' + esc(fname) + '</h3>' + (L.first_name && L.username ? '<div class="mut" style="font-size:13px;margin-top:2px">@' + esc(L.username) + '</div>' : '') + '</div>' +
-    '<div class="lk-hr"><span class="pill ' + sp[1] + '">' + esc(sp[0]) + '</span>' + (L.rereg_at ? '<span class="pill p-pur">ждёт новой регистрации</span>' : '') + (L.banned_at ? '<span class="pill p-bad">заблокирован</span>' : L.access ? '<span class="pill p-ok">доступ открыт</span>' : '<span class="pill p-pur">доступ закрыт</span>') +
+    '<div class="lk-hr"><span class="pill ' + sp[1] + '">' + esc(sp[0]) + '</span>' + (L.rereg_at ? '<span class="pill p-pur">ждёт новой регистрации</span>' : '') + (L.banned_at ? '<span class="pill p-bad">заблокирован</span>' : L.access ? '<span class="pill p-ok">' + (L.access_until ? 'доступ до ' + dmy(L.access_until).slice(0, 5) : 'доступ открыт') + '</span>' : '<span class="pill p-pur">' + (L.access_ended_at ? 'месяц по акции вышел' : 'доступ закрыт') + '</span>') +
     '<button class="sm-x" id="cx" aria-label="Закрыть"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div></div>';
   // Pocket ID: виден основной, остальные в списке под «+N ▾»; админ и тимлид делают любой основным
   var other = []; for (i = 0; i < (L.pockets || []).length; i++) if (L.pockets[i] && L.pockets[i] !== L.trader_id) other.push(L.pockets[i]);

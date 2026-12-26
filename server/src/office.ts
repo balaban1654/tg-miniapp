@@ -2698,7 +2698,7 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
       const reg = (await db.query(`SELECT 1 FROM events WHERE tg_id = $1 AND type = 'reg' AND ${own(2)}`, [tgId, pk])).rowCount;
       const enough = total > 0 && total >= (await requiredFor(tgId)).required * TOL;
       const status = enough ? (total - ftd > 0 ? 'active' : 'ftd') : reg ? 'registered' : 'new';
-      await db.query(`UPDATE leads SET status = $2, status_before_block = NULL, access = $3 WHERE tg_id = $1`, [tgId, status, enough]);
+      await db.query(`UPDATE leads SET status = $2, status_before_block = NULL, access = $3, access_until = NULL, access_warned_at = NULL, access_ended_at = NULL WHERE tg_id = $1`, [tgId, status, enough]);
       if (enough) { await markConnected(tgId, total).catch(() => {}); await accrueReferral(tgId).catch(() => {}); }
     }
     return { ok: true };
@@ -2995,7 +2995,7 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
     const r = await db.query(
       `SELECT d.tg_id, d.username, d.first_name, d.status, d.access, d.trader_id, d.is_tester, d.lead_role, d.region, d.tz, d.referrer_id,
               (SELECT coalesce(nullif(r.first_name, ''), '@' || r.username) FROM leads r WHERE r.tg_id = d.referrer_id) AS referrer_name,
-              d.created_at, d.last_seen_at, d.bot_started, d.bot_blocked, d.owner_id, d.banned_at, d.ban_reason, d.ban_full, d.rereg_at,
+              d.created_at, d.last_seen_at, d.bot_started, d.bot_blocked, d.owner_id, d.banned_at, d.ban_reason, d.ban_full, d.rereg_at, d.access_until, d.access_ended_at,
               (d.widget_key IS NOT NULL) AS widget_has, d.widget_used_at, d.widget_blocked,
               (SELECT name FROM staff WHERE id = d.banned_by) AS banned_by_name,
               o.name AS owner_name, l.slug AS link_slug, l.source AS link_source, l.campaign AS link_campaign, d.origin
@@ -3121,7 +3121,7 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
     const demoP = `$${vals.length}::text`;
     const r = await db.query(
       `SELECT d.tg_id, d.trader_id, d.is_tester,
-              (SELECT e.raw->>'ac' FROM events e WHERE e.tg_id = d.tg_id AND ${demoP} IS NOT NULL AND lower(e.raw->>'ac') = lower(${demoP}) LIMIT 1) AS po_ac, d.lead_role, d.origin, d.username, d.first_name, d.status, d.access, d.created_at, d.owner_id, (d.banned_at IS NOT NULL) AS banned, ${funnelStageDateEv('d', 'ev')} AS status_at,
+              (SELECT e.raw->>'ac' FROM events e WHERE e.tg_id = d.tg_id AND ${demoP} IS NOT NULL AND lower(e.raw->>'ac') = lower(${demoP}) LIMIT 1) AS po_ac, d.lead_role, d.origin, d.username, d.first_name, d.status, d.access, d.access_until, d.access_ended_at, d.created_at, d.owner_id, (d.banned_at IS NOT NULL) AS banned, ${funnelStageDateEv('d', 'ev')} AS status_at,
               ${shownStageEv('d', 'ev')} AS stage,
               s.name AS owner_name, l.slug AS link_slug,
               ev.ftd_amount, ev.deposits, ${me.role === 'streamer' || me.role === 'teamlead' ? '0' : 'ev.commission'} AS commission
@@ -3282,7 +3282,7 @@ export async function recalcLeadAccess(tgId: number): Promise<void> {
   const next = enough ? (e.dep_paid ? 'active' : 'ftd') : e.reg || hasPay || lead.trader_id ? 'registered' : 'new';
   if (next === lead.status) return;
   const paid = next === 'ftd' || next === 'active';
-  await db.query(`UPDATE leads SET ${lead.blocked ? 'status_before_block' : 'status'} = $2${paid ? '' : ', access = FALSE'} WHERE tg_id = $1`, [tgId, next]);
+  await db.query(`UPDATE leads SET ${lead.blocked ? 'status_before_block' : 'status'} = $2${paid ? '' : ', access = FALSE, access_until = NULL, access_warned_at = NULL, access_ended_at = NULL'} WHERE tg_id = $1`, [tgId, next]);
   // Депозит удалён, лид снова не подключён: отмечаем подключение отменённым, чтобы акцию можно было предложить заново
   if (!paid) {
     await db.query(
