@@ -269,16 +269,6 @@ export async function referralOfficeRoutes(app: FastifyInstance, h: { need: Need
     const me = (req as any).staff as { id: number; role: string };
     const tl = me.role === 'teamlead';
     const period = /^\d{4}-\d{2}$/.test(String(req.query.period ?? '')) ? String(req.query.period) : null;
-    const payouts = (
-      await db.query(
-        `SELECT p.id, p.tg_id, ${name('d')} AS lead_name, d.username, p.amount::float AS amount, p.method, p.wallet, p.status, p.reject_reason,
-                p.created_at, p.decided_at, s.name AS decided_name
-           FROM referral_payouts p JOIN leads d ON d.tg_id = p.tg_id LEFT JOIN staff s ON s.id = p.decided_by
-          WHERE NOT ${tl} AND (p.status = 'pending' OR $1::text IS NULL OR to_char(p.created_at AT TIME ZONE 'Europe/Kyiv', 'YYYY-MM') = $1)
-          ORDER BY (p.status = 'pending') DESC, p.id DESC LIMIT 300`,
-        [period],
-      )
-    ).rows;
     const rewards = (
       await db.query(
         `SELECT w.tg_id, ${name('d')} AS friend_name, w.referrer_id, ${name('r')} AS referrer_name, s.name AS owner_name,
@@ -301,7 +291,7 @@ export async function referralOfficeRoutes(app: FastifyInstance, h: { need: Need
       )
     ).rows;
     const rate = await refRates();
-    return { perFriend: rate.lead, perStaff: rate.staff, perTok: rate.tok, minPayout: rate.minPayout, invited, payouts, rewards, all, canEdit: !tl };
+    return { perFriend: rate.lead, perStaff: rate.staff, perTok: rate.tok, minPayout: rate.minPayout, invited, rewards, all, canEdit: !tl };
   });
 
   app.put('/referral/settings', { preHandler: admin }, async (req, reply) => {
@@ -321,8 +311,23 @@ export async function referralOfficeRoutes(app: FastifyInstance, h: { need: Need
     return { ok: true, recalc: { lead: rl.rowCount, staff: rs.rowCount } };
   });
 
-  app.get('/referral/pending', { preHandler: admin }, async () => {
-    return { n: Number((await db.query(`SELECT count(*)::int AS n FROM referral_payouts WHERE status = 'pending'`)).rows[0].n) };
+  // Заявки на вывод $ (Магазин → Запросы → «Выплаты $»). earned / won / used — откуда деньги у клиента за всё время: за друзей, призы колеса, уже выведено и обменяно
+  app.get<{ Querystring: { status?: string } }>('/referral/payouts', { preHandler: admin }, async (req) => {
+    const st = ({ new: 'pending', done: 'paid', rejected: 'rejected', all: 'all' } as Record<string, string>)[String(req.query.status)] ?? 'pending';
+    return (await db.query(
+      `SELECT p.id, p.tg_id, ${name('d')} AS lead_name, d.username, o.name AS owner_name, p.amount::float AS amount, p.method, p.wallet, p.status, p.reject_reason,
+              p.created_at, p.decided_at, s.name AS decided_name,
+              (SELECT coalesce(sum(w.lead_amount), 0)::float FROM referral_rewards w WHERE w.referrer_id = p.tg_id) AS earned,
+              (SELECT coalesce(sum(w.usd), 0)::float FROM points_spins w WHERE w.tg_id = p.tg_id) AS won,
+              (SELECT coalesce(sum(x.amount), 0)::float FROM referral_payouts x WHERE x.tg_id = p.tg_id AND x.status = 'paid') AS used
+         FROM referral_payouts p JOIN leads d ON d.tg_id = p.tg_id LEFT JOIN staff o ON o.id = d.owner_id LEFT JOIN staff s ON s.id = p.decided_by
+        WHERE p.hidden_at IS NULL AND ($1 = 'all' OR p.status = $1) ORDER BY (p.status = 'pending') DESC, p.id DESC LIMIT 300`, [st])).rows;
+  });
+  // Убрать обработанную заявку из списка; новую — только «Выплачено» или «Отклонить»: это деньги клиента
+  app.delete<{ Params: { id: string } }>('/referral/payouts/:id', { preHandler: admin }, async (req, reply) => {
+    const me = (req as any).staff as { id: number };
+    const r = await db.query(`UPDATE referral_payouts SET hidden_at = now(), hidden_by = $2 WHERE id = $1 AND status <> 'pending' AND hidden_at IS NULL`, [Number(req.params.id), me.id]);
+    return r.rowCount ? { ok: true } : reply.code(409).send({ error: 'Сначала отметьте выплату или отклоните заявку' });
   });
 
   app.post<{ Params: { id: string } }>('/referral/payouts/:id/decide', { preHandler: admin }, async (req, reply) => {

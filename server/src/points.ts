@@ -760,7 +760,11 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     return { ok: true };
   });
 
-  app.get('/points/pending', { preHandler: admin }, async () => ({ n: Number((await db.query(`SELECT count(*)::int AS n FROM points_orders WHERE status = 'new'`)).rows[0].n) }));
+  app.get('/points/pending', { preHandler: admin }, async () => {
+    // goods — новые запросы товаров, pays — заявки на вывод $ (обе части — в «Запросах»)
+    const r = (await db.query(`SELECT (SELECT count(*)::int FROM points_orders WHERE status = 'new') AS goods, (SELECT count(*)::int FROM referral_payouts WHERE status = 'pending') AS pays`)).rows[0];
+    return { n: r.goods + r.pays, goods: r.goods, pays: r.pays };
+  });
   app.get<{ Querystring: { status?: string } }>('/points/orders', { preHandler: admin }, async (req) => {
     const st = ['new', 'done', 'rejected', 'all'].includes(String(req.query.status)) ? String(req.query.status) : 'new';
     return (await db.query(
@@ -778,12 +782,13 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
               status = CASE WHEN status = 'new' THEN 'rejected' ELSE status END WHERE id = $1 AND hidden_at IS NULL`, [Number(req.params.id), me.id]);
     return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Запрос не найден' });
   });
-  // Очистить список: только обработанные (выполненные, отклонённые или и те и другие), новые остаются
+  // Очистить список: только обработанные (выполненные, отклонённые или и те и другие) товары и выплаты, новые остаются
   app.post('/points/orders/clear', { preHandler: admin }, async (req) => {
     const me = (req as any).staff as { id: number };
     const st = String((req.body as any)?.status ?? 'all');
     const r = await db.query(`UPDATE points_orders SET hidden_at = now(), hidden_by = $2 WHERE hidden_at IS NULL AND status <> 'new' AND ($1 = 'all' OR status = $1)`, [st, me.id]);
-    return { n: r.rowCount };
+    const p = await db.query(`UPDATE referral_payouts SET hidden_at = now(), hidden_by = $2 WHERE hidden_at IS NULL AND status <> 'pending' AND ($1 = 'all' OR status = $1)`, [st === 'done' ? 'paid' : st, me.id]);
+    return { n: (r.rowCount ?? 0) + (p.rowCount ?? 0) };
   });
   app.post<{ Params: { id: string } }>('/points/orders/:id/decide', { preHandler: admin }, async (req, reply) => {
     const me = (req as any).staff as { id: number };
