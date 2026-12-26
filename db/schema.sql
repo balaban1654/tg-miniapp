@@ -1531,6 +1531,11 @@ CREATE TABLE IF NOT EXISTS promo_uses (
   code_id INT NOT NULL REFERENCES promo_codes(id) ON DELETE CASCADE, tg_id BIGINT NOT NULL, tokens INT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (code_id, tg_id));
 CREATE INDEX IF NOT EXISTS promo_uses_tg ON promo_uses (tg_id);
+-- Удалённые промокоды и запросы магазина только скрываются из Office: на них держатся балансы токенов клиентов. sold_from — с какого момента считать «Куплено»
+ALTER TABLE promo_codes ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE points_orders ADD COLUMN IF NOT EXISTS hidden_at TIMESTAMPTZ;
+ALTER TABLE points_orders ADD COLUMN IF NOT EXISTS hidden_by INT;
+ALTER TABLE points_items ADD COLUMN IF NOT EXISTS sold_from TIMESTAMPTZ;
 -- Разово: минимальный вывод $25 (решение владельца 24.12); дальше меняется в Подключение → Рефералы
 UPDATE connect_settings SET ref_min_payout = 25 WHERE NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'min_payout_25');
 INSERT INTO app_settings (key, value) VALUES ('min_payout_25', '1') ON CONFLICT (key) DO NOTHING;

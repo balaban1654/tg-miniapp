@@ -2286,6 +2286,7 @@ async function shopItems(){
       el('div',{style:'display:flex;gap:8px'},el('button',{class:'btn',type:'button',onclick:save},'Сохранить'),el('button',{class:'btn o',type:'button',onclick:()=>{shopEdit=null;render({soft:true})}},'Отмена')));
   };
   const mv=(it,d)=>api('/points/items/'+it.id,{method:'PATCH',body:{move:d}}).then(()=>render({soft:true})).catch(x=>toast(x.message));
+  const resetSold=async it=>{if(!await askC(it?'Сбросить «Куплено» у «'+it.name+'» до 0? Покупки и токены клиентов не изменятся.':'Сбросить «Куплено» до 0 у всех продуктов? Покупки и токены клиентов не изменятся.'))return;try{await api('/points/items/'+(it?it.id:'all')+'/reset-sold',{method:'POST'});toast('Счётчик сброшен');render({soft:true})}catch(x){toast(x.message)}};
   const rows=items.map((it,i)=>[
     el('td',{style:'white-space:nowrap'},el('button',{class:'btn o s',type:'button',disabled:i?null:'',title:'Выше',onclick:()=>mv(it,'up')},'↑'),' ',el('button',{class:'btn o s',type:'button',disabled:i<items.length-1?null:'',title:'Ниже',onclick:()=>mv(it,'down')},'↓')),
     el('td',{style:'text-align:left'},el('b',{},it.icon+' '+it.name),it.descr?el('div',{class:'mut sm sp-d',title:it.descr},it.descr):null,it.kind==='wheel'?el('div',{class:'sm',style:'margin-top:3px'},'Подарков на колесе: '+it.prizes.length+' · цена за прокрут'+(it.free!==false?' · раз в 24 ч бесплатно':'')):null,
@@ -2293,11 +2294,11 @@ async function shopItems(){
     td((it.opts&&it.opts.length?'от ':'')+hpF(it.price)+' ток.','n'),commCell(it),td(rkName(it.rank)),
     el('td',{},el('span',{class:'pill '+(it.auto?'p-ok':'p-warn')},it.auto?'автоматически':'подтверждение')),
     el('td',{},el('span',{class:'pill '+(it.active?'p-pur':'p-bad')},it.active?'видно':'скрыт')),
-    td(String(it.sold),'n'),
+    el('td',{class:'n',style:'white-space:nowrap'},String(it.sold),it.sold?el('button',{class:'btn o s',type:'button',style:'margin-left:6px;padding:2px 7px',title:'Сбросить «Куплено» до 0','aria-label':'Сбросить «Куплено» у «'+it.name+'»',onclick:()=>resetSold(it)},'↺'):null),
     el('td',{style:'white-space:nowrap'},el('button',{class:'del-ib ed',type:'button',title:'Изменить','aria-label':'Изменить «'+it.name+'»',onclick:()=>{shopEdit=it.id;render({soft:true})}},svgIcon(PENCIL,24)),
       el('button',{class:'del-ib',type:'button',title:'Удалить','aria-label':'Удалить «'+it.name+'»',onclick:async()=>{if(!await askC('Удалить «'+it.name+'»?'))return;try{await api('/points/items/'+it.id,{method:'DELETE'});render({soft:true})}catch(x){toast(x.message)}}},svgIcon(TRASH,24)))]);
   const ed=shopEdit==='new'?form({}):shopEdit?form(items.find(x=>x.id===shopEdit)||{}):null;
-  return[el('div',{class:'head'},el('div',{class:'mut sm'},'Порядок = порядок в Mini App. «Комиссии накопить» — сколько комиссии $ клиент принесёт, пока накопит цену: на первом доступном ранге; «i» или наведение — все ранги.'),el('button',{class:'btn s',type:'button',onclick:()=>{shopEdit='new';render({soft:true})}},'+ Добавить продукт')),
+  return[el('div',{class:'head'},el('div',{class:'mut sm'},'Порядок = порядок в Mini App. «Комиссии накопить» — сколько комиссии $ клиент принесёт, пока накопит цену: на первом доступном ранге; «i» или наведение — все ранги.'),el('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},items.some(x=>x.sold)?el('button',{class:'btn o s',type:'button',onclick:()=>resetSold(null)},'Сбросить «Куплено»'):null,el('button',{class:'btn s',type:'button',onclick:()=>{shopEdit='new';render({soft:true})}},'+ Добавить продукт'))),
     ed,el('div',{class:'shop-t'},table(['','Продукт',['Цена','n'],'Комиссии накопить','С ранга','Обработка','Статус',['Куплено','n'],''],rows,'Продуктов пока нет'))].filter(Boolean);
 }
 async function shopRequests(){
@@ -2305,6 +2306,9 @@ async function shopRequests(){
   const ST={new:['ждёт ответа','p-warn'],done:['выполнен','p-ok'],rejected:['отклонён','p-bad']};
   const fmt=v=>new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   const flt=el('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},...[['new','Новые'+(shopPend?' ('+shopPend+')':'')],['done','Выполненные'],['rejected','Отклонённые'],['all','Все']].map(([k,t])=>el('button',{type:'button',class:'btn s'+(k===shopReqSt?'':' o'),onclick:()=>{shopReqSt=k;render({soft:true})}},t)));
+  const old=rows.filter(r=>r.status!=='new').length;
+  if(old)flt.append(el('button',{type:'button',class:'btn o s',style:'margin-left:auto',onclick:async()=>{if(!await askC((shopReqSt==='done'?'Убрать из списка все выполненные запросы?':shopReqSt==='rejected'?'Убрать из списка все отклонённые запросы?':'Убрать из списка все обработанные запросы? Новые останутся.')+' Токены клиентов не изменятся.'))return;try{const r=await api('/points/orders/clear',{method:'POST',body:{status:shopReqSt}});toast('Убрано: '+r.n);render({soft:true})}catch(x){toast(x.message)}}},shopReqSt==='all'?'Очистить обработанные':'Очистить'));
+  const del=r=>el('td',{},el('button',{class:'del-ib',type:'button',title:'Удалить','aria-label':'Удалить запрос «'+r.title+'»',onclick:async()=>{if(!await askC(r.status!=='new'?'Удалить запрос из списка? Токены клиента не изменятся.':r.spin_id?'Удалить необработанный выигрыш «'+r.title+'»? Клиент его не получит, сообщение ему не уйдёт.':'Удалить необработанный запрос «'+r.title+'»? '+hpF(r.price)+' ток. вернутся клиенту, сообщение ему не уйдёт.'))return;try{await api('/points/orders/'+r.id,{method:'DELETE'});await refreshShopPend();render({soft:true})}catch(x){toast(x.message)}}},svgIcon(TRASH,17)));
   const act=r=>{
     if(r.status!=='new')return el('td',{class:'mut sm'},(r.done_name||(r.auto?'автоматически':''))+(r.done_at?' · '+fmt(r.done_at):'')+(r.answer?' · '+r.answer:''));
     const c=el('td',{style:'white-space:nowrap'});
@@ -2314,9 +2318,9 @@ async function shopRequests(){
     const btns=()=>[el('button',{class:'btn s',type:'button',onclick:()=>ask('done')},'Выполнено'),' ',el('button',{class:'btn o s',type:'button',style:'color:var(--bad)',onclick:()=>ask('reject')},'Отклонить')];
     c.append(...btns());return c;
   };
-  return[flt,table(['Дата','Клиент','Трейдер','Продукт',['Токенов','n'],'Статус',''],rows.map(r=>[td(fmt(r.created_at)),
+  return[flt,table(['Дата','Клиент','Трейдер','Продукт',['Токенов','n'],'Статус','',''],rows.map(r=>[td(fmt(r.created_at)),
     el('td',{},el('button',{type:'button',class:'lnk',style:'background:none;border:0;color:var(--acc2);cursor:pointer;font:inherit;padding:0',onclick:()=>openLeadCard(Number(r.tg_id))},r.lead_name),r.username?el('div',{class:'mut sm'},'@'+r.username):null),
-    td(r.owner_name||'—'),td(r.title),r.spin_id?el('td',{class:'sm',style:'text-align:right;color:var(--acc2)'},'🎡 выигрыш'):td(hpF(r.price),'n'),el('td',{},el('span',{class:'pill '+ST[r.status][1]},ST[r.status][0])),act(r)]),shopReqSt==='new'?'Новых запросов нет':'Пусто')];
+    td(r.owner_name||'—'),td(r.title),r.spin_id?el('td',{class:'sm',style:'text-align:right;color:var(--acc2)'},'🎡 выигрыш'):td(hpF(r.price),'n'),el('td',{},el('span',{class:'pill '+ST[r.status][1]},ST[r.status][0])),act(r),del(r)]),shopReqSt==='new'?'Новых запросов нет':'Пусто')];
 }
 // English: перевод текстов магазина (товары, описания, варианты, подписи на колесе, ранги) для клиентов с английским языком
 async function shopEnglish(){
@@ -2348,7 +2352,7 @@ async function shopPromos(){
     td(hpF(p.tokens),'n'),el('td',{class:'n'},p.used?el('button',{type:'button',title:'Кто ввёл',style:'background:none;border:0;color:var(--acc2);cursor:pointer;font:inherit;padding:0',onclick:()=>uses(p).catch(x=>toast(x.message))},hpF(p.used)):'0',p.max_uses?' из '+hpF(p.max_uses):''),td(hpF(p.given),'n'),
     td(p.expires_at?fmt(p.expires_at):'без срока'),el('td',{},el('span',{class:'pill '+st(p)[1]},st(p)[0])),el('td',{class:'mut sm'},fmt(p.created_at)+(p.by_name?' · '+p.by_name:'')),
     el('td',{style:'white-space:nowrap;text-align:right'},el('button',{class:'btn o s',type:'button',onclick:async()=>{try{await api('/points/promos/'+p.id,{method:'PATCH',body:{active:!p.active}});render({soft:true})}catch(x){toast(x.message)}}},p.active?'Выключить':'Включить'),
-      p.used?null:el('button',{class:'del-ib',type:'button',title:'Удалить','aria-label':'Удалить промокод '+p.code,onclick:async()=>{if(!await askC('Удалить промокод '+p.code+'?'))return;try{await api('/points/promos/'+p.id,{method:'DELETE'});render({soft:true})}catch(x){toast(x.message)}}},svgIcon(TRASH,17)))]),'Промокодов пока нет')];
+      el('button',{class:'del-ib',type:'button',title:'Удалить','aria-label':'Удалить промокод '+p.code,onclick:async()=>{if(!await askC('Удалить промокод '+p.code+'?'+(p.used?' Токены, которые по нему уже получили, останутся у клиентов.':'')))return;try{await api('/points/promos/'+p.id,{method:'DELETE'});render({soft:true})}catch(x){toast(x.message)}}},svgIcon(TRASH,17)))]),'Промокодов пока нет')];
 }
 async function shopRating(){
   const cur=kyivToday().slice(0,7);

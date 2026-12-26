@@ -145,7 +145,7 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
     `SELECT w.tg_id::text AS tg, w.tokens, w.photo, w.created_at FROM review_rewards w JOIN leads d ON d.tg_id = w.tg_id
       WHERE w.tokens > 0 AND ${LESSON_REG('d')} AND ($1::text[] IS NULL OR w.tg_id::text = ANY($1))`, [ids])).rows;
   const promos = (await db.query(
-    `SELECT u.tg_id::text AS tg, u.tokens, u.created_at, p.code FROM promo_uses u JOIN promo_codes p ON p.id = u.code_id
+    `SELECT u.tg_id::text AS tg, u.tokens, u.created_at, split_part(p.code, '#', 1) AS code FROM promo_uses u JOIN promo_codes p ON p.id = u.code_id
       WHERE ($1::text[] IS NULL OR u.tg_id::text = ANY($1))`, [ids])).rows;
   const raw = new Map<string, Raw[]>();
   const add = (tg: string, x: Raw) => {
@@ -502,7 +502,7 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
         if (miss) misses.set(tgId, [...bad, Date.now()]);
         return reply.code(400).send({ error });
       };
-      if (!p || !p.active) return await fail('Такого промокода нет', true);
+      if (!p || !p.active || p.deleted_at) return await fail('Такого промокода нет', true);
       if ((await c.query(`SELECT 1 FROM promo_uses WHERE code_id = $1 AND tg_id = $2`, [p.id, tgId])).rowCount) return await fail('Вы уже использовали этот промокод');
       if (p.over) return await fail('Срок промокода закончился');
       if (p.max_uses != null && Number((await c.query(`SELECT count(*)::int AS n FROM promo_uses WHERE code_id = $1`, [p.id])).rows[0].n) >= p.max_uses) return await fail('Промокод уже разобрали');
@@ -607,7 +607,7 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     (await db.query(
       `SELECT p.id, p.code, p.tokens, p.max_uses, p.expires_at, p.active, p.note, p.created_at, s.name AS by_name, p.expires_at IS NOT NULL AND p.expires_at <= now() AS over,
               (SELECT count(*)::int FROM promo_uses u WHERE u.code_id = p.id) AS used, (SELECT coalesce(sum(tokens), 0)::int FROM promo_uses u WHERE u.code_id = p.id) AS given
-         FROM promo_codes p LEFT JOIN staff s ON s.id = p.created_by ORDER BY p.id DESC`)).rows);
+         FROM promo_codes p LEFT JOIN staff s ON s.id = p.created_by WHERE p.deleted_at IS NULL ORDER BY p.id DESC`)).rows);
   app.post('/points/promos', { preHandler: admin }, async (req, reply) => {
     const me = (req as any).staff as { id: number };
     const b = (req.body ?? {}) as Record<string, unknown>;
@@ -624,14 +624,14 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     return { id: r.rows[0].id };
   });
   app.patch<{ Params: { id: string } }>('/points/promos/:id', { preHandler: admin }, async (req, reply) => {
-    const r = await db.query(`UPDATE promo_codes SET active = $2 WHERE id = $1`, [Number(req.params.id), !!(req.body as any)?.active]);
+    const r = await db.query(`UPDATE promo_codes SET active = $2 WHERE id = $1 AND deleted_at IS NULL`, [Number(req.params.id), !!(req.body as any)?.active]);
     return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Промокод не найден' });
   });
   app.delete<{ Params: { id: string } }>('/points/promos/:id', { preHandler: admin }, async (req, reply) => {
     const id = Number(req.params.id);
-    if ((await db.query(`SELECT 1 FROM promo_uses WHERE code_id = $1 LIMIT 1`, [id])).rowCount) return reply.code(409).send({ error: 'Промокодом уже пользовались — его можно только выключить' });
-    await db.query(`DELETE FROM promo_codes WHERE id = $1`, [id]);
-    return { ok: true };
+    // Строка остаётся: по ней считаются уже выданные клиентам токены. Код переименован («HUNTER#12»), чтобы такой же можно было создать снова
+    const r = await db.query(`UPDATE promo_codes SET deleted_at = now(), active = false, code = code || '#' || id WHERE id = $1 AND deleted_at IS NULL`, [id]);
+    return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Промокод не найден' });
   });
   app.get<{ Params: { id: string } }>('/points/promos/:id/uses', { preHandler: admin }, async (req) =>
     (await db.query(
@@ -675,7 +675,7 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
   });
 
   app.get('/points/items', { preHandler: admin }, async () =>
-    (await db.query(`SELECT i.*, CASE WHEN i.kind = 'wheel' THEN (SELECT count(*)::int FROM points_spins w WHERE w.item_id = i.id) ELSE (SELECT count(*)::int FROM points_orders o WHERE o.item_id = i.id AND o.status <> 'rejected' AND o.spin_id IS NULL) END AS sold FROM points_items i ORDER BY i.sort, i.id`)).rows);
+    (await db.query(`SELECT i.*, CASE WHEN i.kind = 'wheel' THEN (SELECT count(*)::int FROM points_spins w WHERE w.item_id = i.id AND (i.sold_from IS NULL OR w.created_at > i.sold_from)) ELSE (SELECT count(*)::int FROM points_orders o WHERE o.item_id = i.id AND o.status <> 'rejected' AND o.spin_id IS NULL AND (i.sold_from IS NULL OR o.created_at > i.sold_from)) END AS sold FROM points_items i ORDER BY i.sort, i.id`)).rows);
   const itemBody = (b: Record<string, any>) => {
     // несколько цен: [{label, price, rank}] — от 2 вариантов; цена и ранг продукта = наименьшие из них
     let opts = (Array.isArray(b.opts) ? b.opts : []).slice(0, 10).map((o: any) => ({
@@ -744,6 +744,13 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     await db.query(`UPDATE points_items SET icon=$2, name=$3, descr=$4, price=$5, rank=$6, auto=$7, active=$8, opts=$9 WHERE id=$1`, [Number(req.params.id), x.icon, x.name, x.descr, x.price, x.rank, x.auto, x.active, x.opts]);
     return { ok: true };
   });
+  // «Куплено» с нуля: сами покупки и балансы клиентов не трогаются. id = all — у всех продуктов
+  app.post<{ Params: { id: string } }>('/points/items/:id/reset-sold', { preHandler: admin }, async (req, reply) => {
+    const all = req.params.id === 'all', id = all ? null : Number(req.params.id);
+    if (!all && !Number.isInteger(id)) return reply.code(400).send({ error: 'Продукт не найден' });
+    const r = await db.query(`UPDATE points_items SET sold_from = now() WHERE $1::int IS NULL OR id = $1`, [id]);
+    return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Продукт не найден' });
+  });
   app.delete<{ Params: { id: string } }>('/points/items/:id', { preHandler: admin }, async (req, reply) => {
     const id = Number(req.params.id);
     if ((await db.query(`SELECT 1 FROM points_orders WHERE item_id = $1`, [id])).rowCount) return reply.code(409).send({ error: 'Продукт уже покупали — его можно только скрыть' });
@@ -761,7 +768,22 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
               o.created_at, o.done_at, b.name AS done_name, i.auto
          FROM points_orders o JOIN leads d ON d.tg_id = o.tg_id LEFT JOIN staff s ON s.id = d.owner_id LEFT JOIN staff b ON b.id = o.done_by
          LEFT JOIN points_items i ON i.id = o.item_id
-        WHERE ($1 = 'all' OR o.status = $1) ORDER BY o.id DESC LIMIT 500`, [st])).rows;
+        WHERE o.hidden_at IS NULL AND ($1 = 'all' OR o.status = $1) ORDER BY o.id DESC LIMIT 500`, [st])).rows;
+  });
+  // Удалить запрос из списка. Необработанный при этом отменяется: токены возвращаются клиенту (иначе остался бы и без токенов, и без товара), без сообщения в бота
+  app.delete<{ Params: { id: string } }>('/points/orders/:id', { preHandler: admin }, async (req, reply) => {
+    const me = (req as any).staff as { id: number };
+    const r = await db.query(
+      `UPDATE points_orders SET hidden_at = now(), hidden_by = $2, done_by = CASE WHEN status = 'new' THEN $2 ELSE done_by END, done_at = CASE WHEN status = 'new' THEN now() ELSE done_at END,
+              status = CASE WHEN status = 'new' THEN 'rejected' ELSE status END WHERE id = $1 AND hidden_at IS NULL`, [Number(req.params.id), me.id]);
+    return r.rowCount ? { ok: true } : reply.code(404).send({ error: 'Запрос не найден' });
+  });
+  // Очистить список: только обработанные (выполненные, отклонённые или и те и другие), новые остаются
+  app.post('/points/orders/clear', { preHandler: admin }, async (req) => {
+    const me = (req as any).staff as { id: number };
+    const st = String((req.body as any)?.status ?? 'all');
+    const r = await db.query(`UPDATE points_orders SET hidden_at = now(), hidden_by = $2 WHERE hidden_at IS NULL AND status <> 'new' AND ($1 = 'all' OR status = $1)`, [st, me.id]);
+    return { n: r.rowCount };
   });
   app.post<{ Params: { id: string } }>('/points/orders/:id/decide', { preHandler: admin }, async (req, reply) => {
     const me = (req as any).staff as { id: number };
