@@ -364,6 +364,10 @@ svg{max-width:100%}
 .hp-rk .c{display:block;color:var(--acc2);font-weight:700;font-size:12px}.hp-rk .f{display:block;font-size:10px;margin-top:2px;font-family:var(--fm)}
 .hp-how{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hp-how>div{align-content:start;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;display:grid;gap:3px}.hp-how b{font-size:13px}.hp-how .sm{font-size:11px;line-height:1.35}
 .hp-h .pt{color:var(--acc2)}
+.wh-g{border-top:1px solid var(--line)}.wh-g:first-child{border-top:0}.wh-g .hp-h,.wh-g .rf-li{border-top:0}
+.wh-b{width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;align-items:center}.wh-b .ar{display:inline-block;width:16px;color:var(--acc2)}.wh-b .sm{display:block;padding-left:16px;line-height:1.4}
+.wh-r{text-align:right;white-space:nowrap;flex:none;display:grid;justify-items:end;gap:2px}
+.wh-k{margin:0 0 9px 16px;padding:2px 10px;border-radius:10px;background:var(--bg2)}.wh-k>div{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:6px 0;border-top:1px solid var(--line)}.wh-k>div:first-child{border-top:0}.wh-k .mono{color:var(--mut);flex:none}
 .hp-grid{grid-auto-rows:1fr;grid-template-columns:repeat(2,minmax(0,1fr))}.hp-it{min-width:0}.hp-it{position:relative;grid-template-rows:auto minmax(0,1fr) auto auto;cursor:default;overflow:hidden}
 .hp-it b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;padding-right:4px}
 .hp-it .hp-pr b{display:inline;overflow:visible;padding:0;flex:none}@media(max-width:370px){.hp-it .hp-top{gap:3px;padding-right:18px}.hp-it .hp-top .e{font-size:22px}.hp-it .hp-pr{gap:3px}}
@@ -912,10 +916,34 @@ async function viewShop(){
     hero,ex,promo,
     el('h3',{style:'font-size:15px'},TL('Магазин','Shop')),items));
 }
+// Прокруты колеса за один день — одной записью {grp:[…]} на месте самого позднего; list — от новых к старым
+function wheelDays(list){
+  const days=new Map(),out=[];
+  list.forEach(h=>{if(!h.spin){out.push(h);return}const k=dmy(h.at);if(!days.has(k)){const g={grp:[]};days.set(k,g);out.push(g)}days.get(k).grp.push(h)});
+  return out;
+}
+// Строка «Колесо фортуны · N прокрутов» с итогом дня; нажатие раскрывает прокруты. right(итог) — что показать справа
+function wheelRow(g,cls,right,usdOnly){
+  const pre=/^Выигрыш: /,by=new Map();g.forEach(h=>{if(!by.has(h.spin))by.set(h.spin,[]);by.get(h.spin).push(h)});
+  const wins=g.filter(h=>h.kind==='win'&&h.text).map(h=>h.text.replace(pre,'')),usdOf=t=>{const m=/^\$([\d,]+) — на балансе$/.exec(t);return m?Number(m[1].replace(',','.')):0},fsOf=t=>{const m=/^\+(\d+) Free Spin$/.exec(t);return m?Number(m[1]):0},plus=(a,b)=>a+b;
+  const n=by.size,paid=g.filter(h=>h.kind==='buy').length,spent=-g.filter(h=>h.n<0).map(h=>h.n).reduce(plus,0),won=usdOnly?0:g.filter(h=>h.n>0).map(h=>h.n).reduce(plus,0),
+    usd=usdOnly?g.map(h=>h.n).reduce(plus,0):wins.map(usdOf).reduce(plus,0),fs=wins.map(fsOf).reduce(plus,0),other=wins.filter(t=>!usdOf(t)&&!fsOf(t)).map(shE);
+  const cnt=hpN(n)+' '+(usdOnly?TL(plW(n,'выигрыш','выигрыша','выигрышей'),en1(n,'win')):TL(plW(n,'прокрут','прокрута','прокрутов'),en1(n,'spin')));
+  const sum=usdOnly?[]:[n>paid?TL('бесплатных ','free: ')+hpN(n-paid):'',spent?TL('потрачено ','spent ')+tkL(spent):'',won?TL('выиграно ','won ')+tkL(won):'',usd?TL('выиграно ','won ')+usdS(usd):'',fs?'Free Spin: +'+fs:'',...other].filter(Boolean);
+  const hm=v=>new Date(v).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  const kids=el('div',{class:'wh-k',hidden:''});let ready=false;
+  const fill=()=>{ready=true;kids.append(...[...by.values()].map(ys=>{const c=ys.find(y=>y.kind==='buy'),w=ys.filter(y=>y.kind!=='buy'&&y.kind!=='spin0');
+    return el('div',{},el('span',{'data-raw':''},usdOnly?TL('Выигрыш','Win')+' '+usdS(ys[0].n):(c?TL('За ','For ')+tkL(-c.n):TL('Бесплатно','Free'))+' → '+(w.length?w.map(y=>{if(y.kind==='wintok')return '+'+tkL(y.n);const t=y.text.replace(pre,'');return usdOf(t)?usdS(usdOf(t)):shE(t)}).join(', '):TL('без выигрыша','no win'))),el('span',{class:'mono'},hm(ys[0].at)))}))};
+  const ar=el('span',{class:'ar','aria-hidden':'true'},'▸');
+  const b=el('button',{type:'button',class:cls+' wh-b','aria-expanded':'false',onclick:()=>{const op=kids.hidden;if(!ready)fill();kids.hidden=!op;ar.textContent=op?'▾':'▸';b.setAttribute('aria-expanded',String(op))}},
+    el('span',{style:'min-width:0'},ar,el('span',{'data-raw':''},TL('Колесо фортуны','Wheel of Fortune')+' · '+cnt),sum.length?el('span',{class:'sm','data-raw':''},sum.join(' · ')):null,el('span',{class:'sm'},dmy(g[0].at))),
+    right({net:won-spent,usd}));
+  return el('div',{class:'wh-g'},b,kids);
+}
 // История начислений и покупок — внизу окна «Подробнее»
 function shopHist(d){
-  return d.history.length?el('div',{class:'card'},...d.history.map(h=>el('div',{class:'hp-h'},el('span',{},el('span',{'data-raw':''},shE(h.text)),el('span',{class:'sm',style:'display:block'},dmy(h.at))),
-    h.gift?el('span',{class:'p'},'🎁'):el('span',{class:'p'+(h.n<0?' m':'')+(h.unit==='pts'?' pt':'')},(h.n>0?'+':h.n<0?'−':'')+hpN(Math.abs(h.n))+' '+(h.unit==='pts'?ptsW(h.n):tokW(h.n))))))
+  return d.history.length?el('div',{class:'card'},...wheelDays(d.history).map(h=>h.grp?wheelRow(h.grp,'hp-h',r=>el('span',{class:'wh-r'},r.net||!r.usd?el('span',{class:'p'+(r.net<0?' m':'')},(r.net>0?'+':r.net<0?'−':'')+hpN(Math.abs(r.net))+' '+tokW(r.net)):null,r.usd?el('span',{class:'p'},'+'+usdS(r.usd)):null)):el('div',{class:'hp-h'},el('span',{},el('span',{'data-raw':''},shE(h.text)),el('span',{class:'sm',style:'display:block'},dmy(h.at))),
+    el('span',{class:'p'+(h.n<0?' m':'')+(h.unit==='pts'?' pt':'')},(h.n>0?'+':h.n<0?'−':'')+hpN(Math.abs(h.n))+' '+(h.unit==='pts'?ptsW(h.n):tokW(h.n))))))
     :el('div',{class:'card sm',style:'text-align:center'},TL('Пока пусто. Поинты появятся после пополнения счёта, токены — после торговли.','Nothing here yet. Points come after a deposit, tokens — after trading.'));
 }
 // Окно «Как это работает»: поинты, токены, все ранги с порогами, кешбэком и множителем
@@ -3101,14 +3129,17 @@ async function viewBalance(){
   }
   // История
   const ST={pending:[TL('на рассмотрении','under review'),'var(--warn)'],paid:[TL('выплачено','paid'),'var(--ok)'],rejected:[TL('отклонено','rejected'),'var(--bad)']};
-  const all=[...d.hist.map(h=>({at:h.at,k:'usd',n:h.n,
+  const all=[...d.hist.map(h=>({at:h.at,k:'usd',n:h.n,spin:h.spin,kind:h.kind,
       t:h.kind==='ref'?TL('За друга','For a friend')+(h.name?': '+h.name:''):h.kind==='win'?TL('Колесо фортуны','Wheel of Fortune'):h.method==='points'?TL('Обмен на токены','Exchanged for tokens'):TL('Вывод · ','Withdrawal · ')+(h.method==='usdt'?'USDT BEP20':'Pocket Option'),
       st:h.kind==='pay'&&h.method!=='points'?ST[h.status]:null,why:h.reason})),
-    ...(d.tok?d.tok.hist.map(h=>({at:h.at,k:'tok',n:h.n,t:shE(h.text)})):[])].sort((a,b)=>new Date(b.at)-new Date(a.at));
+    ...(d.tok?d.tok.hist.map(h=>({at:h.at,k:'tok',n:h.n,t:shE(h.text),spin:h.spin,kind:h.kind,text:h.text})):[])].sort((a,b)=>new Date(b.at)-new Date(a.at));
   const hist=el('div',{class:'card',style:'display:grid;gap:0'}),hseg=d.tok?el('div',{class:'seg',style:'grid-template-columns:repeat(3,1fr)'}):null;
+  // Во «Все» деньги с колеса уже есть в записи самого прокрута — вторая строка не нужна
+  const inTok=new Set(d.tok?d.tok.hist.filter(h=>h.spin).map(h=>h.spin):[]);
+  const tkB=n=>el('b',{style:'display:inline-flex;align-items:center;gap:5px;color:'+(n>0?'var(--ok)':'var(--fg)')},tokIco(),(n>0?'+':n<0?'−':'')+hpN(Math.abs(n))),usB=n=>el('b',{style:'color:var(--ok)'},'+'+usdS(n));
   const drawH=()=>{if(hseg)hseg.replaceChildren(...[['all',TL('Все','All')],['usd','$'],['tok',TL('Токены','Tokens')]].map(([k,t])=>el('button',{type:'button',class:k===balFlt?'on':'','aria-pressed':String(k===balFlt),onclick:()=>{balFlt=k;drawH()}},t)));
-    const l=all.filter(h=>!hseg||balFlt==='all'||h.k===balFlt).slice(0,150);
-    hist.replaceChildren(...(l.length?l.map(h=>{const off=h.st&&h.st===ST.rejected;return el('div',{class:'rf-li'},el('span',{style:'min-width:0'},el('span',{'data-raw':''},h.t),el('span',{class:'sm',style:'display:block'},dmy(h.at)+(h.why?' · '+h.why:''))),
+    const uo=!hseg||balFlt==='usd',l=wheelDays(all.filter(h=>!hseg||(balFlt==='all'?h.k==='tok'||!inTok.has(h.spin):h.k===balFlt))).slice(0,150);
+    hist.replaceChildren(...(l.length?l.map(h=>{if(h.grp){const u=h.grp.every(x=>x.k==='usd');return wheelRow(h.grp,'rf-li',r=>el('span',{class:'wh-r'},u||(!r.net&&r.usd&&balFlt!=='tok')?null:tkB(r.net),r.usd&&(uo||balFlt!=='tok')?usB(r.usd):null),u)}const off=h.st&&h.st===ST.rejected;return el('div',{class:'rf-li'},el('span',{style:'min-width:0'},el('span',{'data-raw':''},h.t),el('span',{class:'sm',style:'display:block'},dmy(h.at)+(h.why?' · '+h.why:''))),
       el('span',{style:'text-align:right;white-space:nowrap;flex:none'},el('b',{style:'display:inline-flex;align-items:center;gap:5px;color:'+(off?'var(--mut)':h.n<0?'var(--fg)':'var(--ok)')+(off?';text-decoration:line-through':'')},h.k==='usd'?(h.n>0?'+':'')+usdS(h.n):[tokIco(),(h.n>0?'+':'−')+hpN(Math.abs(h.n))]),
         h.st?el('div',{style:'font-size:11px;color:'+h.st[1]},h.st[0]):null))}):[el('div',{class:'sm',style:'text-align:center;padding:6px'},TL('Пока пусто.','Nothing here yet.'))]))};
   drawH();

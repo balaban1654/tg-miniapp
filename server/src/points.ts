@@ -219,6 +219,18 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   }
   return out;
 }
+// Последние записи для истории клиента: прокруты колеса за один день — одна запись (в Mini App это одна строка)
+const lastOf = (list: Entry[], max: number): Entry[] => {
+  const days = new Set<string>();
+  const out: Entry[] = [];
+  let n = 0;
+  for (const x of [...list].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())) {
+    const day = x.spin ? KYIV_DAY.format(new Date(x.at)) : '';
+    if (!day || !days.has(day)) { if (n >= max) break; n++; if (day) days.add(day); }
+    out.push(x);
+  }
+  return out;
+};
 const sumUp = (list: Entry[], s: PointsSettings) => {
   const pts = list.filter((x) => x.unit === 'pts').reduce((a, x) => a + x.n, 0);
   const tok = list.filter((x) => x.unit === 'tok');
@@ -370,7 +382,7 @@ export async function pointsOf(tgId: number) {
   const { pts, balance, rank } = sumUp(list, s);
   const items = (await db.query(`SELECT id, icon, name, descr, price, rank, opts, kind, free FROM points_items WHERE active ORDER BY sort, id`)).rows;
   const ref = s.refOn ? await refBalance(tgId) : 0;
-  const hist = list.filter((x) => x.n !== 0 || x.kind === 'ret' || x.kind === 'win').sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 60).map(({ at, n, unit, text, kind }) => ({ at, n, unit, text, gift: kind === 'win' }));
+  const hist = lastOf(list.filter((x) => x.n !== 0 || x.kind === 'ret' || x.spin), 60).map(({ at, n, unit, text, kind, spin }) => ({ at, n, unit, text, kind, spin }));
   return {
     en: await shopEn(), pts, balance, rank, reg: s.reg, ftd: s.ftd, items, history: hist,
     ranks: s.ranks.map(({ icon, name, from, mult, cash, perk }) => ({ icon, name, from, mult, cash, perk })),
@@ -544,7 +556,7 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
     const b = await balanceOf(tgId);
     const en = (await db.query('SELECT lang, trader_id FROM leads WHERE tg_id = $1', [tgId])).rows[0];
     const rew = (await db.query(`SELECT w.lead_amount::float AS n, w.created_at AS at, d.first_name AS name FROM referral_rewards w JOIN leads d ON d.tg_id = w.tg_id WHERE w.referrer_id = $1 AND w.lead_amount > 0 ORDER BY w.created_at DESC LIMIT 200`, [tgId])).rows;
-    const win = (await db.query(`SELECT usd::float AS n, created_at AS at FROM points_spins WHERE tg_id = $1 AND usd > 0 ORDER BY id DESC LIMIT 200`, [tgId])).rows;
+    const win = (await db.query(`SELECT id AS spin, usd::float AS n, created_at AS at FROM points_spins WHERE tg_id = $1 AND usd > 0 ORDER BY id DESC LIMIT 200`, [tgId])).rows;
     const pay = (await db.query(`SELECT amount::float AS n, created_at AS at, method, status, reject_reason AS reason FROM referral_payouts WHERE tg_id = $1 ORDER BY id DESC LIMIT 200`, [tgId])).rows;
     const s = await pointsSettings();
     const shop = await allowed(req);
@@ -561,7 +573,7 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
       ].sort((x, y) => new Date(y.at).getTime() - new Date(x.at).getTime()).slice(0, 200),
       tok: shop ? {
         balance: sumUp(list, s).balance, rate: s.refOn ? s.refRate : 0,
-        hist: list.filter((x) => x.unit === 'tok' && x.n !== 0).reverse().slice(0, 200).map(({ at, n, text }) => ({ at, n, text })),
+        hist: lastOf(list.filter((x) => x.unit === 'tok' && (x.n !== 0 || x.spin)), 200).map(({ at, n, text, kind, spin }) => ({ at, n, text, kind, spin })),
       } : null,
     };
   });
