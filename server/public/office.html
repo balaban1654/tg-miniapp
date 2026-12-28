@@ -181,7 +181,7 @@ th.n{text-align:right}
 .an-tbl{overflow-x:auto}.an-tbl table{min-width:0;font-size:12.5px}.an-tbl th,.an-tbl td{padding:7px 10px}
 @media(max-width:560px){.an{padding:14px 12px}.an-ov{padding:8px}}
 .lc-hr{display:flex;gap:8px;align-items:center;flex:none}.lc-pills{display:flex;gap:8px;align-items:center}
-.lh-ib{display:inline-flex;align-items:center;justify-content:center;padding:2px;margin:-2px 0;border:0;background:none;color:var(--acc2,#c9a6ff);cursor:pointer;border-radius:6px;line-height:0}.lh-ib:hover{color:#fff;background:rgba(155,92,255,.18)}.lh-ib:focus-visible{outline:2px solid var(--acc,#9b5cff);outline-offset:1px}
+.lc-wh{display:inline-flex;align-items:center;justify-content:center;color:var(--acc2,#c9a6ff)}.lh-ib{display:inline-flex;align-items:center;justify-content:center;padding:2px;margin:-2px 0;border:0;background:none;color:var(--acc2,#c9a6ff);cursor:pointer;border-radius:6px;line-height:0}.lh-ib:hover{color:#fff;background:rgba(155,92,255,.18)}.lh-ib:focus-visible{outline:2px solid var(--acc,#9b5cff);outline-offset:1px}
 .lh-now{display:grid;gap:4px;padding:12px 14px;border-radius:12px;background:var(--bg2,rgba(255,255,255,.04));border:1px solid var(--line,rgba(255,255,255,.1))}
 .lh-warn{color:var(--warn,#ffd54d)}
 .lh-list{display:grid;gap:0;max-height:min(calc(100dvh - 340px),560px);min-height:120px;overflow:auto;padding-right:4px}
@@ -2460,9 +2460,10 @@ async function shopClient(r,ranks){
   }
   const tb=table(['Когда','Что',['$','n'],['Поинты','n'],['Токены','n'],'Ранг после'],rows,'Начислений нет'),trs=[...tb.querySelectorAll('tbody tr')];
   kids.forEach((list,i)=>trs[i].after(...list));
-  const ov=el('div',{class:'lc-overlay',onclick:e=>{if(e.target===ov)ov.remove()}},
+  const close=()=>{ov.remove();document.removeEventListener('keydown',onKey,true)},onKey=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};document.addEventListener('keydown',onKey,true);
+  const ov=el('div',{class:'lc-overlay',onclick:e=>{if(e.target===ov)close()}},
     el('div',{class:'lc sh-hist',style:'width:min(1000px,100%);max-height:86vh;overflow:auto;gap:12px'},
-      el('div',{class:'head'},el('h3',{style:'font-size:17px'},'История: '+r.lead_name),el('button',{class:'btn o s',type:'button',onclick:()=>ov.remove()},'✕')),tb));
+      el('div',{class:'head'},el('h3',{style:'font-size:17px'},'История: '+r.lead_name),el('button',{class:'btn o s',type:'button',onclick:()=>close()},'✕')),tb));
   document.body.append(ov);
 }
 let shopAll=false,shopPend=0,shopPays=0,shopSort={k:'pts',dir:-1};
@@ -4204,6 +4205,8 @@ async function mismatchDialog(done){
   upd();
   body.replaceWith(el('div',{style:'display:grid;gap:12px'},el('div',{class:'mut sm'},'Найдено: '+d.rows.length+'. Те, с кем текущий владелец уже переписывался, по умолчанию не отмечены.'),tbl,el('div',{},btn)));
 }
+// Значок «колесо фортуны» — история поинтов, токенов и прокрутов клиента (карточка лида, только админ)
+const WHEELI='<circle cx="12" cy="11" r="8"/><circle cx="12" cy="11" r="1.6"/><path d="M12 3v6.4M12 12.6V19M4 11h6.4M13.6 11H20M6.3 5.3l4.6 4.6M13.1 12.1l4.6 4.6M17.7 5.3l-4.6 4.6M10.9 12.1l-4.6 4.6"/><path d="M8 22h8"/>';
 /** История лида (админ): ссылка и владелец сейчас + всё, что с ним происходило, по времени */
 async function leadHistory(L,fname){
   const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true','aria-label':'История лида'});
@@ -4334,6 +4337,7 @@ async function openLeadCard(tgId){
   box.replaceChildren(...[
     el('div',{class:'lc-head'},el('div',{style:'min-width:0'},el('h3',{style:'font-size:21px;line-height:1.2;overflow:hidden;text-overflow:ellipsis'},fname),L.first_name&&L.username?el('div',{class:'mut',style:'font-size:13px;margin-top:2px'},'@'+L.username):null),
       el('div',{class:'lc-hr'},el('div',{class:'lc-pills'},pill(L.status),L.rereg_at?el('span',{class:'pill p-pur',title:'Новая регистрация разрешена '+fmtDT(L.rereg_at)+'. Старый Pocket ID в карточке вторым'},'ждёт новой регистрации'):null,L.banned_at?el('span',{class:'pill p-bad',title:L.ban_full?'Полная блокировка: не может писать боту':'Обычная блокировка: может написать в поддержку'},L.ban_full?'заблокирован полностью':'заблокирован'):L.access?el('span',{class:'pill p-ok',title:L.access_until?'Подключился по акции: доступ на месяц. Внесёт полную сумму — станет без срока':''},L.access_until?'доступ до '+dShort(L.access_until):'доступ открыт'):el('span',{class:'pill p-pur',title:L.access_ended_at?'Месяц по акции закончился '+fmtDT(L.access_ended_at)+'. Откроется сам, когда внесёт полную сумму':''},L.access_ended_at?'месяц по акции вышел':'доступ закрыт')),
+        me.role==='admin'?el('button',{class:'btn o s lc-wh',type:'button','aria-label':'Колесо и магазин: история клиента',title:'Колесо и магазин: прокруты, токены, поинты, покупки',onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{await shopClient({tg_id:L.tg_id,lead_name:fname})}catch(x){toast(x.message)}b.disabled=false}},svgIcon(WHEELI,18)):null,
         el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕'))),
     el('div',{class:'lc-grid'},
       kvc('Telegram ID',L.tg_id),pocketKv(L,cpI,close),(me.role==='admin'||me.role==='teamlead')?el('div',{class:'lc-kv'},el('span',{class:'mut sm'},'Откуда пришёл'),el('b',{style:'display:flex;gap:6px;align-items:center'},origin||'—',
