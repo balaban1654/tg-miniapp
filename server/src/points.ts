@@ -633,6 +633,24 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     }
     await db.query(`INSERT INTO app_settings (key, value) VALUES ('points_wheel_min_1', $1) ON CONFLICT (key) DO NOTHING`, [String(n)]);
   }
+  // Разово (28.12, просьба владельца): мелкие деньги реже ($3 — 0,5 %, $5 — 0,2 %, $10 — 0,05 %), Free Spin 10 → 3 и 5 → 2; освободившееся — в «Пусто»
+  if (!(await db.query(`SELECT 1 FROM app_settings WHERE key = 'points_wheel_small_1'`)).rowCount) {
+    const P: Record<string, number> = { 3: 0.5, 5: 0.2, 10: 0.05 }, FS: Record<string, number> = { 10: 3, 5: 2 };
+    let n = 0;
+    for (const w of (await db.query(`SELECT id, prizes FROM points_items WHERE kind = 'wheel'`)).rows) {
+      const z = w.prizes as Prize[], none = z.filter((p) => p.type === 'none');
+      if (!none.length) continue;
+      let rest = 0;
+      for (const p of z) {
+        if (p.type === 'usd' && P[p.n] && p.p > P[p.n]) { console.log(`Колесо: $${p.n} — было ${p.p} %, стало ${P[p.n]} %`); rest += Math.round((p.p - P[p.n]) * 1000); p.p = P[p.n]; n++; }
+        else if (p.type === 'spin' && FS[p.n]) { console.log(`Колесо: Free Spin ${p.n} → ${FS[p.n]} (${p.p} %)`); p.n = FS[p.n]; n++; }
+      }
+      none.forEach((p, i) => { const add = Math.ceil(rest / (none.length - i)); rest -= add; p.p = (Math.round(p.p * 1000) + add) / 1000; });
+      await db.query(`UPDATE points_items SET prizes = $2 WHERE id = $1`, [w.id, JSON.stringify(z)]);
+      console.log('Колесо, подарки: ' + z.map((p) => `${p.type} ${p.n}: ${p.p}`).join(' · ') + ' = ' + z.reduce((a, p) => a + Math.round(p.p * 1000), 0) / 1000);
+    }
+    await db.query(`INSERT INTO app_settings (key, value) VALUES ('points_wheel_small_1', $1) ON CONFLICT (key) DO NOTHING`, [String(n)]);
+  }
   await wheelTotals().catch((e) => console.log('Колесо: итоги не посчитаны', e));
 
   // Промокоды (вкладка «Промокоды»)
