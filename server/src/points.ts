@@ -229,7 +229,7 @@ const sumUp = (list: Entry[], s: PointsSettings) => {
 const refBalance = async (tgId: number): Promise<number> => (await balanceOf(tgId)).balance;
 
 /**
- * Колесо фортуны (продукт kind = 'wheel'). Цена продукта — цена прокрута, prizes — подарки с вероятностью p в % (сумма 100, шаг 0,01).
+ * Колесо фортуны (продукт kind = 'wheel'). Цена продукта — цена прокрута, prizes — подарки с вероятностью p в % (сумма 100, шаг 0,001).
  * type: spin — n бесплатных прокрутов этого же колеса; usd — $n на баланс клиента в профиле; item — товар магазина (item_id, label — вариант цены; скрытый товар тоже можно), tok — n токенов, none — без выигрыша.
  */
 type Prize = { type: 'item' | 'tok' | 'usd' | 'spin' | 'none'; p: number; color: string; short: string; n: number; item_id: number; label: string };
@@ -240,6 +240,23 @@ const giftName = (name: string, label: string) => {
   const w = name.trim().split(/\s+/)[0].toLowerCase();
   return !label ? name : w && label.toLowerCase().includes(w) ? label : name + ' — ' + label;
 };
+/** Итоги колеса и токенов клиентов (без команды и тестовых) — в лог запуска, строки «Колесо…»: куда уходят деньги */
+async function wheelTotals() {
+  const cl = `r.lead_role = 'lead' AND NOT EXISTS (SELECT 1 FROM staff st WHERE lower(ltrim(st.tg_username, '@')) = lower(r.username))`;
+  const a = (await db.query(
+    `SELECT count(*)::int AS "прокрутов", count(*) FILTER (WHERE w.free)::int AS "бесплатных", count(*) FILTER (WHERE w.bonus)::int AS "free_spin",
+            count(DISTINCT w.tg_id)::int AS "клиентов", coalesce(sum(w.price), 0)::int AS "потрачено_ток", coalesce(sum(w.tokens), 0)::int AS "выиграно_ток", coalesce(sum(w.usd), 0)::float AS "выиграно_usd"
+       FROM points_spins w JOIN leads r ON r.tg_id = w.tg_id WHERE ${cl}`)).rows[0];
+  console.log('Колесо, всего: ' + JSON.stringify(a));
+  const g = (await db.query(
+    `SELECT o.title, o.status, count(*)::int AS n, sum(o.price)::int AS tok FROM points_orders o JOIN leads r ON r.tg_id = o.tg_id WHERE ${cl} AND o.unit = 'tok' GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 20`)).rows;
+  console.log('Колесо, товары за токены: ' + JSON.stringify(g));
+  const ids = (await db.query(`SELECT r.tg_id::text AS id FROM leads r WHERE ${cl}`)).rows.map((x: any) => Number(x.id));
+  const by: Record<string, number> = {};
+  let left = 0;
+  for (const l of (await ledgers(ids, await pointsSettings())).values()) for (const e of l) if (e.unit === 'tok') { by[e.kind] = (by[e.kind] ?? 0) + e.n; left += e.n; }
+  console.log('Колесо, токены по источникам: ' + JSON.stringify({ ...by, 'на_балансах': left }));
+}
 async function wheelPrizes(it: any): Promise<PrizeView[]> {
   const items = new Map<number, any>((await db.query(`SELECT id, icon, name, price, opts, auto FROM points_items WHERE kind = 'item'`)).rows.map((x: any) => [x.id, x]));
   return ((Array.isArray(it.prizes) ? it.prizes : []) as Prize[]).map((z) => {
@@ -424,9 +441,9 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
       const me = sumUp((await ledgers([tgId], s)).get(String(tgId)) ?? [], s);
       if (!free && !bonus && me.rank < it.rank) return reply.code(400).send({ error: `Откроется с ранга «${s.ranks[Math.min(it.rank, s.ranks.length - 1)].name}»` });
       if (me.balance < price) return reply.code(400).send({ error: `Не хватает ${price - me.balance} ${tokW(price - me.balance)}` });
-      const w = z.map((x) => Math.round(x.p * 100));
+      const w = z.map((x) => Math.round(x.p * 1000));
       const total = w.reduce((a, x) => a + x, 0);
-      if (total !== 10000) return reply.code(400).send({ error: 'Колесо ещё не настроено' });
+      if (total !== 100000) return reply.code(400).send({ error: 'Колесо ещё не настроено' });
       let r = randomInt(total), k = 0;
       while (r >= w[k]) r -= w[k++];
       const win = z[k];
@@ -602,6 +619,22 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     await db.query(`INSERT INTO app_settings (key, value) VALUES ('points_wheel_usd_1', $1) ON CONFLICT (key) DO NOTHING`, [String(n)]);
   }
 
+  // Разово (28.12, просьба владельца): крупные деньги на колесе (от $25) — минимальный шанс 0,001 %, освободившееся — в «Пусто»
+  if (!(await db.query(`SELECT 1 FROM app_settings WHERE key = 'points_wheel_min_1'`)).rowCount) {
+    let n = 0;
+    for (const w of (await db.query(`SELECT id, prizes FROM points_items WHERE kind = 'wheel'`)).rows) {
+      const z = w.prizes as Prize[], none = z.filter((p) => p.type === 'none');
+      const big = z.filter((p) => p.type === 'usd' && p.n >= 25 && p.p > 0.001);
+      if (!big.length || !none.length) continue;
+      let rest = big.reduce((a, p) => a + Math.round(p.p * 1000) - 1, 0);
+      for (const p of big) { console.log(`Колесо: $${p.n} — было ${p.p} %, стало 0,001 %`); p.p = 0.001; n++; }
+      none.forEach((p, i) => { const add = Math.ceil(rest / (none.length - i)); rest -= add; p.p = (Math.round(p.p * 1000) + add) / 1000; });
+      await db.query(`UPDATE points_items SET prizes = $2 WHERE id = $1`, [w.id, JSON.stringify(z)]);
+    }
+    await db.query(`INSERT INTO app_settings (key, value) VALUES ('points_wheel_min_1', $1) ON CONFLICT (key) DO NOTHING`, [String(n)]);
+  }
+  await wheelTotals().catch((e) => console.log('Колесо: итоги не посчитаны', e));
+
   // Промокоды (вкладка «Промокоды»)
   app.get('/points/promos', { preHandler: admin }, async () =>
     (await db.query(
@@ -694,8 +727,8 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     const out: Prize[] = [];
     for (const [i, z] of list.entries()) {
       const type = z?.type === 'item' ? 'item' : z?.type === 'tok' ? 'tok' : z?.type === 'usd' ? 'usd' : z?.type === 'spin' ? 'spin' : 'none';
-      const p = r2(Number(z?.p)), n = type === 'usd' ? r2(Number(z?.n) || 0) : Math.round(Number(z?.n) || 0), id = Number(z?.item_id) || 0;
-      if (!(p > 0 && p <= 100)) return `Подарок ${i + 1}: вероятность — больше 0 и до 100 %`;
+      const p = Math.round(Number(z?.p) * 1000) / 1000, n = type === 'usd' ? r2(Number(z?.n) || 0) : Math.round(Number(z?.n) || 0), id = Number(z?.item_id) || 0;
+      if (!(p > 0 && p <= 100)) return `Подарок ${i + 1}: вероятность — от 0,001 до 100 %`;
       if (type === 'tok' && !(n > 0 && n <= 1e6)) return `Подарок ${i + 1}: укажите, сколько токенов`;
       if (type === 'usd' && !(n > 0 && n <= 10000)) return `Подарок ${i + 1}: укажите сумму в $`;
       if (type === 'spin' && !(n > 0 && n <= 20)) return `Подарок ${i + 1}: Free Spin — от 1 до 20`;
@@ -707,8 +740,8 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     }
     // Прокруты выигрывают новые прокруты: больше 0,5 в среднем — колесо раздаёт слишком много
     if (out.reduce((a, z) => a + (z.type === 'spin' ? z.p * z.n : 0), 0) > 50) return 'Слишком много Free Spin: в среднем за один прокрут должно выпадать не больше 0,5. Уменьшите шанс или количество';
-    const sum = out.reduce((a, z) => a + Math.round(z.p * 100), 0);
-    return sum === 10000 ? out : `Сумма вероятностей должна быть 100 %, сейчас ${String(sum / 100).replace('.', ',')} %`;
+    const sum = out.reduce((a, z) => a + Math.round(z.p * 1000), 0);
+    return sum === 100000 ? out : `Сумма вероятностей должна быть 100 %, сейчас ${String(sum / 1000).replace('.', ',')} %`;
   };
   app.post('/points/items', { preHandler: admin }, async (req, reply) => {
     const x = itemBody((req.body ?? {}) as Record<string, any>);

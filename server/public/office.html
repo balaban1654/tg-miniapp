@@ -2244,13 +2244,13 @@ async function shopItems(){
     rk.value=String(Math.min(it.rank||0,s.ranks.length-1));active.checked=it.id?it.active!==false:false;
     const list=(it.prizes&&it.prizes.length?it.prizes:[{type:'tok',n:1,p:''},{type:'tok',n:2,p:''},{type:'tok',n:5,p:''},{type:'none',p:''}]).map(z=>({...z}));
     const box=el('tbody'),sum=el('div',{style:'display:flex;gap:12px;flex-wrap:wrap'});
-    const N=v=>Number(String(v).replace(',','.'))||0,F=v=>String(Math.round(v*100)/100).replace('.',',');
+    const N=v=>Number(String(v).replace(',','.'))||0,F=v=>String(Math.round(v*100)/100).replace('.',','),F3=v=>String(Math.round(v*1000)/1000).replace('.',',');
     const good=z=>goods.find(g=>g.id===z.item_id&&g.label===(z.label||''));
     const val=z=>z.type==='tok'?N(z.n):z.type==='item'?(good(z)||{val:0}).val:0;
     const vTxt=z=>z.type==='none'?'—':z.type==='spin'?F(N(z.n)*N(price.value))+' ток.':z.type==='usd'?'$'+F(N(z.n)):val(z)+' ток.';
-    const drawSum=()=>{const t=Math.round(list.reduce((a,z)=>a+N(z.p),0)*100)/100,sp=list.reduce((a,z)=>a+(z.type==='spin'?N(z.p)*N(z.n):0),0)/100,k=sp<.95?1/(1-sp):20,ev=k*list.reduce((a,z)=>a+N(z.p)*val(z),0)/100,evU=k*list.reduce((a,z)=>a+(z.type==='usd'?N(z.p)*N(z.n):0),0)/100,uT=evU>0?' + $'+(evU<.1?String(Math.round(evU*1000)/1000).replace('.',','):F(evU)):'',pr=N(price.value),left=pr-ev,ok=t===100;
+    const drawSum=()=>{const t=Math.round(list.reduce((a,z)=>a+N(z.p),0)*1000)/1000,sp=list.reduce((a,z)=>a+(z.type==='spin'?N(z.p)*N(z.n):0),0)/100,k=sp<.95?1/(1-sp):20,ev=k*list.reduce((a,z)=>a+N(z.p)*val(z),0)/100,evU=k*list.reduce((a,z)=>a+(z.type==='usd'?N(z.p)*N(z.n):0),0)/100,uT=evU>0?' + $'+(evU<.1?String(Math.round(evU*1000)/1000).replace('.',','):F(evU)):'',pr=N(price.value),left=pr-ev,ok=t===100;
       const c=(b,l,col)=>el('div',{style:'flex:1;min-width:190px;background:var(--bg2,transparent);border:1px solid var(--line);border-radius:12px;padding:12px 14px'},el('b',{style:'display:block;font-size:18px'+(col?';color:'+col:'')},b),el('span',{class:'mut sm'},l));
-      sum.replaceChildren(c(F(t)+' %'+(ok?' ✓':''),ok?'Сумма вероятностей':t<100?'Не хватает '+F(100-t)+' % до 100':'Лишние '+F(t-100)+' %',ok?'var(--ok)':'var(--bad)'),c(F(ev)+' ток.'+uT,'В среднем отдаёте за один прокрут'+(sp>0?' (вместе с Free Spin)':'')),sp>0?c(F(sp),sp>.5?'Free Spin в среднем с одного прокрута — нельзя больше 0,5':'Free Spin выпадает в среднем с одного прокрута',sp>.5?'var(--bad)':''):null,
+      sum.replaceChildren(c(F3(t)+' %'+(ok?' ✓':''),ok?'Сумма вероятностей':t<100?'Не хватает '+F3(100-t)+' % до 100':'Лишние '+F3(t-100)+' %',ok?'var(--ok)':'var(--bad)'),c(F(ev)+' ток.'+uT,'В среднем отдаёте за один прокрут'+(sp>0?' (вместе с Free Spin)':'')),sp>0?c(F(sp),sp>.5?'Free Spin в среднем с одного прокрута — нельзя больше 0,5':'Free Spin выпадает в среднем с одного прокрута',sp>.5?'var(--bad)':''):null,
         c(F(left)+' ток.'+(pr>0?' ('+Math.round(left/pr*100)+' %)':''),left<0?'Токенов отдаёте больше, чем стоит прокрут':'Остаётся вам токенов с платного прокрута',left<0?'var(--bad)':''),
         free.checked?c(F(ev*30)+' ток.'+(evU>0?' + $'+F(evU*30):''),'Стоит один клиент в месяц, если крутит бесплатно каждый день'):null)};
     const COL=[['','Обычный'],['gold','🟡 Золотой'],['red','🔴 Красный'],['green','🟢 Зелёный']];
@@ -2265,7 +2265,7 @@ async function shopItems(){
       else what=el('span',{class:'mut'},'Без выигрыша');
       const short=z.type==='item'?el('input',{value:z.short||'',maxlength:'24',placeholder:'как название',style:'width:140px','aria-label':'Подпись на колесе'}):null;if(short)short.addEventListener('input',()=>{z.short=short.value});
       const col=el('select',{style:'width:142px','aria-label':'Цвет сектора'},...COL.map(([v,t])=>el('option',{value:v},t)));col.value=z.color||'';if(z.type==='spin'){col.disabled=true;col.replaceChildren(el('option',{},'🔥 Джекпот'));col.title='Free Spin всегда оформлен как «Джекпот»'}col.addEventListener('change',()=>{z.color=col.value});
-      const p=shopNum(z.p??'',{min:'0.01',max:'100',step:'0.01',style:'width:84px','aria-label':'Вероятность, %'}),odd=el('span',{class:'mut sm',style:'white-space:nowrap'});
+      const p=shopNum(z.p??'',{min:'0.001',max:'100',step:'0.001',style:'width:98px','aria-label':'Вероятность, %'}),odd=el('span',{class:'mut sm',style:'white-space:nowrap'});
       const drawOdd=()=>{const v=N(p.value);odd.textContent=v>0?'1 из '+F(Math.round(1000/v)/10):'—'};p.addEventListener('input',()=>{z.p=p.value;drawOdd();drawSum()});drawOdd();
       const vCell=el('span',{style:'white-space:nowrap'},vTxt(z));
       return el('tr',{},el('td',{},type),el('td',{style:'text-align:left'},what),el('td',{},short||el('span',{class:'mut'},'—')),el('td',{},col),el('td',{style:'white-space:nowrap'},p,' %'),el('td',{},odd),el('td',{},vCell),
