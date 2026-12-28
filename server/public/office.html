@@ -207,6 +207,7 @@ th.n{text-align:right}
 .tg-t.on{border-color:var(--ok);background:#3ddc9712}.tg-t.on span.sm{color:var(--ok)}.tg-t.next{border-style:dashed}.tg-t.off{opacity:.55}
 @media(max-width:700px){.lc-two2{grid-template-columns:1fr}.tg4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .lc-overlay{position:fixed;inset:0;background:rgba(5,2,12,.72);z-index:60;display:grid;place-items:center;padding:16px;backdrop-filter:blur(3px)}
+.sp-tg{background:none;border:0;padding:0;color:var(--acc2);font:inherit;font-weight:600;cursor:pointer;text-align:left}.sp-kid[hidden]{display:none!important}.sp-kid td{background:#9b5cff0d;font-size:12.5px;padding-top:6px;padding-bottom:6px}.sp-kid td.wr{padding-left:30px}
 .lc.sh-hist{grid-template-columns:minmax(0,1fr)}.sh-hist td.wr{white-space:normal;overflow-wrap:anywhere;min-width:160px}
 .lc{width:min(720px,100%);max-height:90vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .lc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
@@ -2118,6 +2119,7 @@ function monoWatchModal(pid,acc){
 /* ===== Магазин Hunter Points (админ): Настройка · Продукты · Запросы · Промокоды · Рейтинг. Сервер: points.ts ===== */
 let shopTab='req',shopReqSt='new',shopPer=null,shopEdit=null;
 const hpF=n=>MONEY_F.format(Math.round(Number(n||0)));
+const plr=(n,a,b,c)=>{const m=Math.abs(n)%100,k=m%10;return m>10&&m<20?c:k===1?a:k>=2&&k<=4?b:c};
 async function viewShop(){
   const body=shopTab==='settings'?await shopSettings():shopTab==='items'?await shopItems():shopTab==='rating'?await shopRating():shopTab==='promo'?await shopPromos():shopTab==='en'?await shopEnglish():await shopRequests();
   const tabs=[['settings','Настройка'],['items','Продукты'],['req','Запросы',shopPend],['promo','Промокоды'],['rating','Рейтинг'],['en','English']];
@@ -2391,7 +2393,9 @@ async function shopRating(){
   const SK=[null,'lead_name','owner_name','rank','pts','usd','commP',...(shopPer?['start']:[]),'tokP','spent','balance',null];
   const sv=(r,k)=>k==='rank'?r.rank*1e9+r.pts:k==='lead_name'||k==='owner_name'?String(r[k]||'').toLowerCase():Number(r[k])||0;
   d.rows.sort((a,b)=>{const x=sv(a,shopSort.k),y=sv(b,shopSort.k);return (x<y?-1:x>y?1:0)*shopSort.dir||(b.pts-a.pts)});
-  const rows=d.rows.map((r,i)=>{
+  // Сразу рисуем первые 100 строк, остальные — по кнопке: тысячи строк с кнопками рисуются долго
+  const all=d.rows.length,shown=shopAll||all<=120?d.rows:d.rows.slice(0,100);
+  const rows=shown.map((r,i)=>{
     const c=el('td',{style:'white-space:nowrap;text-align:right'});
     const btn=()=>el('button',{class:'btn o s',type:'button',title:'Начислить или списать токены / поинты',onclick:()=>{
       const n=shopNum('',{placeholder:'минус — списать',min:null,style:'width:120px'}),u=el('select',{},el('option',{value:'tok'},'токенов'),el('option',{value:'pts'},'поинтов')),cm=el('input',{placeholder:'За что (увидит клиент)',maxlength:'200',style:'width:190px'});
@@ -2408,22 +2412,45 @@ async function shopRating(){
     th.style.cursor='pointer';th.style.userSelect='none';th.title='Сортировать';
     if(shopSort.k===k){th.append(shopSort.dir<0?' ↓':' ↑');th.style.color='var(--acc2)'}
     th.addEventListener('click',()=>{shopSort=shopSort.k===k?{k,dir:-shopSort.dir}:{k,dir:k==='lead_name'||k==='owner_name'?1:-1};render({soft:true})})});
-  return[el('div',{class:'head'},per,el('div',{class:'mut sm'},(shopPer?'Токены: было на начало месяца + получено − потрачено = баланс. Комиссия — за месяц; ранг, поинты и депозиты — за всё время.':'Всё за всё время: получено − потрачено = баланс.')+' Без сотрудников и тестовых. Сортировка — нажатием на заголовок.')),tb];
+  return[el('div',{class:'head'},per,el('div',{class:'mut sm'},(shopPer?'Токены: было на начало месяца + получено − потрачено = баланс. Комиссия — за месяц; ранг, поинты и депозиты — за всё время.':'Всё за всё время: получено − потрачено = баланс.')+' Без сотрудников и тестовых. Сортировка — нажатием на заголовок.')),tb,...(shown.length<all?[el('div',{style:'display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap'},el('span',{class:'mut sm'},'Показаны первые '+shown.length+' из '+hpF(all)),el('button',{class:'btn o s',type:'button',onclick:()=>{shopAll=true;render({soft:true})}},'Показать всех'))]:[])];
 }
 // История клиента: все начисления с суммами депозитов и комиссии (только Office)
 async function shopClient(r,ranks){
   const d=await api('/points/client/'+r.tg_id);
   const fmt=v=>new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'numeric',month:'short',year:'2-digit',hour:'2-digit',minute:'2-digit'});
   const rkN=i=>{const x=d.ranks[Math.min(i,d.ranks.length-1)];return x.icon+' '+x.name};
+  const tim=v=>new Date(v).toLocaleTimeString('ru-RU',{timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit'}),dayK=v=>new Date(v).toLocaleDateString('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric'});
+  const sg=n=>(n>0?'+':n<0?'−':'')+hpF(Math.abs(n));
+  const line=x=>[td(fmt(x.at)),td(x.text,'wr'),
+    td(x.usd?usdC(x.usd):x.comm?'комиссия '+usdC(x.comm):'—','n'),
+    td(x.unit==='pts'?sg(x.n):'','n'),td(x.unit==='tok'?sg(x.n):'','n'),td(rkN(x.rank))];
+  // Прокруты колеса подряд за один день — одной строкой, нажатие раскрывает каждый прокрут
+  const rows=[],kids=new Map();
+  for(let i=0;i<d.rows.length;){
+    const x=d.rows[i];
+    if(!x.spin){rows.push(line(x));i++;continue}
+    const g=[];while(i<d.rows.length&&d.rows[i].spin&&dayK(d.rows[i].at)===dayK(x.at))g.push(d.rows[i++]);
+    const by=new Map();g.forEach(y=>{if(!by.has(y.spin))by.set(y.spin,[]);by.get(y.spin).push(y)});
+    const n=by.size,paid=g.filter(y=>y.kind==='buy').length,spent=-g.filter(y=>y.n<0).reduce((a,y)=>a+y.n,0),won=g.filter(y=>y.n>0).reduce((a,y)=>a+y.n,0);
+    const gift=g.filter(y=>y.kind==='win').map(y=>y.text.replace(/^Выигрыш: /,'').replace(/ — на балансе$/,'')).reverse();
+    const usd=gift.filter(t=>/^\$[\d,]+$/.test(t)).reduce((a,t)=>a+Number(t.slice(1).replace(',','.')),0),fs=gift.map(t=>/^\+(\d+) Free Spin$/.exec(t)).filter(Boolean).reduce((a,m)=>a+Number(m[1]),0),other=gift.filter(t=>!/^\$[\d,]+$|^\+\d+ Free Spin$/.test(t));
+    const last=g[g.length-1].at,span=tim(last)===tim(x.at)?fmt(x.at):fmt(last)+'–'+tim(x.at);
+    const sub=[n>paid?'бесплатных '+hpF(n-paid):'','потрачено '+hpF(spent),'выиграно '+hpF(won),usd?usdC(usd)+' на баланс':'',fs?'Free Spin: '+fs:'',...other].filter(Boolean).join(' · ');
+    const ar=el('span',{'aria-hidden':'true',style:'display:inline-block;width:16px'},'▸');
+    const list=[...by.values()].map(ys=>{const c=ys.find(y=>y.kind==='buy'),w=ys.filter(y=>y.kind!=='buy'&&y.kind!=='spin0'),net=ys.reduce((a,y)=>a+y.n,0);
+      return el('tr',{class:'sp-kid',hidden:''},td(fmt(ys[0].at)),td((c?'За '+hpF(-c.n)+' ток.':'Бесплатно')+' → '+(w.length?w.map(y=>y.kind==='wintok'?'+'+hpF(y.n)+' ток.':y.text.replace(/^Выигрыш: /,'')).join(', '):'без выигрыша'),'wr'),td('—','n'),td('','n'),td(net?sg(net):'0','n'),td(''))});
+    const b=el('button',{type:'button',class:'sp-tg','aria-expanded':'false',onclick:()=>{const op=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',String(op));ar.textContent=op?'▾':'▸';list.forEach(k=>{k.hidden=!op})}},ar,'🎡 Колесо фортуны · '+hpF(n)+' '+plr(n,'прокрут','прокрута','прокрутов'));
+    kids.set(rows.length,list);
+    rows.push([td(span),el('td',{class:'wr'},b,el('div',{class:'mut sm',style:'padding-left:16px;margin-top:2px'},sub)),td('—','n'),td('','n'),td(won-spent?sg(won-spent):'0','n'),td(rkN(x.rank))]);
+  }
+  const tb=table(['Когда','Что',['$','n'],['Поинты','n'],['Токены','n'],'Ранг после'],rows,'Начислений нет'),trs=[...tb.querySelectorAll('tbody tr')];
+  kids.forEach((list,i)=>trs[i].after(...list));
   const ov=el('div',{class:'lc-overlay',onclick:e=>{if(e.target===ov)ov.remove()}},
     el('div',{class:'lc sh-hist',style:'width:min(1000px,100%);max-height:86vh;overflow:auto;gap:12px'},
-      el('div',{class:'head'},el('h3',{style:'font-size:17px'},'История: '+r.lead_name),el('button',{class:'btn o s',type:'button',onclick:()=>ov.remove()},'✕')),
-      table(['Когда','Что',['$','n'],['Поинты','n'],['Токены','n'],'Ранг после'],d.rows.map(x=>[td(fmt(x.at)),td(x.text,'wr'),
-        td(x.usd?usdC(x.usd):x.comm?'комиссия '+usdC(x.comm):'—','n'),
-        td(x.unit==='pts'?(x.n>0?'+':'')+hpF(x.n):'','n'),td(x.unit==='tok'?(x.n>0?'+':'')+hpF(x.n):'','n'),td(rkN(x.rank))]),'Начислений нет')));
+      el('div',{class:'head'},el('h3',{style:'font-size:17px'},'История: '+r.lead_name),el('button',{class:'btn o s',type:'button',onclick:()=>ov.remove()},'✕')),tb));
   document.body.append(ov);
 }
-let shopPend=0,shopPays=0,shopSort={k:'pts',dir:-1};
+let shopAll=false,shopPend=0,shopPays=0,shopSort={k:'pts',dir:-1};
 async function refreshShopPend(){try{const p=await api('/points/pending');if(p.n!==shopPend||p.pays!==shopPays){shopPend=p.n;shopPays=p.pays;drawNav()}}catch{}}
 async function viewMono(){
   clearTimeout(monoTimer);

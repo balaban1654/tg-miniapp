@@ -109,14 +109,16 @@ export async function pointsSettings(): Promise<PointsSettings> {
 }
 const rankAt = (ranks: Rank[], pts: number) => ranks.reduce((r, x, i) => (pts >= x.from ? i : r), 0);
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const kyivMonth = (at: string) => new Date(at).toLocaleDateString('sv-SE', { timeZone: 'Europe/Kyiv' }).slice(0, 7);
+// Один форматтер на всё: toLocaleDateString на каждую запись — в 25 раз медленнее («Рейтинг» открывался по 4–5 секунд)
+const KYIV_DAY = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' });
+const kyivMonth = (at: string) => KYIV_DAY.format(new Date(at)).slice(0, 7);
 const plural = (n: number, a: string, b: string, c: string) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c; };
 export const tokW = (n: number) => plural(n, 'токен', 'токена', 'токенов');
 const ptsW = (n: number) => plural(n, 'поинт', 'поинта', 'поинтов');
 
 /** unit: pts — поинты (ранг), tok — токены (магазин). usd — депозит, comm — комиссия (только для Office) */
-type Entry = { at: string; n: number; unit: 'pts' | 'tok'; text: string; kind: string; usd?: number; comm?: number; earn: boolean };
-type Raw = { at: string; kind: string; amount?: number; n?: number; unit?: 'pts' | 'tok'; text?: string };
+type Entry = { at: string; n: number; unit: 'pts' | 'tok'; text: string; kind: string; usd?: number; comm?: number; earn: boolean; spin?: number };
+type Raw = { at: string; kind: string; amount?: number; n?: number; unit?: 'pts' | 'tok'; text?: string; spin?: number };
 /** Все начисления и траты по клиентам (одним проходом). tgIds = null — по всем клиентам */
 async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<string, Entry[]>> {
   const ids = tgIds ? tgIds.map(String) : null;
@@ -133,7 +135,7 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
     `SELECT tg_id::text AS tg, title, price, status, answer, created_at, spin_id FROM points_orders
       WHERE ($1::text[] IS NULL OR tg_id::text = ANY($1)) AND unit = 'tok'`, [ids])).rows;
   const spins = (await db.query(
-    `SELECT tg_id::text AS tg, title, price, tokens, spins, usd::float AS usd, created_at FROM points_spins
+    `SELECT id, tg_id::text AS tg, title, price, tokens, spins, usd::float AS usd, created_at FROM points_spins
       WHERE ($1::text[] IS NULL OR tg_id::text = ANY($1)) ORDER BY id`, [ids])).rows;
   const friends = (await db.query(
     `SELECT w.referrer_id::text AS tg, w.tokens, w.created_at, d.first_name FROM referral_rewards w JOIN leads d ON d.tg_id = w.tg_id
@@ -174,15 +176,17 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   for (const w of revs) add(w.tg, { at: w.created_at, kind: 'review', n: w.tokens, unit: 'tok', text: w.photo ? 'Отзыв с фото' : 'Отзыв' });
   for (const p of promos) add(p.tg, { at: p.created_at, kind: 'promo', n: p.tokens, unit: 'tok', text: 'Промокод ' + p.code });
   for (const w of spins) {
-    if (w.usd > 0) add(w.tg, { at: w.created_at, kind: 'win', n: 0, unit: 'tok', text: 'Выигрыш: $' + String(w.usd).replace('.', ',') + ' — на балансе' });
-    if (w.spins > 0) add(w.tg, { at: w.created_at, kind: 'win', n: 0, unit: 'tok', text: `Выигрыш: +${w.spins} Free Spin` });
-    if (w.price > 0) add(w.tg, { at: w.created_at, kind: 'buy', n: -w.price, unit: 'tok', text: w.title + ' · прокрут' });
-    if (w.tokens > 0) add(w.tg, { at: w.created_at, kind: 'wintok', n: w.tokens, unit: 'tok', text: w.title + ' · выигрыш' });
+    if (w.usd > 0) add(w.tg, { spin: w.id, at: w.created_at, kind: 'win', n: 0, unit: 'tok', text: 'Выигрыш: $' + String(w.usd).replace('.', ',') + ' — на балансе' });
+    if (w.spins > 0) add(w.tg, { spin: w.id, at: w.created_at, kind: 'win', n: 0, unit: 'tok', text: `Выигрыш: +${w.spins} Free Spin` });
+    if (w.price > 0) add(w.tg, { spin: w.id, at: w.created_at, kind: 'buy', n: -w.price, unit: 'tok', text: w.title + ' · прокрут' });
+    if (w.tokens > 0) add(w.tg, { spin: w.id, at: w.created_at, kind: 'wintok', n: w.tokens, unit: 'tok', text: w.title + ' · выигрыш' });
+    // Бесплатный прокрут без выигрыша: на балансы не влияет, нужен только для счёта прокрутов в «Истории»
+    if (!w.price && !w.tokens && !(w.usd > 0) && !w.spins) add(w.tg, { spin: w.id, at: w.created_at, kind: 'spin0', n: 0, unit: 'tok', text: w.title + ' · бесплатный прокрут' });
   }
   for (const o of ord) {
     // Товар, выигранный в колесе: токены не списываются и при отклонении не возвращаются
     if (o.spin_id) {
-      add(o.tg, { at: o.created_at, kind: 'win', n: 0, unit: 'tok', text: 'Выигрыш: ' + o.title + (o.status === 'new' ? ' · в обработке' : o.status === 'rejected' ? ' · отклонён' : '') + (o.answer ? ' — ' + o.answer : '') });
+      add(o.tg, { spin: o.spin_id, at: o.created_at, kind: 'win', n: 0, unit: 'tok', text: 'Выигрыш: ' + o.title + (o.status === 'new' ? ' · в обработке' : o.status === 'rejected' ? ' · отклонён' : '') + (o.answer ? ' — ' + o.answer : '') });
       continue;
     }
     const st = o.status === 'new' ? ' · в обработке' : o.status === 'rejected' ? ' · отклонён, токены возвращены' : '';
@@ -208,7 +212,7 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
       } else {
         const n = x.n ?? 0;
         if (x.unit === 'pts') pts += n;
-        res.push({ at: x.at, n, unit: x.unit ?? 'tok', earn: n > 0 && x.kind !== 'buy', kind: x.kind, text: x.text ?? '' });
+        res.push({ at: x.at, n, unit: x.unit ?? 'tok', earn: n > 0 && x.kind !== 'buy', kind: x.kind, text: x.text ?? '', ...(x.spin ? { spin: x.spin } : {}) });
       }
     }
     out.set(tg, res);
