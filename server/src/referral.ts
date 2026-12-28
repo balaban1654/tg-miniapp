@@ -127,7 +127,7 @@ export async function syncRefRewardsAll(): Promise<void> {
 }
 
 /** Заработок клиентов за период — рефералы и денежные призы колеса (won) (даты по Киеву): начислено, выплачено, и по каждому пригласившему.
- *  Тестовые аккаунты не считаются. Ставка трейдеру сюда не входит: она в зарплате стримера («Доп.») */
+ *  Тестовые аккаунты и команда (админы, стримеры и т. д.) не считаются. Ставка трейдеру сюда не входит: она в зарплате стримера («Доп.») */
 export async function refLeadPay(from: string, to: string): Promise<{
   earned: number; won: number; paid: number; n: number;
   rows: { tg_id: string; name: string; invited: number; connected: number; earned: number; won: number; paid: number; balance: number }[];
@@ -135,20 +135,22 @@ export async function refLeadPay(from: string, to: string): Promise<{
 }> {
   const K = `AT TIME ZONE 'Europe/Kyiv'`;
   const notTest = (x: string) => `coalesce(${x}.lead_role, 'lead') <> 'test'`;
+  // Только клиенты: команде (роль в Mini App или ник сотрудника Office) за призы и друзей ничего не выплачиваем — они тестируют
+  const client = (x: string) => `(coalesce(${x}.lead_role, 'lead') = 'lead' AND NOT EXISTS (SELECT 1 FROM staff q WHERE coalesce(${x}.username, '') <> '' AND lower(replace(replace(coalesce(q.tg_username, ''), 'https://t.me/', ''), '@', '')) = lower(${x}.username)))`;
   const rows = (await db.query(
     `WITH inv AS (
        SELECT d.referrer_id AS rid, count(*)::int AS invited FROM leads d JOIN leads r ON r.tg_id = d.referrer_id
-        WHERE d.referrer_id IS NOT NULL AND ${notTest('d')} AND ${notTest('r')} AND (d.created_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
+        WHERE d.referrer_id IS NOT NULL AND ${notTest('d')} AND ${client('r')} AND (d.created_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
      earn AS (
        SELECT w.referrer_id AS rid, count(*)::int AS connected, sum(w.lead_amount)::float AS earned FROM referral_rewards w
          JOIN leads d ON d.tg_id = w.tg_id JOIN leads r ON r.tg_id = w.referrer_id
-        WHERE ${notTest('d')} AND ${notTest('r')} AND (w.created_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
+        WHERE ${notTest('d')} AND ${client('r')} AND (w.created_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
      pay AS (
        SELECT p.tg_id AS rid, sum(p.amount)::float AS paid FROM referral_payouts p JOIN leads r ON r.tg_id = p.tg_id
-        WHERE p.status = 'paid' AND p.method <> 'points' AND ${notTest('r')} AND (p.decided_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
+        WHERE p.status = 'paid' AND p.method <> 'points' AND ${client('r')} AND (p.decided_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
      win AS (
        SELECT w.tg_id AS rid, sum(w.usd)::float AS won FROM points_spins w JOIN leads r ON r.tg_id = w.tg_id
-        WHERE w.usd > 0 AND ${notTest('r')} AND (w.created_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
+        WHERE w.usd > 0 AND ${client('r')} AND (w.created_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
      ids AS (SELECT rid FROM inv UNION SELECT rid FROM earn UNION SELECT rid FROM pay UNION SELECT rid FROM win)
      SELECT ids.rid::text AS tg_id, coalesce(r.first_name, CASE WHEN r.username IS NOT NULL THEN '@' || r.username END, ids.rid::text) AS name,
             coalesce(inv.invited, 0) AS invited, coalesce(earn.connected, 0) AS connected, coalesce(earn.earned, 0) + coalesce(win.won, 0) AS earned, coalesce(win.won, 0) AS won, coalesce(pay.paid, 0) AS paid,
@@ -167,9 +169,9 @@ export async function refLeadPay(from: string, to: string): Promise<{
     `WITH b AS (
        SELECT rid, sum(a)::float AS earned FROM (
          SELECT w.referrer_id AS rid, w.lead_amount AS a FROM referral_rewards w
-           JOIN leads d ON d.tg_id = w.tg_id JOIN leads r ON r.tg_id = w.referrer_id WHERE ${notTest('d')} AND ${notTest('r')}
+           JOIN leads d ON d.tg_id = w.tg_id JOIN leads r ON r.tg_id = w.referrer_id WHERE ${notTest('d')} AND ${client('r')}
          UNION ALL
-         SELECT w.tg_id, w.usd FROM points_spins w JOIN leads r ON r.tg_id = w.tg_id WHERE w.usd > 0 AND ${notTest('r')}) u GROUP BY 1),
+         SELECT w.tg_id, w.usd FROM points_spins w JOIN leads r ON r.tg_id = w.tg_id WHERE w.usd > 0 AND ${client('r')}) u GROUP BY 1),
      p AS (SELECT tg_id AS rid, sum(amount) FILTER (WHERE status = 'paid')::float AS paid, sum(amount) FILTER (WHERE status = 'pending')::float AS pend,
                   count(*) FILTER (WHERE status = 'pending')::int AS reqs FROM referral_payouts GROUP BY 1)
      SELECT coalesce(sum(greatest(0, b.earned - coalesce(p.paid, 0))), 0)::float AS owed, coalesce(sum(p.pend), 0)::float AS requested,
