@@ -2424,8 +2424,8 @@ async function shopClient(r,ranks){
   const line=x=>[td(fmt(x.at)),td(x.text,'wr'),
     td(x.usd?usdC(x.usd):x.comm?'комиссия '+usdC(x.comm):'—','n'),
     td(x.unit==='pts'?sg(x.n):'','n'),td(x.unit==='tok'?sg(x.n):'','n'),td(rkN(x.rank))];
-  // Одной строкой, нажатие раскрывает: прокруты колеса — за день, начисления за торговлю и пополнения — за месяц
-  const grpK=x=>x.spin?'s'+dayK(x.at):x.kind==='comm'?'c'+dayK(x.at).slice(3):['ftd','ftdb','dep'].includes(x.kind)?'d'+dayK(x.at).slice(3):'';
+  // Одной строкой, нажатие раскрывает: прокруты колеса — за день; начисления за торговлю, пополнения, уроки тренажёра и обмены $ — за месяц
+  const grpK=x=>x.spin?'s'+dayK(x.at):x.kind==='comm'?'c'+dayK(x.at).slice(3):['ftd','ftdb','dep'].includes(x.kind)?'d'+dayK(x.at).slice(3):x.kind==='lesson'?'l'+dayK(x.at).slice(3):x.kind==='ref'?'r'+dayK(x.at).slice(3):'';
   const groups=[],byK=new Map();
   d.rows.forEach(x=>{const k=grpK(x);if(k&&byK.has(k)){byK.get(k).push(x);return}const g=[x];if(k)byK.set(k,g);groups.push(g)});
   const dm=v=>new Date(v).toLocaleDateString('ru-RU',{timeZone:'Europe/Kyiv',day:'numeric',month:'short'}),sumOf=(g,f)=>g.reduce((a,y)=>a+(f(y)||0),0);
@@ -2438,13 +2438,13 @@ async function shopClient(r,ranks){
     const x=g[0];
     if(!x.spin){
       if(g.length<2){rows.push(line(x));continue}
-      const comm=x.kind==='comm',n=comm?g.length:g.filter(y=>y.kind!=='ftdb').length;
-      if(n<2&&!comm){g.forEach(y=>rows.push(line(y)));continue}
+      const comm=x.kind==='comm',money=['ftd','ftdb','dep'].includes(x.kind),n=comm?g.length:g.filter(y=>y.kind!=='ftdb').length;
+      if(n<2){g.forEach(y=>rows.push(line(y)));continue}
       const list=g.map(y=>el('tr',{class:'sp-kid',hidden:''},...line(y))),pts=sumOf(g,y=>y.unit==='pts'&&y.n),tok=sumOf(g,y=>y.unit==='tok'&&y.n),usd=sumOf(g,y=>y.usd),cm=sumOf(g,y=>y.comm);
       const from=dm(g[g.length-1].at),to=dm(x.at);
       kids.set(rows.length,list);
-      rows.push([td(from===to?to:from+' – '+to),head((comm?'📈 Начисления за торговлю · ':'💵 Пополнения счёта · ')+hpF(n),g.some(y=>y.kind==='ftdb')?'вместе с бонусом за первое пополнение':'',list),
-        td(comm?'комиссия '+usdC(Math.round(cm*100)/100):usdC(Math.round(usd*100)/100),'n'),td(comm?'':sg(pts),'n'),td(comm?(tok?sg(tok):'0'):'','n'),td(rkN(x.rank))]);
+      rows.push([td(from===to?to:from+' – '+to),head(comm?'📈 Начисления за торговлю · '+hpF(n):money?'💵 Пополнения счёта · '+hpF(n):x.kind==='lesson'?'🎓 Тренажёр · '+hpF(n)+' '+plr(n,'урок','урока','уроков'):'🔄 Обмен $ на токены · '+hpF(n),g.some(y=>y.kind==='ftdb')?'вместе с бонусом за первое пополнение':'',list),
+        td(comm?'комиссия '+usdC(Math.round(cm*100)/100):money?usdC(Math.round(usd*100)/100):'—','n'),td(money?sg(pts):'','n'),td(money?'':tok?sg(tok):'0','n'),td(rkN(x.rank))]);
       continue;
     }
     const by=new Map();g.forEach(y=>{if(!by.has(y.spin))by.set(y.spin,[]);by.get(y.spin).push(y)});
