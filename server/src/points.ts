@@ -879,16 +879,21 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
       const l = leads.get(tg);
       if (!l) continue;
       const t = sumUp(list, s);
-      const inP = (x: Entry) => !period || kyivMonth(x.at) === period;
-      const pl = list.filter(inP);
+      // За месяц: было на начало (start) + получено − потрачено = баланс на конец месяца
+      let start = 0;
+      const pl = !period ? list : list.filter((x) => {
+        const m = kyivMonth(x.at);
+        if (m < period && x.unit === 'tok') start += x.n;
+        return m === period;
+      });
       const tokP = pl.filter((x) => x.unit === 'tok' && x.earn).reduce((a, x) => a + x.n, 0);
       const ptsP = pl.filter((x) => x.unit === 'pts' && x.earn).reduce((a, x) => a + x.n, 0);
-      const spent = -pl.filter((x) => x.kind === 'buy').reduce((a, x) => a + x.n, 0);
+      const spent = -pl.filter((x) => x.unit === 'tok' && !x.earn).reduce((a, x) => a + x.n, 0); // покупки, прокруты и ручные списания
       const commP = r2(pl.reduce((a, x) => a + (x.comm ?? 0), 0));
       if (!tokP && !ptsP && !t.pts && !t.balance) continue;
       const r = s.ranks[t.rank];
       rows.push({ tg_id: tg, lead_name: l.lead_name, username: l.username, trader_id: l.trader_id, owner_name: l.owner_name,
-        pts: t.pts, ptsP, tokP, spent, earned: t.earned, balance: t.balance, rank: t.rank, cash: r.cash, mult: r.mult, usd: t.usd, comm: t.comm, commP });
+        pts: t.pts, ptsP, tokP, start, spent, earned: t.earned, balance: start + tokP - spent, rank: t.rank, cash: r.cash, mult: r.mult, usd: t.usd, comm: t.comm, commP });
     }
     rows.sort((a, b) => b.tokP - a.tokP || b.pts - a.pts);
     return { ranks: s.ranks, rows };

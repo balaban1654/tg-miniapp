@@ -2387,7 +2387,7 @@ async function shopRating(){
     el('button',{class:'btn s'+(shopPer?' o':''),type:'button',onclick:()=>{shopPer=shopPer?'':cur;render({soft:true})}},shopPer?'За всё время':'По месяцам'));
   const rk=i=>{const r=d.ranks[Math.min(i,d.ranks.length-1)];return r.icon+' '+r.name};
   // Сортировка по нажатию на заголовок (по умолчанию — поинты, больше сверху); ключи по колонкам таблицы
-  const SK=[null,'lead_name','owner_name','rank','pts','usd','commP','tokP','spent','balance',null];
+  const SK=[null,'lead_name','owner_name','rank','pts','usd','commP',...(shopPer?['start']:[]),'tokP','spent','balance',null];
   const sv=(r,k)=>k==='rank'?r.rank*1e9+r.pts:k==='lead_name'||k==='owner_name'?String(r[k]||'').toLowerCase():Number(r[k])||0;
   d.rows.sort((a,b)=>{const x=sv(a,shopSort.k),y=sv(b,shopSort.k);return (x<y?-1:x>y?1:0)*shopSort.dir||(b.pts-a.pts)});
   const rows=d.rows.map((r,i)=>{
@@ -2399,14 +2399,15 @@ async function shopRating(){
     c.append(btn(),' ',hb());
     return[td(String(i+1),'n'),el('td',{},el('button',{type:'button',style:'background:none;border:0;color:var(--acc2);cursor:pointer;font:inherit;padding:0',onclick:()=>openLeadCard(Number(r.tg_id))},r.lead_name),r.username?el('div',{class:'mut sm'},'@'+r.username):null),
       td(r.owner_name||'—'),el('td',{},rk(r.rank),el('div',{class:'mut sm'},shPct(r.cash)+' · '+mlt(r.mult))),
-      td(hpF(r.pts),'n'),td(usd0(r.usd||0),'n'),td(usdC(r.commP||0),'n'),td(el('b',{},hpF(r.tokP)),'n'),td(hpF(r.spent),'n'),td(el('b',{style:'color:var(--acc2)'},hpF(r.balance)),'n'),c];
+      td(hpF(r.pts),'n'),td(usd0(r.usd||0),'n'),td(usdC(r.commP||0),'n'),...(shopPer?[td(hpF(r.start),'n')]:[]),td(el('b',{},(shopPer&&r.tokP?'+':'')+hpF(r.tokP)),'n'),td((shopPer&&r.spent?'−':'')+hpF(r.spent),'n'),td(el('b',{style:'color:var(--acc2)'},hpF(r.balance)),'n'),c];
   });
-  const tb=table([['#','n'],'Клиент','Трейдер','Ранг',['Поинты','n'],['Депозиты','n'],['Комиссия','n'],['Токенов получено','n'],['Потрачено','n'],['Баланс','n'],''],rows,'За этот период начислений ни у кого нет');
+  const shopMon=shopPer?new Date(shopPer+'-15T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'}).replace(/^\d+\s*/,''):'';
+  const tb=table([['#','n'],'Клиент','Трейдер','Ранг',['Поинты','n'],['Депозиты','n'],['Комиссия','n'],...(shopPer?[['На 1 '+shopMon,'n']]:[]),['Получено','n'],['Потрачено','n'],[shopPer&&shopPer<cur?'На конец месяца':'Баланс','n'],''],rows,'За этот период начислений ни у кого нет');
   tb.querySelectorAll('thead th').forEach((th,i)=>{const k=SK[i];if(!k)return;
     th.style.cursor='pointer';th.style.userSelect='none';th.title='Сортировать';
     if(shopSort.k===k){th.append(shopSort.dir<0?' ↓':' ↑');th.style.color='var(--acc2)'}
     th.addEventListener('click',()=>{shopSort=shopSort.k===k?{k,dir:-shopSort.dir}:{k,dir:k==='lead_name'||k==='owner_name'?1:-1};render({soft:true})})});
-  return[el('div',{class:'head'},per,el('div',{class:'mut sm'},'Без сотрудников и тестовых. Комиссия, токены получено и потрачено — за период; поинты, депозиты и баланс — за всё время. Сортировка — нажатием на заголовок.')),tb];
+  return[el('div',{class:'head'},per,el('div',{class:'mut sm'},(shopPer?'Токены: было на начало месяца + получено − потрачено = баланс. Комиссия — за месяц; ранг, поинты и депозиты — за всё время.':'Всё за всё время: получено − потрачено = баланс.')+' Без сотрудников и тестовых. Сортировка — нажатием на заголовок.')),tb];
 }
 // История клиента: все начисления с суммами депозитов и комиссии (только Office)
 async function shopClient(r,ranks){
