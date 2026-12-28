@@ -317,6 +317,8 @@ export async function referralOfficeRoutes(app: FastifyInstance, h: { need: Need
     return (await db.query(
       `SELECT p.id, p.tg_id, ${name('d')} AS lead_name, d.username, o.name AS owner_name, p.amount::float AS amount, p.method, p.wallet, p.status, p.reject_reason,
               p.created_at, p.decided_at, s.name AS decided_name,
+              -- Обмен: сколько токенов получил клиент
+              (SELECT a.hp FROM points_adj a WHERE a.payout_id = p.id AND a.kind = 'ref' AND a.unit = 'tok' LIMIT 1) AS tokens,
               (SELECT coalesce(sum(w.lead_amount), 0)::float FROM referral_rewards w WHERE w.referrer_id = p.tg_id) AS earned,
               (SELECT coalesce(sum(w.usd), 0)::float FROM points_spins w WHERE w.tg_id = p.tg_id) AS won,
               (SELECT coalesce(sum(x.amount), 0)::float FROM referral_payouts x WHERE x.tg_id = p.tg_id AND x.status = 'paid') AS used
