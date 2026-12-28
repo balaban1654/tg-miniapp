@@ -320,8 +320,11 @@ export async function referralOfficeRoutes(app: FastifyInstance, h: { need: Need
               (SELECT coalesce(sum(w.lead_amount), 0)::float FROM referral_rewards w WHERE w.referrer_id = p.tg_id) AS earned,
               (SELECT coalesce(sum(w.usd), 0)::float FROM points_spins w WHERE w.tg_id = p.tg_id) AS won,
               (SELECT coalesce(sum(x.amount), 0)::float FROM referral_payouts x WHERE x.tg_id = p.tg_id AND x.status = 'paid') AS used
-         FROM referral_payouts p JOIN leads d ON d.tg_id = p.tg_id LEFT JOIN staff o ON o.id = d.owner_id LEFT JOIN staff s ON s.id = p.decided_by
-        WHERE p.hidden_at IS NULL AND ($1 = 'all' OR p.status = $1) ORDER BY (p.status = 'pending') DESC, p.id DESC LIMIT 300`, [st])).rows;
+         FROM (SELECT q.*, row_number() OVER (PARTITION BY (q.method = 'points') ORDER BY (q.status = 'pending') DESC, q.id DESC) AS rn
+                 FROM referral_payouts q WHERE q.hidden_at IS NULL AND ($1 = 'all' OR q.status = $1)) p
+         JOIN leads d ON d.tg_id = p.tg_id LEFT JOIN staff o ON o.id = d.owner_id LEFT JOIN staff s ON s.id = p.decided_by
+        -- Выплаты и обмены на токены — отдельные таблицы, у каждой свои 300 строк
+        WHERE p.rn <= 300 ORDER BY (p.status = 'pending') DESC, p.id DESC`, [st])).rows;
   });
   // Убрать обработанную заявку из списка; новую — только «Выплачено» или «Отклонить»: это деньги клиента
   app.delete<{ Params: { id: string } }>('/referral/payouts/:id', { preHandler: admin }, async (req, reply) => {
