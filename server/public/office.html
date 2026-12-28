@@ -1924,7 +1924,7 @@ function dxNet(d){
       return el('div',{class:'r'},el('span',{},s.name,el('em',{},(t?'смены и лиды '+usd0(s.range.salary)+' + ставка «ЗП (команда)» '+usd0(t.salary):'начислено')+' · '+payTxt(tot,s.range.paid))),el('b',{},usd0(tot)))}),
     ...[...TS.values()].map(s=>el('div',{class:'r'},el('span',{},s.name,el('em',{},(RLS[s.role]||s.role)+' · ставка из «ЗП (команда)» · '+payTxt(s.salary,s.paid))),el('b',{},usd0(s.salary)))),
     // Клиентам за приглашённых друзей: общей суммой, без разбивки по людям
-    d.refPay&&(d.refPay.earned||d.refPay.paid)?el('div',{class:'r'},el('span',{},'Рефералы и призы колеса',el('em',{},'клиентам · рефералов '+d.refPay.n+(d.refPay.won?' · призы '+usd0(d.refPay.won):'')+' · '+payTxt(d.refPay.earned,d.refPay.paid))),el('b',{},usd0(d.refPay.earned))):null,
+    d.refPay&&(d.refPay.earned||d.refPay.paid)?el('div',{class:'r'},el('span',{},'Рефералы, призы и кешбэк',el('em',{},'клиентам · рефералов '+d.refPay.n+(d.refPay.won?' · призы '+usd0(d.refPay.won):'')+(d.refPay.cash?' · кешбэк '+usd0(d.refPay.cash):'')+' · '+payTxt(d.refPay.earned,d.refPay.paid))),el('b',{},usd0(d.refPay.earned))):null,
     el('div',{class:'r'},el('span',{},'Итого начислено'),el('b',{},usd0(t.salaries))));
   const salPop=el('div',{style:'display:grid;gap:8px'},el('div',{class:'dx-hd'},el('span',{class:'dx-lbl'},'Зарплаты за период (начислено)'),el('a',{href:'#/acc/sum',style:'color:var(--acc2);font-weight:700;font-size:12px',onclick:e=>{e.preventDefault();dxGo('acc','sum')}},'Бухгалтерия →')),sal,
     d.range.whole?null:el('div',{class:'mut sm'},'Неполный месяц: зарплата считается пропорционально дням.'));
@@ -5021,7 +5021,7 @@ async function accSum(){
   // Долг клиентам за рефералов — накопленный за всё время, висит из месяца в месяц, пока не выплачен
   const RD=RF.debt||{owed:refDue,requested:0,requests:0,ready:0,minPayout:25};
   const refDebtNote=[RD.requests?'запросили выплату: '+RD.requests+' на '+usd2(RD.requested):'',RD.ready?'набрали на вывод (от '+usd0(RD.minPayout)+'): '+RD.ready:''].filter(Boolean).join('\n')||'пока никто не запросил';
-  const tiles=el('div',{class:'kpis'},...[['Начислено за месяц',usd2(tot)],['Выплачено',usd2(paid)],['К выплате сотрудникам',usd2(due),dueNote],['Должен клиентам (рефералы, призы)',usd2(RD.owed),refDebtNote],['Оба плана выполнили',(()=>{const S=R.filter(r=>r.staff.role==='streamer'||r.staff.streams);return S.filter(r=>(r.kpi.hoursDone??r.kpi.shiftsDone)&&r.kpi.leadsDone).length+' из '+S.length})()]].map(([a,b,c])=>el('div',{class:'kpi'},el('small',{},a),el('b',{style:'font-size:20px'},b),c?el('div',{class:'mut sm',style:'margin-top:2px;white-space:pre-line'},c):null)));
+  const tiles=el('div',{class:'kpis'},...[['Начислено за месяц',usd2(tot)],['Выплачено',usd2(paid)],['К выплате сотрудникам',usd2(due),dueNote],['Должен клиентам (рефералы, призы, кешбэк)',usd2(RD.owed),refDebtNote],['Оба плана выполнили',(()=>{const S=R.filter(r=>r.staff.role==='streamer'||r.staff.streams);return S.filter(r=>(r.kpi.hoursDone??r.kpi.shiftsDone)&&r.kpi.leadsDone).length+' из '+S.length})()]].map(([a,b,c])=>el('div',{class:'kpi'},el('small',{},a),el('b',{style:'font-size:20px'},b),c?el('div',{class:'mut sm',style:'margin-top:2px;white-space:pre-line'},c):null)));
   const detail=el('div',{style:'display:grid;gap:12px'});
   const rows=R.map(r=>{const k=r.kpi;
     const tr=el('tr',{class:'rowc',tabindex:'0'},
@@ -5080,12 +5080,12 @@ async function accSum(){
   const list=el('div',{class:'sumcards'},...cards);
   // Рефералы: кто из клиентов сколько привёл и заработал за месяц (ставка стримерам за них уже в «Доп.» выше)
   const refBox=RF.rows.length?el('div',{style:'display:grid;gap:10px;margin-top:10px'},
-    el('div',{class:'head',style:'margin:0'},el('h3',{style:'font-size:15px'},'Рефералы и призы колеса'),el('span',{class:'mut sm'},'привели '+RF.rows.reduce((a,x)=>a+x.invited,0)+' · подключились '+RF.n+' · клиентам начислено '+usd2(RF.earned)+' · выплачено '+usd2(RF.paid)+' · к выплате '+usd2(Math.max(0,RF.earned-RF.paid)))),
-    ctrT(table(['Пригласил','Привёл','Подключились','Заработал','Выплачено','Баланс сейчас'],[...RF.rows.map(x=>[
+    el('div',{class:'head',style:'margin:0'},el('h3',{style:'font-size:15px'},'Рефералы, призы и кешбэк клиентам'),el('span',{class:'mut sm'},'привели '+RF.rows.reduce((a,x)=>a+x.invited,0)+' · подключились '+RF.n+' · клиентам начислено '+usd2(RF.earned)+' · выплачено '+usd2(RF.paid)+' · к выплате '+usd2(Math.max(0,RF.earned-RF.paid)))),
+    ctrT(table(['Клиент','Привёл','Подключились','Заработал','Выплачено','Баланс сейчас'],[...RF.rows.map(x=>[
       el('td',{},el('button',{type:'button',class:'own-btn',title:'Открыть карточку клиента',onclick:()=>openLeadCard(Number(x.tg_id))},x.name)),
-      td(x.invited,'n'),td(x.connected,'n'),td(x.won?usd2(x.earned)+' (призы '+usd2(x.won)+')':usd2(x.earned),'n'),td(x.paid?usd2(-x.paid):'—','n'),td(usd2(x.balance),'n')]),
+      td(x.invited,'n'),td(x.connected,'n'),td(usd2(x.earned)+(x.won||x.cash?' ('+[x.won?'призы '+usd2(x.won):'',x.cash?'кешбэк '+usd2(x.cash):''].filter(Boolean).join(' · ')+')':''),'n'),td(x.paid?usd2(-x.paid):'—','n'),td(usd2(x.balance),'n')]),
       [el('td',{},el('b',{},'Итого')),td(RF.rows.reduce((a,x)=>a+x.invited,0),'n'),td(RF.n,'n'),el('td',{class:'n'},el('b',{},usd2(RF.earned))),td(RF.paid?usd2(-RF.paid):'—','n'),td('')]])),
-    el('div',{class:'mut sm'},'«Привёл» — друзья, которые открыли бота в этом месяце; «Подключились» — сделали первый депозит, за них клиенту начислено; в «Заработал» входят и денежные призы колеса. Сотрудников (роль в Mini App или ник из «Сотрудников») и тестовых здесь нет. Суммы клиентов входят в «Начислено» и «Выплачено» сверху. «Баланс сейчас» — сколько клиент может вывести на сегодня, за всё время.')):null;
+    el('div',{class:'mut sm'},'«Привёл» — друзья, которые открыли бота в этом месяце; «Подключились» — сделали первый депозит, за них клиенту начислено; в «Заработал» входят и денежные призы колеса, и кешбэк, купленный за токены (считается в день запроса, «Выплачено» — когда нажали «Выполнено»). Сотрудников (роль в Mini App или ник из «Сотрудников») и тестовых здесь нет. Суммы клиентов входят в «Начислено» и «Выплачено» сверху. «Баланс сейчас» — сколько клиент может вывести на сегодня, за всё время.')):null;
   return[tiles,R.length?tbl:el('div',{class:'card empty'},'Сотрудников пока нет. Добавьте их в разделе «Сотрудники».'),R.length?list:null,el('div',{class:'mut sm'},'Нажмите на строку, чтобы увидеть разбор начисления.'),detail,refBox];
 }
 

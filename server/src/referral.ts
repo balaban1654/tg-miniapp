@@ -126,11 +126,15 @@ export async function syncRefRewardsAll(): Promise<void> {
   for (const r of rows) await syncRefReward(r.tg_id).catch((e) => console.warn('ref sync', r.tg_id, e));
 }
 
-/** Заработок клиентов за период — рефералы и денежные призы колеса (won) (даты по Киеву): начислено, выплачено, и по каждому пригласившему.
+/** Кешбэк, купленный за токены (или выигранный товаром): сумма $ из названия запроса — «… — Кешбэк $25». Другие товары — NULL */
+const CASH = (o: string) => String.raw`(CASE WHEN ${o}.title ~* 'к[еэ]шб[еэ]к' THEN
+  replace(coalesce(substring(${o}.title from '.*\$\s*([0-9]+([.,][0-9]+)?)'), substring(${o}.title from '([0-9]+([.,][0-9]+)?)\s*\$')), ',', '.')::numeric END)`;
+
+/** Заработок клиентов за период — рефералы, денежные призы колеса (won) и кешбэк за токены (cash; начислен в день запроса, выплачен — когда «Выполнено») (даты по Киеву): начислено, выплачено, и по каждому пригласившему.
  *  Тестовые аккаунты и команда (админы, стримеры и т. д.) не считаются. Ставка трейдеру сюда не входит: она в зарплате стримера («Доп.») */
 export async function refLeadPay(from: string, to: string): Promise<{
-  earned: number; won: number; paid: number; n: number;
-  rows: { tg_id: string; name: string; invited: number; connected: number; earned: number; won: number; paid: number; balance: number }[];
+  earned: number; won: number; cash: number; paid: number; n: number;
+  rows: { tg_id: string; name: string; invited: number; connected: number; earned: number; won: number; cash: number; paid: number; balance: number }[];
   debt: { owed: number; requested: number; requests: number; ready: number; minPayout: number };
 }> {
   const K = `AT TIME ZONE 'Europe/Kyiv'`;
@@ -151,17 +155,22 @@ export async function refLeadPay(from: string, to: string): Promise<{
      win AS (
        SELECT w.tg_id AS rid, sum(w.usd)::float AS won FROM points_spins w JOIN leads r ON r.tg_id = w.tg_id
         WHERE w.usd > 0 AND ${client('r')} AND (w.created_at ${K})::date BETWEEN $1::date AND $2::date GROUP BY 1),
-     ids AS (SELECT rid FROM inv UNION SELECT rid FROM earn UNION SELECT rid FROM pay UNION SELECT rid FROM win)
+     co AS (
+       SELECT o.tg_id AS rid, sum(${CASH('o')}) FILTER (WHERE (o.created_at ${K})::date BETWEEN $1::date AND $2::date)::float AS cash,
+              sum(${CASH('o')}) FILTER (WHERE o.status = 'done' AND (o.done_at ${K})::date BETWEEN $1::date AND $2::date)::float AS cpaid
+         FROM points_orders o JOIN leads r ON r.tg_id = o.tg_id
+        WHERE o.status IN ('new','done') AND ${CASH('o')} > 0 AND ${client('r')} GROUP BY 1),
+     ids AS (SELECT rid FROM co WHERE cash > 0 OR cpaid > 0 UNION SELECT rid FROM inv UNION SELECT rid FROM earn UNION SELECT rid FROM pay UNION SELECT rid FROM win)
      SELECT ids.rid::text AS tg_id, coalesce(r.first_name, CASE WHEN r.username IS NOT NULL THEN '@' || r.username END, ids.rid::text) AS name,
-            coalesce(inv.invited, 0) AS invited, coalesce(earn.connected, 0) AS connected, coalesce(earn.earned, 0) + coalesce(win.won, 0) AS earned, coalesce(win.won, 0) AS won, coalesce(pay.paid, 0) AS paid,
+            coalesce(inv.invited, 0) AS invited, coalesce(earn.connected, 0) AS connected, coalesce(earn.earned, 0) + coalesce(win.won, 0) + coalesce(co.cash, 0) AS earned, coalesce(win.won, 0) AS won, coalesce(co.cash, 0) AS cash, coalesce(pay.paid, 0) + coalesce(co.cpaid, 0) AS paid,
             ((SELECT coalesce(sum(lead_amount), 0) FROM referral_rewards WHERE referrer_id = ids.rid)
              + (SELECT coalesce(sum(usd), 0) FROM points_spins WHERE tg_id = ids.rid)
              - (SELECT coalesce(sum(amount), 0) FROM referral_payouts WHERE tg_id = ids.rid AND status IN ('paid','pending')))::float AS balance
-       FROM ids JOIN leads r ON r.tg_id = ids.rid LEFT JOIN inv ON inv.rid = ids.rid LEFT JOIN earn ON earn.rid = ids.rid LEFT JOIN pay ON pay.rid = ids.rid LEFT JOIN win ON win.rid = ids.rid
+       FROM ids JOIN leads r ON r.tg_id = ids.rid LEFT JOIN inv ON inv.rid = ids.rid LEFT JOIN earn ON earn.rid = ids.rid LEFT JOIN pay ON pay.rid = ids.rid LEFT JOIN win ON win.rid = ids.rid LEFT JOIN co ON co.rid = ids.rid
       ORDER BY earned DESC, connected DESC, invited DESC, name`,
     [from, to],
   )).rows;
-  const earned = r2(rows.reduce((a, x) => a + x.earned, 0)), paid = r2(rows.reduce((a, x) => a + x.paid, 0)), won = r2(rows.reduce((a, x) => a + x.won, 0));
+  const earned = r2(rows.reduce((a, x) => a + x.earned, 0)), paid = r2(rows.reduce((a, x) => a + x.paid, 0)), won = r2(rows.reduce((a, x) => a + x.won, 0)), cash = r2(rows.reduce((a, x) => a + x.cash, 0));
   // Долг клиентам за рефералов на сегодня — за всё время, переходит из месяца в месяц, пока не выплачен:
   // начислено минус выплачено; из него уже запрошено (заявки ждут); у скольких клиентов набралось на вывод (от минимальной суммы)
   const { minPayout } = await refRates();
@@ -180,8 +189,12 @@ export async function refLeadPay(from: string, to: string): Promise<{
        FROM b LEFT JOIN p ON p.rid = b.rid`,
     [minPayout],
   )).rows[0];
-  return { earned, won, paid, n: rows.reduce((a, x) => a + x.connected, 0), rows,
-    debt: { owed: r2(d.owed), requested: r2(d.requested), requests: d.requests, ready: d.ready, minPayout } };
+  // Кешбэк за токены, который ещё не отправили («Запросы» → «Товары» → «Новые»), — тоже долг и тоже запрошен
+  const c = (await db.query(
+    `SELECT coalesce(sum(${CASH('o')}), 0)::float AS s, count(*)::int AS n FROM points_orders o JOIN leads r ON r.tg_id = o.tg_id
+      WHERE o.status = 'new' AND ${CASH('o')} > 0 AND ${client('r')}`)).rows[0];
+  return { earned, won, cash, paid, n: rows.reduce((a, x) => a + x.connected, 0), rows,
+    debt: { owed: r2(d.owed + c.s), requested: r2(d.requested + c.s), requests: d.requests + c.n, ready: d.ready, minPayout } };
 }
 
 /** Баланс клиента в $: рефералы (earned) + денежные призы колеса (won) минус выплаченное, обменянное и ждущее выплаты */
