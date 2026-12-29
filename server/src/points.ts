@@ -770,6 +770,8 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
   }
   {
     const d = await dailySettings();
+    const its = (await db.query(`SELECT name, price, opts, auto, active FROM points_items WHERE kind <> 'wheel' ORDER BY sort, id`)).rows;
+    console.log('Колесо, товары магазина: ' + its.map((x: any) => `${x.name} [${x.opts?.length ? x.opts.map((o: any) => `${o.label}: ${o.price}`).join(', ') : x.price} ток.; ${x.auto ? 'авто' : 'вручную'}${x.active ? '' : '; скрыт'}]`).join(' · '));
     console.log(`Колесо, бокс за вход: ${d.on ? 'включён' : 'выключен'}, дни ${d.days.join('/')}, подарки: ` + (await wheelPrizes(d)).map((p) => `${p.name} ${p.p} %`).join(' · '));
   }
   // «Подарки за вход»: токены по дням и содержимое бокса + сколько уже забрали
