@@ -171,6 +171,7 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
     add(e.tg, { at: e.created_at, kind: first ? 'ftd' : 'dep', amount: e.amount });
   }
   for (const a of adj) {
+    if (!a.hp) continue; // обнулённая добавка (kind zero)
     if (a.kind === 'ref') add(a.tg, { at: a.created_at, kind: 'ref', n: a.unit ? a.hp : Math.floor((a.usd ?? 0) * s.refRate), unit: 'tok', text: 'Обмен $ на токены' });
     else add(a.tg, { at: a.created_at, kind: 'adj', n: a.hp, unit: a.unit, text: a.comment || (a.hp >= 0 ? 'Начисление от команды' : 'Списание') });
   }
@@ -270,6 +271,24 @@ const giftName = (name: string, label: string) => {
   const w = name.trim().split(/\s+/)[0].toLowerCase();
   return !label ? name : w && label.toLowerCase().includes(w) ? label : name + ' — ' + label;
 };
+/**
+ * Настройки поменяли (процент, множитель, порог ранга, курс) — баланс токенов никого не уводим в минус: не хватает до нуля — добавка, points_adj kind 'zero', одна строка на клиента.
+ * Проценты подняли обратно — добавка уменьшается на столько, на сколько вырос баланс (опечатка в проценте не дарит токены). Баланс клиента от этого не падает.
+ */
+async function keepNotNegative(before: PointsSettings, after: PointsSettings): Promise<{ n: number; tokens: number }> {
+  const [a, b] = [await ledgers(null, before), await ledgers(null, after)];
+  const had = new Map((await db.query(`SELECT tg_id::text AS tg, sum(hp)::int AS hp FROM points_adj WHERE kind = 'zero' GROUP BY tg_id`)).rows.map((r: any) => [r.tg as string, r.hp as number]));
+  let n = 0, tokens = 0;
+  for (const [tg, list] of b) {
+    const now = sumUp(list, after).balance, up = now - sumUp(a.get(tg) ?? [], before).balance, t = had.get(tg) ?? 0;
+    const add = now < 0 ? Math.ceil(-now) : up > 0 && t > 0 ? -Math.min(t, Math.floor(up), Math.floor(now)) : 0;
+    if (!add) continue;
+    if (add > 0) { n++; tokens += add; }
+    if (had.has(tg)) await db.query(`UPDATE points_adj SET hp = hp + $2 WHERE tg_id = $1 AND kind = 'zero'`, [tg, add]);
+    else await db.query(`INSERT INTO points_adj (tg_id, hp, kind, unit) VALUES ($1, $2, 'zero', 'tok')`, [tg, add]);
+  }
+  return { n, tokens };
+}
 /** Разово (решение владельца 29.12): после уменьшения кешбэка у части клиентов баланс токенов ушёл в минус — доначисляем до нуля, чтобы новые токены не уходили на погашение */
 async function tokensToZero(): Promise<void> {
   const s = await pointsSettings();
@@ -876,8 +895,9 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     if (!s.ranks.length || s.ranks.some((r) => !r.name || !(r.from >= 0) || !(r.mult > 0 && r.mult <= 20) || !(r.cash >= 0 && r.cash <= 100))) return reply.code(400).send({ error: 'У ранга нужны название, порог от 0, кешбэк 0–100 % и множитель больше 0' });
     s.ranks.sort((a, b) => a.from - b.from);
     s.ranks[0].from = 0;
+    const before = await pointsSettings();
     await db.query(`INSERT INTO app_settings (key, value) VALUES ('points_settings', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = now()`, [JSON.stringify(s)]);
-    return s;
+    return { ...s, zeroed: await keepNotNegative(before, s) };
   });
 
   app.get('/points/items', { preHandler: admin }, async () =>

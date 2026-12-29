@@ -2167,7 +2167,7 @@ async function shopSettings(){
     el('div',{},el('button',{type:'button',class:'btn o s',onclick:()=>{const last=ranks[ranks.length-1];ranks.push({key:'r'+Date.now(),icon:'⭐',name:'Новый ранг',from:(last?last.from:0)+4000,cash:(last?last.cash:16),mult:(last?last.mult:1),perk:''});drawRanks()}},'+ Добавить ранг')));drawUsd()};
   drawRanks();upd();
   const save=el('button',{class:'btn',type:'button',onclick:async()=>{
-    try{await api('/points/settings',{method:'PUT',body:{open:open.checked,refOn:refOn.checked,ptsUsd:ptsUsd.value,reg:reg.value,ftd:ftd.value,refRate:refRate.value,ranks}});toast('Настройки сохранены');render({soft:true})}catch(x){toast(x.message)}}},'Сохранить');
+    try{const r=await api('/points/settings',{method:'PUT',body:{open:open.checked,refOn:refOn.checked,ptsUsd:ptsUsd.value,reg:reg.value,ftd:ftd.value,refRate:refRate.value,ranks}}),z=r.zeroed;toast('Настройки сохранены'+(z&&z.n?'. Чтобы никто не ушёл в минус, добавлено '+hpF(z.tokens)+' ток. (клиентов: '+z.n+')':''));render({soft:true})}catch(x){toast(x.message)}}},'Сохранить');
   return[
     el('div',{class:'card',style:'display:grid;gap:14px'},
       el('label',{style:'display:flex;gap:10px;align-items:center;cursor:pointer'},open,el('b',{},'Магазин открыт всем клиентам'),el('span',{class:'mut sm'},'выключено — видят только админы, стримеры и аналитики Mini App')),
