@@ -219,14 +219,17 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   }
   return out;
 }
-// Последние записи для истории клиента: прокруты колеса за один день — одна запись (в Mini App это одна строка)
+// Последние записи для истории клиента. В Mini App это одна строка: прокруты за день; торговля, пополнения, уроки и обмены — за месяц.
+// Поэтому считаем строки, а начатую группу отдаём целиком
+const GRP: Record<string, string> = { comm: 'c', ftd: 'd', ftdb: 'd', dep: 'd', lesson: 'l', ref: 'r' };
 const lastOf = (list: Entry[], max: number): Entry[] => {
   const days = new Set<string>();
   const out: Entry[] = [];
   let n = 0;
   for (const x of [...list].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())) {
-    const day = x.spin ? KYIV_DAY.format(new Date(x.at)) : '';
-    if (!day || !days.has(day)) { if (n >= max) break; n++; if (day) days.add(day); }
+    const g = GRP[x.kind], day = x.spin || g ? KYIV_DAY.format(new Date(x.at)) : '';
+    const key = x.spin ? day : g ? g + day.slice(0, 7) : '';
+    if (!key || !days.has(key)) { if (n >= max) continue; n++; if (key) days.add(key); }
     out.push(x);
   }
   return out;
