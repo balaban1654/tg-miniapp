@@ -227,6 +227,31 @@ html[data-theme=light] .ht-r .ht-h{color:#a16207}html[data-theme=light] .ht-o{co
 .chip{border:1px solid var(--line);background:none;border-radius:99px;padding:6px 14px;font-size:12px;color:var(--mut);cursor:pointer}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .rq{color:var(--fg);font-weight:600;font-size:14px}
+/* Подарок за каждый день: окно поверх размытого приложения и открытие мистического бокса (dailyGate, dailyOpen) */
+.dg{position:fixed;inset:0;z-index:9000;display:grid;overflow:auto;overscroll-behavior:contain;padding:calc(14px + var(--fs-t,0px)) 14px calc(14px + var(--fs-b,0px));background:#0b0616a8;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);animation:dgBg .5s both}
+@keyframes dgBg{from{opacity:0}}@keyframes dgIn{from{opacity:0;transform:translateY(46px) scale(.9)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.dg{background:#0b0616ec}}
+.dg-w{outline:none;margin:auto;width:min(380px,100%);border-radius:22px;border:1px solid var(--line);background:var(--card);box-shadow:0 24px 70px #000b;padding:20px 16px 16px;display:grid;gap:14px;animation:dgIn .56s .15s cubic-bezier(.2,1.35,.4,1) both}
+.dg-h{display:grid;gap:5px;text-align:center}.dg-h h2{font:800 22px/1.2 var(--fd);margin:0}.dg-h .sm,.dg-f{font-size:14px;line-height:19px}.dg-f{text-align:center;font-size:13px}
+.dg-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.dg-d{position:relative;border:1px solid var(--line);border-radius:14px;background:var(--card2);padding:10px 4px 11px;display:grid;justify-items:center;gap:5px;font-size:12.5px;color:var(--mut)}
+.dg-d b{font:800 19px/24px var(--fd);color:var(--fg);display:flex;align-items:center;gap:6px;height:24px}.dg-d .tok-ico svg{width:23px;height:23px}.dg .tok-ico,.dg-t .tok-ico{display:inline-flex}
+.dg-d.ok{background:none}.dg-d.ok b,.dg-ck{color:var(--ok)!important}.dg-d.now{border:2px solid var(--acc);padding:9px 3px 10px;background:color-mix(in srgb,var(--acc) 26%,var(--card))}.dg-d.now,.dg-d.now b{color:var(--fg)}.dg-ck{position:absolute;bottom:10px;font:800 21px/24px var(--fd);opacity:0}
+.dg-x{border-radius:16px;border:1px solid #7a5a2a;background:radial-gradient(120% 160% at 18% 50%,#47277f,#1d1138 62%);display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:8px;padding:8px 12px 8px 8px}.dg-x svg{width:100px;height:100px;display:block}.dg-x b{font:800 17px/1.2 var(--fd);color:#ffd674;display:block}.dg-x span{display:block;font-size:13px;line-height:18px;color:#cdbfec;margin-top:4px}
+.dg-r{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.dg-r span{height:32px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;color:var(--ok);font-weight:800}
+.dg-7{border-radius:16px;border:1px solid #e9b949;background:radial-gradient(90% 80% at 50% 40%,#47277f,#1d1138);display:grid;justify-items:center;text-align:center;gap:4px;padding:8px 16px 16px}.dg-7 svg{width:200px;height:200px;display:block;overflow:visible;animation:dgSway 3.6s 1.2s ease-in-out infinite}.dg-7 b{font:800 22px var(--fd);color:#ffd674}.dg-7 span{font-size:14px;line-height:19px;color:#cdbfec}
+@keyframes dgSway{25%{transform:translateY(-7px) rotate(-2deg)}50%{transform:none}75%{transform:translateY(-7px) rotate(2deg)}}
+.dg .btn,.dg-sc .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;font-size:16px}.dg .btn .tok-ico svg{width:23px;height:23px;display:block}
+.dg-t{position:fixed;left:50%;top:calc(70px + var(--fs-t,0px));z-index:9003;transform:translateX(-50%);background:#241645;color:#f1ebff;border:1px solid var(--acc);border-radius:14px;padding:11px 16px;font-weight:700;display:flex;gap:8px;align-items:center;white-space:nowrap;opacity:0;pointer-events:none}
+.dg-y{position:absolute;left:0;top:0;opacity:0;pointer-events:none}.dg-y svg{display:block;width:22px;height:22px}.dg-y.fx{position:fixed;z-index:9002}
+.dg-sc{position:fixed;inset:0;z-index:9001;overflow:hidden;color:#f1ebff;background:#0b0616;-webkit-user-select:none;user-select:none}.dg-st{position:absolute;left:50%;top:50%;width:390px;height:844px;margin:-422px 0 0 -195px}.dg-st>*{position:absolute}
+.dg-ra{left:-255px;top:-120px;width:900px;height:900px;opacity:0;background:repeating-conic-gradient(#ffd67455 0 9deg,transparent 9deg 24deg);-webkit-mask:radial-gradient(closest-side,#000 8%,#0008 40%,transparent 82%);mask:radial-gradient(closest-side,#000 8%,#0008 40%,transparent 82%)}
+.dg-ha{left:-55px;top:80px;width:500px;height:500px;opacity:0;background:radial-gradient(closest-side,#ffdf8a99,#a066ff70 45%,transparent)}
+.dg-bx{left:75px;top:300px;width:240px;height:240px}.dg-bx svg{width:240px;height:240px;overflow:visible;display:block}.dg-bx .lid{transform-box:view-box;transform-origin:100px 80px}.dg-sh{transform-origin:50% 90%}
+.dg-ri{left:95px;top:290px;width:200px;height:200px;border-radius:50%;border:5px solid #ffe7a0;opacity:0}.dg-fl{inset:-300px;background:radial-gradient(circle at 50% 47%,#fffbe8,#ffe29a 24%,#b57bff88 52%,transparent 78%);opacity:0;pointer-events:none}
+.dg-p{left:115px;top:185px;width:160px;height:160px;opacity:0;filter:drop-shadow(0 14px 26px #0009)}.dg-p svg{width:160px;height:160px;display:block}
+.dg-tx{left:20px;right:20px;top:598px;text-align:center;display:grid;gap:5px;justify-items:center}.dg-tx>*{opacity:0}.dg-tx i{font:700 18px var(--fd)}.dg-tx b{font:800 42px/1.08 var(--fd);color:#ffd674;overflow-wrap:anywhere}.dg-tx b.lg{font-size:27px;line-height:1.15}.dg-tx span{font-size:15px;line-height:21px;color:#d6caf0;max-width:335px}
+.dg-st .btn{left:45px;top:758px;width:300px;opacity:0;background:#9b5cff}
+@media (prefers-reduced-motion:reduce){.dg,.dg-w,.dg-7 svg{animation:none}}
 .wt-ov{position:fixed;inset:0;z-index:9990;background:rgba(5,2,12,.8);display:grid;place-items:center;padding:calc(12px + var(--fs-t,0px)) 12px calc(12px + var(--fs-b,0px));overflow:hidden}
 .wt-card{position:relative;width:min(380px,100%);background:var(--card);border:1px solid var(--acc);border-radius:22px;padding:22px 12px 16px;display:grid;gap:12px;justify-items:center;box-shadow:0 20px 60px rgba(0,0,0,.7);animation:wtIn .45s cubic-bezier(.2,.9,.3,1.2)}
 .wt-card>.btn{width:100%}.wt-t{font:800 20px var(--fd);text-align:center}
@@ -917,10 +942,10 @@ async function viewShop(){
     el('h3',{style:'font-size:15px'},TL('Магазин','Shop')),items));
 }
 // История: записи одного вида — одной {grp:[…],g} на месте самой поздней; list — от новых к старым.
-// Прокруты колеса — за день; торговля (c), пополнения (d), уроки (l), обмены $ (r) — за месяц, одна запись остаётся обычной
+// Прокруты колеса — за день; торговля (c), пополнения (d), уроки (l), обмены $ (r), подарки за вход (e) — за месяц, одна запись остаётся обычной
 function wheelDays(list){
   const days=new Map(),out=[];
-  const G={comm:'c',ftd:'d',ftdb:'d',dep:'d',lesson:'l',ref:'r'};
+  const G={comm:'c',ftd:'d',ftdb:'d',dep:'d',lesson:'l',ref:'r',day:'e'};
   list.forEach(h=>{const g=h.spin?'s':h.g||(h.k==='usd'?'':G[h.kind]);if(!g){out.push(h);return}
     const t=new Date(h.at),k=g+(g==='s'?dmy(h.at):t.getFullYear()+'-'+t.getMonth());if(!days.has(k)){const x={grp:[],g};days.set(k,x);out.push(x)}days.get(k).grp.push(h)});
   return out.flatMap(x=>x.grp&&x.g!=='s'&&grpN(x)<2?x.grp:[x]);
@@ -938,7 +963,7 @@ function foldRow(cls,title,sum,date,right,fill){
 // Торговля, пополнения, уроки, обмены за месяц. right(итог {n, usd}) — что показать справа
 function monthRow(x,cls,right){
   const g=x.grp,n=grpN(x),pts=x.g==='d',plus=(a,h)=>a+h.n,usd=g.filter(h=>h.k==='usd').reduce(plus,0),tot=g.filter(h=>h.k!=='usd').reduce(plus,0);
-  const title={c:TL('Начисления за торговлю','Trading cashback'),d:TL('Пополнения счёта','Deposits'),l:TL('Тренажёр','Trainer'),r:TL('Обмен $ на токены','Exchanged from $')}[x.g]+' · '+hpN(n)+(x.g==='l'?' '+TL(plW(n,'урок','урока','уроков'),en1(n,'lesson')):'');
+  const title={c:TL('Начисления за торговлю','Trading cashback'),d:TL('Пополнения счёта','Deposits'),l:TL('Тренажёр','Trainer'),r:TL('Обмен $ на токены','Exchanged from $'),e:TL('Подарки за вход','Daily gifts')}[x.g]+' · '+hpN(n)+(x.g==='l'?' '+TL(plW(n,'урок','урока','уроков'),en1(n,'lesson')):'');
   const loc=TL('ru-RU','en-GB'),a=new Date(g[g.length-1].at),b=new Date(g[0].at),one=a.toDateString()===b.toDateString();
   const date=el('span',{'data-raw':''},(one?'':a.getDate()+'–')+b.toLocaleDateString(loc,{day:'numeric',month:'long',year:'numeric'}).replace(/\s*г\.?$/,''));
   const sg=v=>(v>0?'+':v<0?'−':''),when=v=>new Date(v).toLocaleString(loc,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -965,7 +990,7 @@ function wheelRow(g,cls,right,usdOnly){
 // История начислений и покупок — внизу окна «Подробнее»
 function shopHist(d){
   return d.history.length?el('div',{class:'card'},...wheelDays(d.history).map(h=>h.grp&&h.g!=='s'?monthRow(h,'hp-h',r=>el('span',{class:'p'+(r.pts?' pt':'')},(r.n>0?'+':'')+hpN(r.n)+' '+(r.pts?ptsW(r.n):tokW(r.n)))):h.grp?wheelRow(h.grp,'hp-h',r=>el('span',{class:'wh-r'},r.net||!r.usd?el('span',{class:'p'+(r.net<0?' m':'')},(r.net>0?'+':r.net<0?'−':'')+hpN(Math.abs(r.net))+' '+tokW(r.net)):null,r.usd?el('span',{class:'p'},'+'+usdS(r.usd)):null)):el('div',{class:'hp-h'},el('span',{},el('span',{'data-raw':''},shE(h.text)),el('span',{class:'sm',style:'display:block'},dmy(h.at))),
-    el('span',{class:'p'+(h.n<0?' m':'')+(h.unit==='pts'?' pt':'')},(h.n>0?'+':h.n<0?'−':'')+hpN(Math.abs(h.n))+' '+(h.unit==='pts'?ptsW(h.n):tokW(h.n))))))
+    h.kind&&h.kind.startsWith('box')&&!h.n?null:el('span',{class:'p'+(h.n<0?' m':'')+(h.unit==='pts'?' pt':'')},(h.n>0?'+':h.n<0?'−':'')+hpN(Math.abs(h.n))+' '+(h.unit==='pts'?ptsW(h.n):tokW(h.n))))))
     :el('div',{class:'card sm',style:'text-align:center'},TL('Пока пусто. Поинты появятся после пополнения счёта, токены — после торговли.','Nothing here yet. Points come after a deposit, tokens — after trading.'));
 }
 // Окно «Как это работает»: поинты, токены, все ранги с порогами, кешбэком и множителем
@@ -978,7 +1003,7 @@ function shopInfo(d){
       el('div',{class:'hp-info'},el('b',{},TL('💠 Поинты — ваш ранг','💠 Points — your rank')),
         el('span',{class:'sm'},TL('Начисляются за каждое пополнение счёта Pocket Option'+(d.reg?', +'+ptsS(d.reg)+' за регистрацию':'')+(d.ftd?', +'+ptsS(d.ftd)+' за первое пополнение':'')+'. Поинты не тратятся — они только копятся и поднимают ранг. Чем выше ранг, тем больше кешбэк и множитель.','You get them for every deposit to your Pocket Option account'+(d.reg?', +'+ptsS(d.reg)+' for registration':'')+(d.ftd?', +'+ptsS(d.ftd)+' for the first deposit':'')+'. Points are never spent — they only add up and raise your rank. The higher the rank, the bigger the cashback and multiplier.'))),
       el('div',{class:'hp-info'},el('b',{},TL('🪙 Токены — валюта магазина','🪙 Tokens — the shop currency')),
-        el('span',{class:'sm'},TL('Начисляются кешбэком с вашей торговли: процент кешбэка вашего ранга, умноженный на множитель. Токены копятся с каждой сделкой, на них покупаются товары в магазине. Ещё токены дают за приглашённых друзей, за уроки в тренажёре и за первый отзыв.','You get them as cashback from your trading: your rank’s cashback rate times the multiplier. Tokens add up with every trade and are spent on items in the shop. You also get tokens for invited friends, trainer lessons and your first review.'))),
+        el('span',{class:'sm'},TL('Начисляются кешбэком с вашей торговли: процент кешбэка вашего ранга, умноженный на множитель. Токены копятся с каждой сделкой, на них покупаются товары в магазине. Ещё токены дают за вход каждый день, за приглашённых друзей, за уроки в тренажёре и за первый отзыв.','You get them as cashback from your trading: your rank’s cashback rate times the multiplier. Tokens add up with every trade and are spent on items in the shop. You also get tokens for invited friends, trainer lessons and your first review.'))),
       el('h3',{style:'font-size:15px'},TL('Ранги','Ranks')),
       el('div',{class:'hp-rt'},
         el('div',{class:'hp-rr hp-rh'},el('span',{},TL('Ранг','Rank')),el('span',{},TL('С поинтов','Points')),el('span',{},TL('Кешбэк','Cashback')),el('span',{},TL('Множитель','Multiplier'))),
@@ -1131,7 +1156,7 @@ async function openWheel(id){
         el('span',{},d.review.state==='paid'?(d.review.got?T('За ваш первый отзыв — '+tk(d.review.got)+'. '+(d.review.reg?'Токены начислены ✓':'Начислим после регистрации на Pocket Option.'),tk(d.review.got)+' for your first review. '+(d.review.reg?'Tokens credited ✓':'Credited after you register on Pocket Option.')):T('Токены дают за первый отзыв, вы его уже оставили.','Tokens are given for the first review, you have already left yours.'))
           :rvBonusTxt(d.review)+'.'+(d.review.state==='check'?T(' Ваш отзыв на проверке.',' Your review is being checked.'):'')),
         d.review.state==='open'?el('button',{type:'button',class:'wf-lnk',onclick:()=>{close('home');reviewDialog(()=>{HT=null;render()},true,d.review)}},T('Оставить отзыв ›','Leave a review ›')):null),
-      row(++k,el('b',{},T('Выполняйте задания','Complete tasks')),el('span',{},T('За каждое задание — токены.','Tokens for every task.')),el('span',{class:'wf-soon'},T('Скоро','Coming soon'))),
+      row(++k,me.daily?null:el('b',{},T('Выполняйте задания','Complete tasks')),me.daily?el('b',{},T('Заходите каждый день','Come back every day')):null,me.daily?el('span',{},T('6 дней подряд — токены, каждый день больше, а на седьмой — мистический бокс.','6 days in a row — tokens, more each day, and on the seventh — a Mystery Box.')):null,me.daily?null:el('span',{},T('За каждое задание — токены.','Tokens for every task.')),me.daily?null:el('span',{class:'wf-soon'},T('Скоро','Coming soon'))),
       d.free?row(++k,el('b',{},T('1 бесплатный прокрут каждый день','1 free spin every day')),el('span',{},T('Раз в 24 часа. Сколько осталось до следующего — на кнопке «Крутить».','Once every 24 hours. The time left is shown on the “Spin” button.'))):null,
       row(++k,el('b',{},T('Промокоды','Promo codes')),el('span',{},T('Иногда мы раздаём промокоды. Введите код в магазине — токены начислятся сразу.','Sometimes we give out promo codes. Enter one in the shop and the tokens are credited at once.')),
         el('button',{type:'button',class:'wf-lnk',onclick:()=>{close('shop');let n=0;const t=setInterval(()=>{const i=document.getElementById('promoIn');if(i){i.scrollIntoView({block:'center'});i.focus()}if(i||++n>40)clearInterval(t)},100)}},T('Ввести промокод ›','Enter a promo code ›'))),
@@ -1235,7 +1260,152 @@ function soonView(title,ico,head,text){
     svgEl('<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="var(--acc2)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[ico]+'</svg>'),
     el('b',{style:'font:700 18px var(--fd)'},head),el('div',{class:'sm',style:'font-size:14px;line-height:20px'},text))]);
 }
-const viewTasks=()=>soonView('Задания','tasks','Раздел в разработке','Скоро здесь появятся задания.');
+/* ===== Подарок за каждый день (сервер: points.ts, dailyOf; настройки — Office → Магазин → Подарки за вход) =====
+   Раз в день при входе поверх размытого приложения — окно: дни 1–6 — токены, 7-й — мистический бокс. Крестика нет: дальше — после «Забрать».
+   Если идёт сигнал, окно ждёт, пока он закончится. Не получилось начислить (нет связи) — пускаем дальше, забрать можно в «Заданиях». */
+let dgSkip=false,dgTimer=null,dgBusy=false;
+const dailyWait=()=>!!(me&&me.daily&&!me.daily.done&&!dgSkip&&!VIEW_AS&&tab==='home'&&!sigView);
+async function dailyCheck(){
+  clearTimeout(dgTimer);
+  if(!dailyWait()||dgBusy||document.querySelector('.dg,.dg-sc'))return;
+  const later=ms=>{clearTimeout(dgTimer);dgTimer=setTimeout(dailyCheck,ms)};
+  if(document.getElementById('splash'))return later(300);
+  if(me.welcome||document.querySelector('.wt-ov,.wf,.rv-sheet,.ask,.ph-hole,.tr-hole'))return later(1500);
+  // Активный сигнал важнее подарка: иначе можно пропустить время входа
+  dgBusy=true;let a=null;try{a=await Promise.race([api('/signals/active'),new Promise(k=>setTimeout(k,3000,null))])}catch{}dgBusy=false;
+  if(!dailyWait())return;
+  if(a&&a.signals&&a.signals.length)return later(10000);
+  if(document.querySelector('.wt-ov,.wf,.rv-sheet,.ask,.ph-hole,.tr-hole'))return later(1500);
+  dailyGate();
+}
+/** Приложение не закрывали, а день сменился — узнаём, что положено сегодня */
+async function dailyFresh(){
+  if(!me||!me.daily||VIEW_AS||new Date(nowMs()).toLocaleDateString('sv-SE',{timeZone:'Europe/Kyiv'})===me.daily.day)return;
+  dgSkip=false;try{await refreshMe()}catch{return}
+  if(tab==='tasks')viewTasks();else dailyCheck();
+}
+const DG_DEF='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="dgd" x2="1" y2="1"><stop stop-color="#ffe7a0"/><stop offset="1" stop-color="#c07d1e"/></linearGradient><linearGradient id="dgl" x2="0" y2="1"><stop stop-color="#7a45e0"/><stop offset="1" stop-color="#3a1784"/></linearGradient><linearGradient id="dgr" x2="0" y2="1"><stop stop-color="#5527b0"/><stop offset="1" stop-color="#27105c"/></linearGradient><linearGradient id="dgt" x2="1" y2="1"><stop stop-color="#b68cff"/><stop offset="1" stop-color="#7440da"/></linearGradient></defs></svg>';
+const dgDefs=()=>{if(!document.getElementById('dgd'))document.body.append(svgEl(DG_DEF))};
+const dgBox=lock=>{const E='stroke="url(#dgd)" stroke-width="4" stroke-linejoin="round"',q=m=>'<text transform="matrix('+m+')" text-anchor="middle" font-family="Montserrat" font-weight="800" font-size="38" fill="url(#dgd)">?</text>';
+  return svgEl('<svg viewBox="0 0 200 200" aria-hidden="true" data-raw=""><path d="M100 54L160 88 100 122 40 88z" fill="#fff0bf" '+E+'/><path d="M40 88L100 122V182L40 148z" fill="url(#dgl)" '+E+'/><path d="M160 88L100 122V182L160 148z" fill="url(#dgr)" '+E+'/>'+q('.87 .49 0 1 70 152')+q('.87 -.49 0 1 130 152')
+    +'<g class="lid"><path d="M33 66L100 104V126L33 88z" fill="url(#dgl)" '+E+'/><path d="M167 66L100 104V126L167 88z" fill="url(#dgr)" '+E+'/><path d="M100 28L167 66 100 104 33 66z" fill="url(#dgt)" '+E+'/><path d="M66 47L133 85M133 47L66 85" stroke="url(#dgd)" stroke-width="7"/></g>'
+    +(lock?'<g transform="translate(100 150)"><circle r="27" fill="#1a0f30" stroke="url(#dgd)" stroke-width="4"/><path d="M-7 -2v-5a7 7 0 0 1 14 0v5" fill="none" stroke="#ffd674" stroke-width="4"/><rect x="-11" y="-3" width="22" height="16" rx="4" fill="#ffd674"/></g>':'')+'</svg>')};
+/** Дни 1–6 и бокс. d.n — день серии; done — сегодня уже забрали */
+function dgDays(d){
+  const got=d.done?d.n:d.n-1;
+  return[el('div',{class:'dg-g'},[1,2,3,4,5,6].map(i=>el('div',{class:'dg-d'+(i<=got?' ok':i===d.n?' now':'')},TL('День ','Day ')+i,i<=got?el('b',{},'✓'):el('b',{},tokIco(),'+'+hpN(d.days[i-1])),!d.done&&i===d.n?el('span',{class:'dg-ck'},'✓'):null))),
+    el('div',{class:'dg-x'},dgBox(got<6),el('div',{},el('b',{},TL('День 7. Мистический бокс','Day 7. Mystery Box')),
+      el('span',{},got>6?TL('Открыт ✓ Завтра начнётся новая неделя.','Opened ✓ A new week starts tomorrow.'):got===6?TL('Завтра его можно открыть!','You can open it tomorrow!'):TL('Закрыт до седьмого дня. Что внутри — сюрприз','Locked until day seven. What is inside is a surprise'))))];
+}
+// Что бывает в боксе — по настройкам в Office, лишнего не обещаем
+const dgIn=d=>{const t=[['tok','токены','tokens'],['spin','Free Spin','Free Spin'],['usd','деньги на баланс','money on your balance'],['item','подарок из магазина','a shop gift']].filter(x=>d.box.includes(x[0])).map(x=>TL(x[1],x[2]));
+  return TL('Внутри ','Inside: ')+(t.length>1?t.slice(0,-1).join(', ')+TL(' или ',' or ')+t[t.length-1]:t[0]||TL('подарок','a gift'))};
+function dailyGate(){
+  if(document.querySelector('.dg'))return;
+  const d=me.daily;dgDefs();
+  const box=d.n===7,b=el('button',{class:'btn',type:'button'},...(box?[TL('Открыть бокс','Open the box')]:[TL('Забрать','Collect'),tokIco(),'+'+hpN(d.days[d.n-1])]));
+  const w=el('div',{class:'dg-w',tabindex:'-1'},...(box?[
+    el('div',{class:'dg-h'},el('h2',{},TL('Вы дошли до бокса!','You made it to the box!')),el('div',{class:'sm'},TL('Все 6 дней собраны','All 6 days collected'))),
+    el('div',{class:'dg-r'},[1,2,3,4,5,6].map(()=>el('span',{},'✓'))),
+    el('div',{class:'dg-7'},dgBox(false),el('b',{},TL('Мистический бокс','Mystery Box')),el('span',{},dgIn(d))),b]:[
+    el('div',{class:'dg-h'},el('h2',{},TL('Подарок за каждый день','A gift every day')),el('div',{class:'sm'},TL('Заходите 7 дней подряд: токенов всё больше, а в конце бокс','Come back 7 days in a row: more tokens each day and a box at the end'))),
+    ...dgDays(d),b,el('div',{class:'sm dg-f'},TL('Пропустите день — начнёте с первого','Miss a day and you start from day one'))]));
+  const v=el('div',{class:'dg',role:'dialog','aria-modal':'true','aria-label':TL('Подарок за каждый день','A gift every day')},w);
+  const was=document.body.style.overflow;document.body.style.overflow='hidden';root.inert=true;
+  const free=()=>{document.body.style.overflow=was;root.inert=false};
+  b.onclick=async()=>{
+    if(b.disabled)return;b.disabled=true;
+    let r,tm;
+    try{r=await Promise.race([api('/daily/claim',{method:'POST',body:{}}),new Promise((_,no)=>{tm=setTimeout(()=>no(new Error('timeout')),12000)})])}
+    catch(x){v.remove();free();dgSkip=true;toast(TL('Не получилось забрать подарок. Попробуйте позже в «Заданиях»','Could not collect the gift. Try again later in “Tasks”'));if(tab==='tasks')viewTasks();return}
+    finally{clearTimeout(tm)}
+    me.daily={...me.daily,n:r.n,done:true};balCache=null;setEn(r);
+    api('/balance').then(x=>{balCache=balCache||x}).catch(()=>{});
+    const done=()=>{v.remove();free();if(tab==='tasks')viewTasks()};
+    if(r.prize)dailyOpen(v,w,r.prize,done);else dgTake(v,w,r.tokens,done);
+  };
+  document.body.append(v);try{w.focus({preventScroll:true})}catch{}
+}
+const dgA=(e,k,d,delay=0,o={})=>e.animate(k,{duration:d,delay,fill:'both',easing:'cubic-bezier(.2,.8,.3,1)',...o});
+const dgStill=()=>!Element.prototype.animate||matchMedia('(prefers-reduced-motion:reduce)').matches;
+const dgBuzz=(k,v)=>{try{if(k==='ok')tg.HapticFeedback.notificationOccurred('success');else tg.HapticFeedback.impactOccurred(v)}catch{}};
+/** Токены за день: улетают вверх, галочка, окно уходит, размытие снимается */
+function dgTake(v,w,n,done){
+  dgBuzz('ok');
+  const t=el('div',{class:'dg-t',role:'status'},tokIco(),'+'+hpN(n)+TL(', до завтра!',', see you tomorrow!'));document.body.append(t);
+  if(dgStill()){t.style.opacity=1;setTimeout(()=>t.remove(),2500);return done()}
+  const cell=w.querySelector('.dg-d.now'),r=(cell.querySelector('.tok-ico')||cell).getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,to=t.querySelector('.tok-ico').getBoundingClientRect(),tx=to.left+to.width/2,ty=to.top+to.height/2;
+  dgA(cell.querySelector('b'),[{opacity:1},{opacity:0}],160);dgA(cell.querySelector('.dg-ck'),[{opacity:0,transform:'scale(.2)'},{opacity:1,transform:'scale(1.5)',offset:.6},{opacity:1,transform:'none'}],420,260);
+  const fl=[0,1,2].map(i=>{const f=el('div',{class:'dg-y fx'},tokIco().firstChild);document.body.append(f);const p=(a,b,c,q)=>'translate('+(a-11)+'px,'+(b-11)+'px) scale('+c+') rotate('+q+'deg)';
+    dgA(f,[{opacity:1,transform:p(x,y,1,0)},{opacity:1,transform:p(x+(i-1)*46,y-54,1.7,120),offset:.35},{opacity:1,transform:p(tx,ty,1,360),offset:.93},{opacity:0,transform:p(tx,ty,.6,360)}],820,i*90,{easing:'cubic-bezier(.5,0,.4,1)'});return f});
+  dgA(t,[{opacity:0,transform:'translate(-50%,-16px)'},{opacity:1,transform:'translate(-50%,0)',offset:.14},{opacity:1,transform:'translate(-50%,0)',offset:.85},{opacity:0,transform:'translate(-50%,-10px)'}],2600,640);
+  dgA(w,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(30px) scale(.94)'}],380,1000,{easing:'ease-in'});
+  dgA(v,[{opacity:1},{opacity:0}],500,1180);
+  setTimeout(done,1700);setTimeout(()=>{t.remove();fl.forEach(f=>f.remove())},3400);
+}
+/** Открытие бокса: выходит в центр, три рывка, вспышка, крышка улетает, подарок поднимается. p — что выбрал сервер */
+function dailyOpen(v,w,p,done){
+  const nums=String(p.n),coin=t=>'<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="url(#dgd)"/><circle cx="50" cy="50" r="37" fill="'+(t?'#3a1784':'#d99a35')+'" stroke="#ffe7a0" stroke-width="3"/>'+(t?'<text x="50" y="66" text-anchor="middle" font-size="44" data-i=""></text>':'<text x="50" y="69" text-anchor="middle" font-family="Montserrat" font-weight="800" font-size="54" fill="#fff3c8">$</text>')+'</svg>';
+  const wheel=()=>{const at=a=>(50+40*Math.cos(a)).toFixed(1)+' '+(50+40*Math.sin(a)).toFixed(1);
+    return '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="url(#dgd)"/>'+[0,1,2,3,4,5,6,7].map(i=>'<path d="M50 50L'+at(i*Math.PI/4)+'A40 40 0 0 1 '+at((i+1)*Math.PI/4)+'z" fill="'+['#e8364f','#7a45e0','#e9b949','#2f9e6b'][i%4]+'"/>').join('')+'<circle cx="50" cy="50" r="19" fill="#1a0f30" stroke="url(#dgd)" stroke-width="4"/><text x="50" y="59.5" text-anchor="middle" font-family="Montserrat" font-weight="800" font-size="'+(nums.length>1?20:26)+'" fill="#ffd674">'+Number(p.n)+'</text><path d="M50 17L42 1h16z" fill="#fff6d2"/></svg>'};
+  const pic=p.type==='tok'?tokIco().firstChild:svgEl(p.type==='spin'?wheel():coin(p.type==='item'));
+  if(p.type==='item')pic.querySelector('[data-i]').textContent=p.icon||'🎁';
+  const name=p.type==='tok'?'+'+tkL(p.n):p.type==='spin'?hpN(p.n)+' Free Spin':p.type==='usd'?usdS(p.n):shE(p.name);
+  const sub=p.type==='spin'?TL('Бесплатные прокруты уже ждут на колесе и не сгорают','Your free spins are waiting on the wheel and never expire'):p.type==='item'?(p.auto?TL('Подарок записан в истории магазина','The gift is in your shop history'):TL('Подарок уже у команды Hunter Team. Напишем вам в бота, как только всё будет готово','The Hunter Team has your request. We will message you in the bot when it is ready')):p.type==='usd'?TL('Деньги уже на балансе в профиле','The money is already on the balance in your profile'):TL('Токены уже на вашем балансе','The tokens are already on your balance');
+  const go=el('button',{class:'btn',type:'button'},p.type==='spin'?TL('Крутить колесо','Spin the wheel'):p.type==='item'?TL('Отлично','Great'):TL('Забрать','Take it'));
+  const q=c=>el('div',{class:c}),ra=q('dg-ra'),ha=q('dg-ha'),ri=q('dg-ri'),fl=q('dg-fl'),bs=dgBox(false),sh=el('div',{class:'dg-sh'},bs),bx=el('div',{class:'dg-bx'},sh),pz=el('div',{class:'dg-p'},pic),lid=bs.querySelector('.lid');
+  const T1=el('i',{},TL('В боксе было','The box had')),T2=el('b',{'data-raw':'',class:name.length>14?'lg':''},name),T3=el('span',{},sub);
+  const st=el('div',{class:'dg-st'},ra,ha,ri,bx,pz,fl,el('div',{class:'dg-tx',role:'status'},T1,T2,T3),go),sc=el('div',{class:'dg-sc',role:'dialog','aria-modal':'true','aria-label':TL('Мистический бокс','Mystery Box')},st);
+  // Сцена нарисована под экран 390×844: на других телефонах — целиком, с учётом полей Telegram
+  const pv=n=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n))||0;let K=1,oy=0;
+  const fit=()=>{const a=pv('--fs-t'),b=pv('--fs-b');K=Math.min(innerWidth/390,(innerHeight-b)/830,1.25);oy=-b/2;st.style.transform='translateY('+oy+'px) scale('+K+')'};fit();addEventListener('resize',fit);
+  const from=w.querySelector('.dg-7 svg').getBoundingClientRect(),sx=(from.left+from.width/2-innerWidth/2)/K,sy=(from.top+from.height/2-innerHeight/2-oy)/K-(420-422);
+  document.body.append(sc);
+  const B=2350,eo='ease-out',tm=[],at=(ms,f)=>tm.push(setTimeout(f,ms));
+  const end=()=>{removeEventListener('resize',fit);tm.forEach(clearTimeout);const cl=()=>{sc.remove();done();if(p.type==='spin'&&p.wheel&&shopOn()){tab='shop';openWheel(p.wheel).catch(x=>{toast(x.message);render()})}};v.style.visibility='hidden';if(dgStill())cl();else{dgA(sc,[{opacity:1},{opacity:0}],350);setTimeout(cl,350)}};
+  go.onclick=()=>{go.disabled=true;end()};
+  if(dgStill()){lid.style.display='none';bx.style.transform='translateY(62px) scale(.92)';[ha,pz,T1,T2,T3,go].forEach(e=>e.style.opacity=1);dgBuzz('ok');return}
+  go.style.pointerEvents='none';
+  dgA(sc,[{backgroundColor:'#0b061600'},{backgroundColor:'#0b0616f2'}],500);dgA(w,[{opacity:1,transform:'none'},{opacity:0,transform:'scale(.93)'}],320);w.querySelector('.dg-7 svg').style.visibility='hidden';
+  // 1. Бокс выходит в центр
+  dgA(bx,[{transform:'translate('+sx+'px,'+sy+'px) scale('+from.width/240/K+')'},{transform:'none'}],480,0,{easing:'cubic-bezier(.3,1.2,.5,1)'});
+  dgA(ha,[{opacity:0,transform:'scale(.5)'},{opacity:.35,transform:'scale(.8)',offset:.3},{opacity:.6,transform:'scale(.9)',offset:.7},{opacity:1,transform:'scale(1.15)'}],B-400,400,{easing:'linear'});
+  // 2. Три рывка, каждый сильнее; крышка приподнимается
+  const S=[{transform:'none',offset:0}],L=[{transform:'none',offset:0}];
+  [[500,3,3,'light'],[1010,6,8,'medium'],[1500,10,14,'heavy']].forEach(([t,a,h,z])=>{S.push({transform:'none',offset:t/B});L.push({transform:'none',offset:t/B});
+    for(let i=0;i<6;i++)S.push({transform:'translateY('+(i%2?0:-h*.6)+'px) rotate('+(i%2?a:-a)*(1-i/8)+'deg)',offset:(t+45+i*52)/B});S.push({transform:'none',offset:(t+370)/B});
+    L.push({transform:'translateY(-'+h+'px) rotate('+h/3+'deg)',offset:(t+110)/B},{transform:'translateY(-'+h*.8+'px) rotate(-'+h/3+'deg)',offset:(t+230)/B},{transform:'none',offset:(t+350)/B});at(t+40,()=>dgBuzz('',z))});
+  S.push({transform:'none',offset:1950/B},{transform:'translateY(12px) scale(1.03,.96)',offset:2230/B},{transform:'translateY(-14px) scale(.98,1.03)',offset:1});
+  dgA(sh,S,B,0,{easing:'linear'});dgA(lid,L,B-140,0,{easing:'linear',fill:'none'});
+  // 3. Вспышка, крышка улетает. fill forwards: иначе первый кадр держался бы с самого начала
+  dgA(sh,[{transform:'translateY(-14px) scale(.98,1.03)'},{transform:'scale(1.04,.96)',offset:.4},{transform:'none'}],420,B,{fill:'forwards'});
+  dgA(lid,[{transform:'none',opacity:1},{transform:'translate(46px,-170px) rotate(95deg)',opacity:1,offset:.35},{transform:'translate(104px,-205px) rotate(200deg)',opacity:1,offset:.62},{transform:'translate(170px,60px) rotate(390deg)',opacity:0}],1250,B,{easing:'linear',fill:'forwards'});
+  dgA(fl,[{opacity:0},{opacity:.95,offset:.18},{opacity:0}],560,B-40,{easing:eo});dgA(ri,[{opacity:.9,transform:'scale(.2)'},{opacity:0,transform:'scale(3.4)'}],700,B,{easing:eo,fill:'none'});
+  dgA(ra,[{opacity:0},{opacity:1}],500,B);dgA(ra,[{transform:'rotate(0)'},{transform:'rotate(360deg)'}],26000,0,{iterations:Infinity,easing:'linear'});
+  dgA(bx,[{transform:'none'},{transform:'translateY(62px) scale(.92)'}],600,B+150,{fill:'forwards'});at(B,()=>dgBuzz('ok'));
+  // 4. Искры и токены
+  for(let i=0;i<44;i++){const t=i%4===0,z=t?20+Math.random()*16:5+Math.random()*8,an=-Math.PI/2+(Math.random()-.5)*2.5,g=130+Math.random()*250,dx=Math.cos(an)*g,dy=Math.sin(an)*g,D=1300+Math.random()*900,r=(Math.random()-.5)*900,f=el('div',{class:'dg-y'},t?tokIco().firstChild:null);
+    f.style.cssText='width:'+z+'px;height:'+z+'px'+(t?'':';border-radius:'+(i%3?'50%':'2px')+';background:'+['#ffd674','#c9a6ff','#fff6d2','#ff7fa8'][i%4]);if(t){f.firstChild.style.width=f.firstChild.style.height=z+'px'}
+    st.insertBefore(f,pz);const k=[];for(let u=0;u<=10;u++){const c=u/10;k.push({transform:'translate('+(195-z/2+dx*(1-(1-c)**2))+'px,'+(405+dy*(1-(1-c)**2.4)+430*c*c*c)+'px) rotate('+r*c+'deg)',opacity:u===0?0:c>.75?(1-c)*4:1,offset:c})}
+    dgA(f,k,D,B+Math.random()*160,{easing:'linear',fill:'none'}).onfinish=()=>f.remove()}
+  // 5. Подарок поднимается из бокса
+  dgA(pz,[{opacity:0,transform:'translateY(170px) scale(.1) rotate(-200deg)'},{opacity:1,transform:'translateY(60px) scale(.7) rotate(-80deg)',offset:.3},{opacity:1,transform:'translateY(-14px) scale(1.16) rotate(6deg)',offset:.75},{opacity:1,transform:'none'}],950,B+180,{easing:eo});
+  dgA(pic,[{transform:'none'},{transform:'translateY(-9px)'},{transform:'none'}],2800,B+1200,{iterations:Infinity,easing:'ease-in-out',fill:'none'});
+  dgA(T1,[{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],300,B+850);dgA(T2,[{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1.14)',offset:.6},{opacity:1,transform:'none'}],460,B+980);dgA(T3,[{opacity:0},{opacity:1}],350,B+1350);
+  dgA(go,[{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],350,B+1550);at(B+1700,()=>{go.style.pointerEvents=''});
+}
+function viewTasks(){
+  const d=me.daily;
+  if(!d)return soonView('Задания','tasks','Раздел в разработке','Скоро здесь появятся задания.');
+  dgDefs();const nx=d.done?d.n%7+1:0;
+  shell('Задания',[el('div',{class:'card',style:'display:grid;gap:14px;padding:18px 14px'},
+    el('div',{class:'dg-h'},el('h2',{},TL('Подарок за каждый день','A gift every day')),el('div',{class:'sm'},TL('Заходите 7 дней подряд: токенов всё больше, а в конце бокс','Come back 7 days in a row: more tokens each day and a box at the end'))),
+    ...dgDays(d),
+    d.done?el('div',{class:'dg-f'},el('b',{style:'color:var(--ok)'},TL('Сегодня подарок забрали ✓','Today’s gift is collected ✓')),el('div',{class:'sm',style:'margin-top:3px'},nx===7?TL('Завтра откроется мистический бокс','The Mystery Box opens tomorrow'):TL('Завтра — ','Tomorrow: ')+'+'+tkL(d.days[nx-1])))
+      :el('button',{class:'btn',type:'button',disabled:VIEW_AS?'':null,onclick:dailyGate},d.n===7?TL('Открыть бокс','Open the box'):TL('Забрать ','Collect ')+'+'+tkL(d.days[d.n-1])),
+    el('div',{class:'sm dg-f'},TL('Пропустите день — начнёте с первого. Новый день начинается в 00:00 по Киеву.','Miss a day and you start from day one. A new day starts at 00:00 Kyiv time.'))),
+    el('div',{class:'card sm',style:'text-align:center'},TL('Другие задания скоро появятся здесь.','More tasks are coming here soon.'))]);
+}
 /* «Сигнал» открывается сразу: ответы его запросов помним (HC) и рисуем из памяти, свежие берём параллельно и перерисовываем, только если что-то изменилось.
    Любое действие (не GET) память сбрасывает */
 const HC=new Map();let mutN=0,shownTab='',rSeq=0,rDone=0,HP=new Map();
@@ -1284,6 +1454,7 @@ async function render(){
   }catch(e){shell('Hunter AI',el('div',{class:'card err'},e.message))}
   if(rDone>n)return sigView?signalResult(sigView):render();   // этот раздел ответил позже, чем открыли следующий: возвращаем открытый
   rDone=n;
+  dailyCheck();
 }
 
 const stats4=s=>el('div',{class:'stats'},
@@ -3055,6 +3226,8 @@ function welcomeTeam(demo){
 /** Подсказка «Это ваш профиль» у кнопки «Профиль» в меню: один раз всем. Экран затемнён, пока не нажмут ✕, «Открыть» или саму кнопку */
 function profileHint(){
   if(me.profileHint||VIEW_AS||tab==='profile'||document.querySelector('.ph-hole,.tr-hole,.wt-ov,.wf'))return;
+  // Сначала подарок дня, подсказка — когда его окно закрыто
+  if(dailyWait()||document.querySelector('.dg')){clearTimeout(phTimer);phTimer=setTimeout(profileHint,1500);return}
   // Пока идёт заставка загрузки — ждём, подсказка появляется только после неё
   if(document.getElementById('splash')){clearTimeout(phTimer);phTimer=setTimeout(profileHint,700);return}
   const av=document.querySelectorAll('nav.tabs button')[TABS_ALL.findIndex(x=>x[0]==='profile')];if(!av)return;
@@ -3112,7 +3285,7 @@ function balBox(){
 }
 let balFlt='all';
 // Готовые тексты истории токенов по-английски (комментарии команды и названия товаров остаются как есть)
-const EN_H=[['Обмен $ на токены','Exchanged from $'],['Промокод','Promo code'],['Колесо фортуны · выигрыш','Wheel of Fortune · prize'],['Колесо фортуны · прокрут','Wheel of Fortune · spin'],['За друга','For a friend'],['Тренажёр: урок','Trainer: lesson'],['Отзыв с фото','Review with a photo'],['Отзыв','Review'],['Начисление за торговлю','Trading cashback'],['Выигрыш: ','Prize: '],['Регистрация на Pocket Option','Pocket Option registration'],['Бонус за первое пополнение','First deposit bonus'],['Первое пополнение','First deposit'],['Пополнение счёта','Deposit'],['Начисление от команды','From the team'],['Списание','Deduction'],[' · в обработке',' · processing'],[' · отклонён, токены возвращены',' · declined, tokens returned'],[' · отклонён',' · declined'],[' — на балансе',' — on your balance'],[' · прокрут',' · spin'],[' · выигрыш',' · prize']];
+const EN_H=[['Подарок за вход: день','Daily gift: day'],['Мистический бокс','Mystery Box'],['Обмен $ на токены','Exchanged from $'],['Промокод','Promo code'],['Колесо фортуны · выигрыш','Wheel of Fortune · prize'],['Колесо фортуны · прокрут','Wheel of Fortune · spin'],['За друга','For a friend'],['Тренажёр: урок','Trainer: lesson'],['Отзыв с фото','Review with a photo'],['Отзыв','Review'],['Начисление за торговлю','Trading cashback'],['Выигрыш: ','Prize: '],['Регистрация на Pocket Option','Pocket Option registration'],['Бонус за первое пополнение','First deposit bonus'],['Первое пополнение','First deposit'],['Пополнение счёта','Deposit'],['Начисление от команды','From the team'],['Списание','Deduction'],[' · в обработке',' · processing'],[' · отклонён, токены возвращены',' · declined, tokens returned'],[' · отклонён',' · declined'],[' — на балансе',' — on your balance'],[' · прокрут',' · spin'],[' · выигрыш',' · prize']];
 /** Полный баланс: $ и токены, вывод, обмен $ на токены, история */
 async function viewBalance(){
   const back=()=>el('button',{class:'back',type:'button',onclick:()=>go('profile')},'‹ В профиль');
@@ -3152,7 +3325,7 @@ async function viewBalance(){
   // История
   const ST={pending:[TL('на рассмотрении','under review'),'var(--warn)'],paid:[TL('выплачено','paid'),'var(--ok)'],rejected:[TL('отклонено','rejected'),'var(--bad)']};
   const all=[...d.hist.map(h=>({at:h.at,k:'usd',n:h.n,spin:h.spin,kind:h.kind,g:h.method==='points'?'r':'',
-      t:h.kind==='ref'?TL('За друга','For a friend')+(h.name?': '+h.name:''):h.kind==='win'?TL('Колесо фортуны','Wheel of Fortune'):h.method==='points'?TL('Обмен на токены','Exchanged for tokens'):TL('Вывод · ','Withdrawal · ')+(h.method==='usdt'?'USDT BEP20':'Pocket Option'),
+      t:h.kind==='ref'?TL('За друга','For a friend')+(h.name?': '+h.name:''):h.kind==='win'?(h.box?TL('Мистический бокс','Mystery Box'):TL('Колесо фортуны','Wheel of Fortune')):h.method==='points'?TL('Обмен на токены','Exchanged for tokens'):TL('Вывод · ','Withdrawal · ')+(h.method==='usdt'?'USDT BEP20':'Pocket Option'),
       st:h.kind==='pay'&&h.method!=='points'?ST[h.status]:null,why:h.reason})),
     ...(d.tok?d.tok.hist.map(h=>({at:h.at,k:'tok',n:h.n,t:shE(h.text),spin:h.spin,kind:h.kind,text:h.text})):[])].sort((a,b)=>new Date(b.at)-new Date(a.at));
   const hist=el('div',{class:'card',style:'display:grid;gap:0'}),hseg=d.tok?el('div',{class:'seg',style:'grid-template-columns:repeat(3,1fr)'}):null;
@@ -3162,7 +3335,7 @@ async function viewBalance(){
   const drawH=()=>{if(hseg)hseg.replaceChildren(...[['all',TL('Все','All')],['usd','$'],['tok',TL('Токены','Tokens')]].map(([k,t])=>el('button',{type:'button',class:k===balFlt?'on':'','aria-pressed':String(k===balFlt),onclick:()=>{balFlt=k;drawH()}},t)));
     const uo=!hseg||balFlt==='usd',l=wheelDays(all.filter(h=>!hseg||(balFlt==='all'?h.k==='tok'||!inTok.has(h.spin):h.k===balFlt))).slice(0,150);
     hist.replaceChildren(...(l.length?l.map(h=>{if(h.grp&&h.g!=='s')return monthRow(h,'rf-li',r=>el('span',{class:'wh-r'},r.n?tkB(r.n):null,r.usd?el('b',{style:'color:var(--fg)'},usdS(r.usd)):null));if(h.grp){const u=h.grp.every(x=>x.k==='usd');return wheelRow(h.grp,'rf-li',r=>el('span',{class:'wh-r'},u||(!r.net&&r.usd&&balFlt!=='tok')?null:tkB(r.net),r.usd&&(uo||balFlt!=='tok')?usB(r.usd):null),u)}const off=h.st&&h.st===ST.rejected;return el('div',{class:'rf-li'},el('span',{style:'min-width:0'},el('span',{'data-raw':''},h.t),el('span',{class:'sm',style:'display:block'},dmy(h.at)+(h.why?' · '+h.why:''))),
-      el('span',{style:'text-align:right;white-space:nowrap;flex:none'},el('b',{style:'display:inline-flex;align-items:center;gap:5px;color:'+(off?'var(--mut)':h.n<0?'var(--fg)':'var(--ok)')+(off?';text-decoration:line-through':'')},h.k==='usd'?(h.n>0?'+':'')+usdS(h.n):[tokIco(),(h.n>0?'+':'−')+hpN(Math.abs(h.n))]),
+      el('span',{style:'text-align:right;white-space:nowrap;flex:none'},el('b',{style:'display:inline-flex;align-items:center;gap:5px;color:'+(off?'var(--mut)':h.n<0?'var(--fg)':'var(--ok)')+(off?';text-decoration:line-through':'')},h.k==='usd'?(h.n>0?'+':'')+usdS(h.n):!h.n&&h.kind==='box'?'🎁':[tokIco(),(h.n>0?'+':'−')+hpN(Math.abs(h.n))]),
         h.st?el('div',{style:'font-size:11px;color:'+h.st[1]},h.st[0]):null))}):[el('div',{class:'sm',style:'text-align:center;padding:6px'},TL('Пока пусто.','Nothing here yet.'))]))};
   drawH();
   shell(TL('Баланс','Balance'),[
@@ -3171,7 +3344,7 @@ async function viewBalance(){
         el('div',{style:'font-size:12px;opacity:.8'},TL('Баланс $','Balance $')),
         el('div',{style:'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:4px'},el('b',{class:'rf-bal-sum'},usdS(bal)),
           el('div',{style:'display:flex;gap:8px;position:relative'},canEx?el('button',{class:'rf-bal-btn',type:'button',style:'background:#ffffff26;color:#fff',onclick:()=>jump('blEx')},TL('Обменять','Exchange')):null,el('button',{class:'rf-bal-btn',type:'button',onclick:()=>jump('blOut')},TL('Вывести','Withdraw'))))),
-      el('div',{class:'rf-bal-st'},...[[usdS(d.usd.earned),TL('за друзей','for friends')],[usdS(d.usd.won),TL('призы колеса','wheel prizes')],[usdS(d.usd.paid),TL('списано','spent')]].map(([v,l])=>el('div',{},el('b',{},v),el('span',{},l))))),
+      el('div',{class:'rf-bal-st'},...[[usdS(d.usd.earned),TL('за друзей','for friends')],[usdS(d.usd.won),TL('призы','prizes')],[usdS(d.usd.paid),TL('списано','spent')]].map(([v,l])=>el('div',{},el('b',{},v),el('span',{},l))))),
     d.tok?el('div',{class:'card row'},el('div',{style:'display:flex;align-items:center;gap:12px'},(t=>{const v=t.querySelector('svg');v.setAttribute('width','34');v.setAttribute('height','34');return t})(tokIco()),el('div',{},el('div',{class:'sm'},TL('Токены','Tokens')),el('b',{style:'font:800 22px var(--fd)'},hpN(d.tok.balance)))),
       el('button',{class:'btn o',type:'button',style:'width:auto',onclick:()=>go('shop')},TL('В магазин','To the shop'))):null,
     out,exch,
@@ -3336,6 +3509,7 @@ document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&
     ping();setInterval(ping,30000);document.addEventListener('visibilitychange',ping);
     if(window.__splash)window.__splash(100);
     setTimeout(warmProfile,600);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)dailyFresh()});
     if(goReview)reviewDialog(()=>{HT=null;render()},true);
   }catch(e){
     if(window.__splashHide)window.__splashHide();

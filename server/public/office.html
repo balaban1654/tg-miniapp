@@ -2121,8 +2121,8 @@ let shopTab='req',shopReqSt='new',shopPer=null,shopEdit=null;
 const hpF=n=>MONEY_F.format(Math.round(Number(n||0)));
 const plr=(n,a,b,c)=>{const m=Math.abs(n)%100,k=m%10;return m>10&&m<20?c:k===1?a:k>=2&&k<=4?b:c};
 async function viewShop(){
-  const body=shopTab==='settings'?await shopSettings():shopTab==='items'?await shopItems():shopTab==='rating'?await shopRating():shopTab==='promo'?await shopPromos():shopTab==='en'?await shopEnglish():await shopRequests();
-  const tabs=[['settings','Настройка'],['items','Продукты'],['req','Запросы',shopPend],['promo','Промокоды'],['rating','Рейтинг'],['en','English']];
+  const body=shopTab==='settings'?await shopSettings():shopTab==='items'?await shopItems():shopTab==='rating'?await shopRating():shopTab==='promo'?await shopPromos():shopTab==='daily'?await shopDaily():shopTab==='en'?await shopEnglish():await shopRequests();
+  const tabs=[['settings','Настройка'],['items','Продукты'],['req','Запросы',shopPend],['daily','Подарки за вход'],['promo','Промокоды'],['rating','Рейтинг'],['en','English']];
   const bar=el('div',{class:'lc-tabs',role:'tablist'},...tabs.map(([k,t,c])=>el('button',{type:'button',role:'tab','aria-selected':String(k===shopTab),class:'lc-tab'+(k===shopTab?' on':''),onclick:()=>{shopTab=k;shopEdit=null;render({soft:true})}},t,c?el('span',{class:'nbadge pulse tb'},String(c)):null)));
   return[el('div',{class:'head'},el('h2',{style:'font-size:20px'},'Магазин Hunter Points')),bar,...body];
 }
@@ -2304,6 +2304,44 @@ async function shopItems(){
   return[el('div',{class:'head'},el('div',{class:'mut sm'},'Порядок = порядок в Mini App. «Комиссии накопить» — сколько комиссии $ клиент принесёт, пока накопит цену: на первом доступном ранге; «i» или наведение — все ранги.'),el('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},items.some(x=>x.sold)?el('button',{class:'btn o s',type:'button',onclick:()=>resetSold(null)},'Сбросить «Куплено»'):null,el('button',{class:'btn s',type:'button',onclick:()=>{shopEdit='new';render({soft:true})}},'+ Добавить продукт'))),
     ed,el('div',{class:'shop-t'},table(['','Продукт',['Цена','n'],'Комиссии накопить','С ранга','Обработка','Статус',['Куплено','n'],''],rows,'Продуктов пока нет'))].filter(Boolean);
 }
+/* Подарки за вход: токены за дни 1–6 и мистический бокс на 7-й (сервер: points.ts, /points/daily) */
+async function shopDaily(){
+  const [d,items,s]=await Promise.all([api('/points/daily'),api('/points/items'),api('/points/settings')]);
+  const N=v=>Number(String(v).replace(',','.'))||0,F=(v,k=100)=>String(Math.round(v*k)/k).replace('.',',');
+  const goods=items.filter(x=>x.kind!=='wheel').flatMap(x=>x.opts&&x.opts.length?x.opts.map(o=>({id:x.id,label:o.label,val:o.price,t:x.icon+' '+x.name+' — '+o.label,auto:x.auto,off:!x.active})):[{id:x.id,label:'',val:x.price,t:x.icon+' '+x.name,auto:x.auto,off:!x.active}]);
+  const spinPrice=(items.find(x=>x.kind==='wheel'&&x.active)||{}).price||0;
+  const good=z=>goods.find(g=>g.id===z.item_id&&g.label===(z.label||''));
+  const on=el('input',{type:'checkbox',style:'width:18px;height:18px;margin:0'});on.checked=!!d.on;
+  const days=d.days.map((n,i)=>{const x=shopNum(n,{min:'1',step:'1',style:'width:80px','aria-label':'День '+(i+1)+', токенов'});x.addEventListener('input',()=>sum());return x});
+  const list=(d.prizes.length?d.prizes:[{type:'tok',n:5,p:100}]).map(z=>({...z})),box=el('tbody'),tot=el('div',{style:'display:flex;gap:12px;flex-wrap:wrap'}),week=el('div',{class:'mut sm'});
+  const val=z=>z.type==='tok'?N(z.n):z.type==='spin'?N(z.n)*spinPrice:z.type==='item'?(good(z)||{val:0}).val:0;
+  const card=(b,l,col)=>el('div',{style:'flex:1;min-width:190px;border:1px solid var(--line);border-radius:12px;padding:12px 14px'},el('b',{style:'display:block;font-size:18px'+(col?';color:'+col:'')},b),el('span',{class:'mut sm'},l));
+  const sum=()=>{const t=Math.round(list.reduce((a,z)=>a+N(z.p),0)*1000)/1000,ok=t===100,ev=list.reduce((a,z)=>a+N(z.p)*val(z),0)/100,u=list.reduce((a,z)=>a+(z.type==='usd'?N(z.p)*N(z.n):0),0)/100,dt=days.reduce((a,x)=>a+N(x.value),0),uT=u>0?' + $'+F(u,1000):'';
+    tot.replaceChildren(card(F(t,1000)+' %'+(ok?' ✓':''),ok?'Сумма вероятностей':t<100?'Не хватает '+F(100-t,1000)+' % до 100':'Лишние '+F(t-100,1000)+' %',ok?'var(--ok)':'var(--bad)'),card(F(ev)+' ток.'+uT,'В среднем отдаёт один бокс (Free Spin — по цене прокрута, товар — по цене в магазине)'),card(F(dt+ev)+' ток.'+uT,'Стоит один клиент за неделю, если заходит каждый день'));
+    week.textContent='За 6 дней клиент получает '+F(dt)+' ток.'};
+  const rows=()=>{box.replaceChildren(...list.map((z,i)=>{
+    const type=el('select',{style:'width:126px','aria-label':'Тип подарка'},...[['tok','Токены'],['spin','Free Spin'],['usd','Деньги $'],['item','Товар']].map(([v,t])=>el('option',{value:v},t)));type.value=z.type;
+    type.addEventListener('change',()=>{z.type=type.value;if(z.type==='item'){if(!good(z)&&goods[0]){z.item_id=goods[0].id;z.label=goods[0].label}}else if(!(N(z.n)>=1))z.n=1;if(z.type==='spin')z.n=Math.min(20,Math.round(N(z.n)));rows()});
+    const cell=el('td',{style:'white-space:nowrap'}),cost=()=>{cell.textContent=z.type==='usd'?'$'+F(N(z.n)):F(val(z))+' ток.'};let what;
+    if(z.type==='item'){what=el('select',{style:'width:260px','aria-label':'Товар'},...(good(z)?[]:[el('option',{value:'-1'},'Выберите товар')]),...goods.map((g,k)=>el('option',{value:k},g.t+(g.off?' (скрыт)':''))));what.value=String(goods.indexOf(good(z)));what.addEventListener('change',()=>{const g=goods[Number(what.value)];if(g){z.item_id=g.id;z.label=g.label;rows()}})}
+    else{const n=shopNum(z.n||'',{min:z.type==='usd'?'0.01':'1',step:z.type==='usd'?'0.01':'1',style:'width:90px','aria-label':'Сколько'});n.addEventListener('input',()=>{z.n=N(n.value);cost();sum()});what=el('span',{style:'display:inline-flex;gap:8px;align-items:center'},z.type==='usd'?'$':null,n,z.type==='tok'?'токенов':z.type==='spin'?'Free Spin':'на баланс')}
+    const p=shopNum(z.p??'',{min:'0.001',max:'100',step:'0.001',style:'width:98px','aria-label':'Вероятность, %'}),odd=el('td',{class:'mut sm',style:'white-space:nowrap'}),dO=()=>{const v=N(p.value);odd.textContent=v>0?'1 из '+F(100/v,10):'—'};p.addEventListener('input',()=>{z.p=p.value;dO();sum()});dO();cost();
+    return el('tr',{},el('td',{},type),el('td',{style:'text-align:left'},what),el('td',{style:'white-space:nowrap'},p,' %'),odd,cell,el('td',{class:'mut sm'},z.type==='item'&&good(z)&&!good(z).auto?'подтверждение':'автоматически'),
+      el('td',{},list.length>1?el('button',{type:'button',class:'btn o s',style:'color:var(--bad)',title:'Убрать подарок','aria-label':'Убрать подарок',onclick:()=>{list.splice(i,1);rows()}},'✕'):null))}));sum();add.disabled=list.length>=20};
+  const add=el('button',{class:'btn o s',type:'button',style:'justify-self:start',onclick:()=>{list.push({type:'tok',n:1,p:''});rows()}},'+ Подарок');rows();
+  const save=el('button',{class:'btn',type:'button',onclick:async()=>{save.disabled=true;try{await api('/points/daily',{method:'PUT',body:{on:on.checked,days:days.map(x=>x.value),prizes:list.map(z=>({type:z.type,item_id:z.item_id,label:z.label,n:z.n,p:N(z.p)}))}});toast('Сохранено');render({soft:true})}catch(x){toast(x.message);save.disabled=false}}},'Сохранить');
+  const t=d.stat;
+  return[
+    el('div',{style:'display:flex;gap:12px;flex-wrap:wrap'},card(hpF(t.today),'Клиентов забрали подарок сегодня'),card(hpF(t.tokens)+' ток.','Выдано за дни 1–6 в этом месяце · клиентов '+hpF(t.clients)),card(hpF(t.boxes),'Боксов открыто в этом месяце'+(t.boxes?': '+hpF(t.box_tok)+' ток., '+usdC(t.box_usd)+', Free Spin '+hpF(t.box_spins):''))),
+    el('div',{class:'card',style:'display:grid;gap:14px'},
+      el('label',{style:'display:flex;gap:10px;align-items:center;cursor:pointer'},on,el('b',{},'Подарки за вход включены')),
+      el('div',{class:'mut sm'},'Раз в день при входе в Mini App клиент видит окно и забирает токены. Дальше не пройти, пока не заберёт. Пропустил день — начинает с первого. Новый день — в 00:00 по Киеву. Только для зарегистрированных на Pocket Option'+(s.open?'.':'; пока магазин закрыт для клиентов — только команда.')),
+      el('h3',{style:'font-size:15px'},'Токены по дням'),el('div',{style:'display:flex;gap:12px;flex-wrap:wrap'},...days.map((x,i)=>shopField('День '+(i+1),x))),week),
+    el('div',{class:'card',style:'display:grid;gap:14px'},el('h3',{style:'font-size:15px'},'День 7: что в мистическом боксе'),
+      el('div',{class:'mut sm'},'Клиент видит только виды подарков, без процентов. Деньги копятся на его балансе, Free Spin — прокруты колеса, товар — из «Продуктов» (можно скрытый); если у товара «нужно подтверждение», запрос придёт в «Запросы».'),
+      el('div',{style:'overflow-x:auto'},el('table',{class:'wf-t'},el('thead',{},el('tr',{},...['Тип','Подарок','Вероятность','Выпадает','Стоимость','Выдача',''].map(x=>el('th',{},x)))),box)),add,tot),
+    el('div',{},save)];
+}
 async function shopRequests(){
   const[rows,pays]=await Promise.all([api('/points/orders?status='+shopReqSt),api('/referral/payouts?status='+shopReqSt),refreshShopPend()]);
   const ST={new:['ждёт ответа','p-warn'],done:['выполнен','p-ok'],rejected:['отклонён','p-bad']};
@@ -2345,7 +2383,7 @@ async function shopRequests(){
   const h=(t,n)=>el('h3',{style:'font-size:15px;display:flex;gap:8px;align-items:center'},t,n?el('span',{class:'nbadge pulse',style:'margin-left:0'},String(n)):null);
   return[flt,h('Выплаты $',shopPays),payT,...(exT?[h('Обмен $ на токены'),exT]:[]),h('Товары',shopPend-shopPays),table(['Дата','Клиент','Трейдер','Продукт',['Токенов','n'],'Статус','',''],rows.map(r=>[td(fmt(r.created_at)),
     el('td',{},el('button',{type:'button',class:'lnk',style:'background:none;border:0;color:var(--acc2);cursor:pointer;font:inherit;padding:0',onclick:()=>openLeadCard(Number(r.tg_id))},r.lead_name),r.username?el('div',{class:'mut sm'},'@'+r.username):null),
-    td(r.owner_name||'—'),td(r.title),r.spin_id?el('td',{class:'sm',style:'text-align:right;color:var(--acc2)'},'🎡 выигрыш'):td(hpF(r.price),'n'),el('td',{},el('span',{class:'pill '+ST[r.status][1]},ST[r.status][0])),act(r),del(r)]),shopReqSt==='new'?'Новых запросов нет':'Пусто')];
+    td(r.owner_name||'—'),td(r.title),r.spin_id?el('td',{class:'sm',style:'text-align:right;color:var(--acc2)'},r.box?'🎁 бокс':'🎡 выигрыш'):td(hpF(r.price),'n'),el('td',{},el('span',{class:'pill '+ST[r.status][1]},ST[r.status][0])),act(r),del(r)]),shopReqSt==='new'?'Новых запросов нет':'Пусто')];
 }
 // English: перевод текстов магазина (товары, описания, варианты, подписи на колесе, ранги) для клиентов с английским языком
 async function shopEnglish(){
@@ -2426,7 +2464,7 @@ async function shopClient(r,ranks){
     td(x.usd?usdC(x.usd):x.comm?'комиссия '+usdC(x.comm):'—','n'),
     td(x.unit==='pts'?sg(x.n):'','n'),td(x.unit==='tok'?sg(x.n):'','n'),td(rkN(x.rank))];
   // Одной строкой, нажатие раскрывает: прокруты колеса — за день; начисления за торговлю, пополнения, уроки тренажёра и обмены $ — за месяц
-  const grpK=x=>x.spin?'s'+dayK(x.at):x.kind==='comm'?'c'+dayK(x.at).slice(3):['ftd','ftdb','dep'].includes(x.kind)?'d'+dayK(x.at).slice(3):x.kind==='lesson'?'l'+dayK(x.at).slice(3):x.kind==='ref'?'r'+dayK(x.at).slice(3):'';
+  const grpK=x=>x.spin?'s'+dayK(x.at):x.kind==='comm'?'c'+dayK(x.at).slice(3):['ftd','ftdb','dep'].includes(x.kind)?'d'+dayK(x.at).slice(3):x.kind==='lesson'?'l'+dayK(x.at).slice(3):x.kind==='ref'?'r'+dayK(x.at).slice(3):x.kind==='day'?'e'+dayK(x.at).slice(3):'';
   const groups=[],byK=new Map();
   d.rows.forEach(x=>{const k=grpK(x);if(k&&byK.has(k)){byK.get(k).push(x);return}const g=[x];if(k)byK.set(k,g);groups.push(g)});
   const dm=v=>new Date(v).toLocaleDateString('ru-RU',{timeZone:'Europe/Kyiv',day:'numeric',month:'short'}),sumOf=(g,f)=>g.reduce((a,y)=>a+(f(y)||0),0);
@@ -2444,7 +2482,7 @@ async function shopClient(r,ranks){
       const list=g.map(y=>el('tr',{class:'sp-kid',hidden:''},...line(y))),pts=sumOf(g,y=>y.unit==='pts'&&y.n),tok=sumOf(g,y=>y.unit==='tok'&&y.n),usd=sumOf(g,y=>y.usd),cm=sumOf(g,y=>y.comm);
       const from=dm(g[g.length-1].at),to=dm(x.at);
       kids.set(rows.length,list);
-      rows.push([td(from===to?to:from+' – '+to),head(comm?'📈 Начисления за торговлю · '+hpF(n):money?'💵 Пополнения счёта · '+hpF(n):x.kind==='lesson'?'🎓 Тренажёр · '+hpF(n)+' '+plr(n,'урок','урока','уроков'):'🔄 Обмен $ на токены · '+hpF(n),g.some(y=>y.kind==='ftdb')?'вместе с бонусом за первое пополнение':'',list),
+      rows.push([td(from===to?to:from+' – '+to),head(comm?'📈 Начисления за торговлю · '+hpF(n):money?'💵 Пополнения счёта · '+hpF(n):x.kind==='lesson'?'🎓 Тренажёр · '+hpF(n)+' '+plr(n,'урок','урока','уроков'):x.kind==='day'?'🎁 Подарки за вход · '+hpF(n):'🔄 Обмен $ на токены · '+hpF(n),g.some(y=>y.kind==='ftdb')?'вместе с бонусом за первое пополнение':'',list),
         td(comm?'комиссия '+usdC(Math.round(cm*100)/100):money?usdC(Math.round(usd*100)/100):'—','n'),td(money?sg(pts):'','n'),td(money?'':tok?sg(tok):'0','n'),td(rkN(x.rank))]);
       continue;
     }

@@ -118,6 +118,7 @@ const ptsW = (n: number) => plural(n, 'поинт', 'поинта', 'поинт�
 
 /** unit: pts — поинты (ранг), tok — токены (магазин). usd — депозит, comm — комиссия (только для Office) */
 type Entry = { at: string; n: number; unit: 'pts' | 'tok'; text: string; kind: string; usd?: number; comm?: number; earn: boolean; spin?: number };
+const BOX = 'Мистический бокс';
 type Raw = { at: string; kind: string; amount?: number; n?: number; unit?: 'pts' | 'tok'; text?: string; spin?: number };
 /** Все начисления и траты по клиентам (одним проходом). tgIds = null — по всем клиентам */
 async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<string, Entry[]>> {
@@ -132,10 +133,10 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
     `SELECT tg_id::text AS tg, hp, kind, unit, comment, usd::float AS usd, created_at FROM points_adj
       WHERE ($1::text[] IS NULL OR tg_id::text = ANY($1)) AND (unit IS NOT NULL OR kind = 'ref')`, [ids])).rows;
   const ord = (await db.query(
-    `SELECT tg_id::text AS tg, title, price, status, answer, created_at, spin_id FROM points_orders
-      WHERE ($1::text[] IS NULL OR tg_id::text = ANY($1)) AND unit = 'tok'`, [ids])).rows;
+    `SELECT o.tg_id::text AS tg, o.title, o.price, o.status, o.answer, o.created_at, o.spin_id, w.box FROM points_orders o LEFT JOIN points_spins w ON w.id = o.spin_id
+      WHERE ($1::text[] IS NULL OR o.tg_id::text = ANY($1)) AND o.unit = 'tok'`, [ids])).rows;
   const spins = (await db.query(
-    `SELECT id, tg_id::text AS tg, title, price, tokens, spins, usd::float AS usd, created_at FROM points_spins
+    `SELECT id, tg_id::text AS tg, title, price, tokens, spins, usd::float AS usd, box, created_at FROM points_spins
       WHERE ($1::text[] IS NULL OR tg_id::text = ANY($1)) ORDER BY id`, [ids])).rows;
   const friends = (await db.query(
     `SELECT w.referrer_id::text AS tg, w.tokens, w.created_at, d.first_name FROM referral_rewards w JOIN leads d ON d.tg_id = w.tg_id
@@ -146,6 +147,8 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   const revs = (await db.query(
     `SELECT w.tg_id::text AS tg, w.tokens, w.photo, w.created_at FROM review_rewards w JOIN leads d ON d.tg_id = w.tg_id
       WHERE w.tokens > 0 AND ${LESSON_REG('d')} AND ($1::text[] IS NULL OR w.tg_id::text = ANY($1))`, [ids])).rows;
+  const days = (await db.query(
+    `SELECT tg_id::text AS tg, n, tokens, created_at FROM daily_claims WHERE tokens > 0 AND ($1::text[] IS NULL OR tg_id::text = ANY($1))`, [ids])).rows;
   const promos = (await db.query(
     `SELECT u.tg_id::text AS tg, u.tokens, u.created_at, split_part(p.code, '#', 1) AS code FROM promo_uses u JOIN promo_codes p ON p.id = u.code_id
       WHERE ($1::text[] IS NULL OR u.tg_id::text = ANY($1))`, [ids])).rows;
@@ -175,7 +178,15 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   for (const l of les) add(l.tg, { at: l.tok_at, kind: 'lesson', n: l.tokens, unit: 'tok', text: 'Тренажёр: урок ' + l.lesson });
   for (const w of revs) add(w.tg, { at: w.created_at, kind: 'review', n: w.tokens, unit: 'tok', text: w.photo ? 'Отзыв с фото' : 'Отзыв' });
   for (const p of promos) add(p.tg, { at: p.created_at, kind: 'promo', n: p.tokens, unit: 'tok', text: 'Промокод ' + p.code });
+  for (const x of days) add(x.tg, { at: x.created_at, kind: 'day', n: x.tokens, unit: 'tok', text: 'Подарок за вход: день ' + x.n });
   for (const w of spins) {
+    // Мистический бокс — не прокрут колеса: отдельной строкой (товар из бокса — ниже, из запроса). boxusd в «Балансе» уже есть строкой в $
+    if (w.box) {
+      if (w.tokens > 0) add(w.tg, { at: w.created_at, kind: 'box', n: w.tokens, unit: 'tok', text: BOX });
+      if (w.usd > 0) add(w.tg, { at: w.created_at, kind: 'boxusd', n: 0, unit: 'tok', text: `${BOX}: $${String(w.usd).replace('.', ',')} — на балансе` });
+      if (w.spins > 0) add(w.tg, { at: w.created_at, kind: 'box', n: 0, unit: 'tok', text: `${BOX}: +${w.spins} Free Spin` });
+      continue;
+    }
     if (w.usd > 0) add(w.tg, { spin: w.id, at: w.created_at, kind: 'win', n: 0, unit: 'tok', text: 'Выигрыш: $' + String(w.usd).replace('.', ',') + ' — на балансе' });
     if (w.spins > 0) add(w.tg, { spin: w.id, at: w.created_at, kind: 'win', n: 0, unit: 'tok', text: `Выигрыш: +${w.spins} Free Spin` });
     if (w.price > 0) add(w.tg, { spin: w.id, at: w.created_at, kind: 'buy', n: -w.price, unit: 'tok', text: w.title + ' · прокрут' });
@@ -186,7 +197,7 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   for (const o of ord) {
     // Товар, выигранный в колесе: токены не списываются и при отклонении не возвращаются
     if (o.spin_id) {
-      add(o.tg, { spin: o.spin_id, at: o.created_at, kind: 'win', n: 0, unit: 'tok', text: 'Выигрыш: ' + o.title + (o.status === 'new' ? ' · в обработке' : o.status === 'rejected' ? ' · отклонён' : '') + (o.answer ? ' — ' + o.answer : '') });
+      add(o.tg, { ...(o.box ? {} : { spin: o.spin_id }), at: o.created_at, kind: o.box ? 'box' : 'win', n: 0, unit: 'tok', text: (o.box ? BOX : 'Выигрыш') + ': ' + o.title + (o.status === 'new' ? ' · в обработке' : o.status === 'rejected' ? ' · отклонён' : '') + (o.answer ? ' — ' + o.answer : '') });
       continue;
     }
     const st = o.status === 'new' ? ' · в обработке' : o.status === 'rejected' ? ' · отклонён, токены возвращены' : '';
@@ -219,9 +230,9 @@ async function ledgers(tgIds: number[] | null, s: PointsSettings): Promise<Map<s
   }
   return out;
 }
-// Последние записи для истории клиента. В Mini App это одна строка: прокруты за день; торговля, пополнения, уроки и обмены — за месяц.
+// Последние записи для истории клиента. В Mini App это одна строка: прокруты за день; торговля, пополнения, уроки, обмены и подарки за вход — за месяц.
 // Поэтому считаем строки, а начатую группу отдаём целиком
-const GRP: Record<string, string> = { comm: 'c', ftd: 'd', ftdb: 'd', dep: 'd', lesson: 'l', ref: 'r' };
+const GRP: Record<string, string> = { comm: 'c', ftd: 'd', ftdb: 'd', dep: 'd', lesson: 'l', ref: 'r', day: 'e' };
 const lastOf = (list: Entry[], max: number): Entry[] => {
   const days = new Set<string>();
   const out: Entry[] = [];
@@ -265,7 +276,7 @@ async function wheelTotals() {
   const a = (await db.query(
     `SELECT count(*)::int AS "прокрутов", count(*) FILTER (WHERE w.free)::int AS "бесплатных", count(*) FILTER (WHERE w.bonus)::int AS "free_spin",
             count(DISTINCT w.tg_id)::int AS "клиентов", coalesce(sum(w.price), 0)::int AS "потрачено_ток", coalesce(sum(w.tokens), 0)::int AS "выиграно_ток", coalesce(sum(w.usd), 0)::float AS "выиграно_usd"
-       FROM points_spins w JOIN leads r ON r.tg_id = w.tg_id WHERE ${cl}`)).rows[0];
+       FROM points_spins w JOIN leads r ON r.tg_id = w.tg_id WHERE NOT w.box AND ${cl}`)).rows[0];
   console.log('Колесо, всего: ' + JSON.stringify(a));
   const g = (await db.query(
     `SELECT o.title, o.status, count(*)::int AS n, sum(o.price)::int AS tok FROM points_orders o JOIN leads r ON r.tg_id = o.tg_id WHERE ${cl} AND o.unit = 'tok' GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 20`)).rows;
@@ -308,7 +319,7 @@ async function wheelOf(tgId: number, id: number) {
   const role = (await db.query(`SELECT lead_role FROM leads WHERE tg_id = $1`, [tgId])).rows[0]?.lead_role;
   const wins = async (roles: string[] | null) => (await db.query(
     `SELECT w.id, CASE WHEN w.prize_type = 'usd' THEN regexp_replace(w.prize_name, '^Кешбэк ', '') ELSE w.prize_name END AS prize, CASE WHEN w.prize_type = 'usd' THEN '' ELSE w.prize_icon END AS icon, w.tokens AS n, w.spins, d.first_name AS name FROM points_spins w JOIN leads d ON d.tg_id = w.tg_id
-      WHERE w.prize_type <> 'none' AND ($1::text[] IS NULL OR coalesce(d.lead_role, 'lead') = ANY($1)) AND d.removed_at IS NULL AND d.banned_at IS NULL
+      WHERE w.prize_type <> 'none' AND NOT w.box AND ($1::text[] IS NULL OR coalesce(d.lead_role, 'lead') = ANY($1)) AND d.removed_at IS NULL AND d.banned_at IS NULL
       ORDER BY w.id DESC LIMIT 20`, [roles])).rows;
   let won = await wins(role === 'admin' ? null : ['lead']);
   if (!won.length && ['streamer', 'analyst'].includes(role)) won = await wins(['streamer', 'analyst']);
@@ -323,6 +334,36 @@ async function wheelOf(tgId: number, id: number) {
     prizes: z.map(({ type, icon, name, short, color, n, p }) => ({ type, icon, name, short, color, n, p })),
   };
 }
+/**
+ * Подарок за каждый день (29.12): 6 дней подряд — токены по нарастающей, на 7-й — мистический бокс. Пропустил день — с первого; после бокса — новая неделя.
+ * День — по Киеву. Кому: зарегистрированным на Pocket Option (LESSON_REG), пока магазин закрыт — только команде. Настройки — app_settings.daily_settings.
+ * Бокс — строка в points_spins с box: токены, $ и Free Spin попадают на балансы так же, как выигрыш колеса, товар — в «Запросы».
+ */
+type DailySettings = { on: boolean; days: number[]; prizes: Prize[] };
+const KDAY = `(now() AT TIME ZONE 'Europe/Kyiv')::date`;
+async function dailySettings(): Promise<DailySettings> {
+  const v = (await db.query(`SELECT value FROM app_settings WHERE key = 'daily_settings'`)).rows[0]?.value;
+  return v ? (JSON.parse(v) as DailySettings) : { on: false, days: [1, 2, 3, 4, 5, 6], prizes: [] };
+}
+const wheelId = async (): Promise<number> => (await db.query(`SELECT id FROM points_items WHERE kind = 'wheel' AND active ORDER BY sort, id LIMIT 1`)).rows[0]?.id ?? 0;
+/** Что показать клиенту сегодня: n — день серии, done — уже забрал. null — подарков нет (выключены, не зарегистрирован, магазин закрыт) */
+export async function dailyOf(tgId: number) {
+  const s = await dailySettings();
+  if (!s.on) return null;
+  const r = (await db.query(
+    `SELECT ${LESSON_REG('d')} AND d.banned_at IS NULL AND ($2 OR d.lead_role IN ('admin', 'streamer', 'analyst')) AS ok, ${KDAY}::text AS day, c.n, c.day = ${KDAY} AS done, c.day = ${KDAY} - 1 AS prev
+       FROM leads d LEFT JOIN LATERAL (SELECT n, day FROM daily_claims WHERE tg_id = d.tg_id ORDER BY day DESC LIMIT 1) c ON true WHERE d.tg_id = $1`, [tgId, (await pointsSettings()).open])).rows[0];
+  if (!r?.ok) return null;
+  return { day: r.day as string, days: s.days, n: r.done ? r.n as number : r.prev ? (r.n % 7) + 1 : 1, done: !!r.done, box: [...new Set(s.prizes.map((z) => z.type))] };
+}
+// Ответ на «Забрать» / «Открыть бокс» — по сохранённой строке: повторный запрос (не дошёл ответ) покажет тот же подарок
+async function dailyGift(tgId: number, day: string) {
+  const r = (await db.query(
+    `SELECT c.n, c.tokens, w.prize_type AS type, w.prize_name AS name, w.prize_icon AS icon, w.tokens AS tok, w.usd::float AS usd, w.spins, w.item_id, o.status = 'done' AS auto
+       FROM daily_claims c LEFT JOIN points_spins w ON w.id = c.spin_id LEFT JOIN points_orders o ON o.spin_id = w.id WHERE c.tg_id = $1 AND c.day = $2`, [tgId, day])).rows[0];
+  return { n: r.n, tokens: r.tokens, prize: r.type ? { type: r.type, name: r.name, icon: r.icon, n: r.tok || r.usd || r.spins, auto: !!r.auto, wheel: r.type === 'spin' ? r.item_id : 0 } : null, en: r.type === 'item' ? await shopEn() : undefined };
+}
+
 // Покупки, прокруты, обмен и вывод одного клиента — строго по очереди (общий замок с выводом $ в referral.ts)
 const spending = moneyLock;
 
@@ -385,7 +426,7 @@ export async function pointsOf(tgId: number) {
   const { pts, balance, rank } = sumUp(list, s);
   const items = (await db.query(`SELECT id, icon, name, descr, price, rank, opts, kind, free FROM points_items WHERE active ORDER BY sort, id`)).rows;
   const ref = s.refOn ? await refBalance(tgId) : 0;
-  const hist = lastOf(list.filter((x) => x.n !== 0 || x.kind === 'ret' || x.spin), 60).map(({ at, n, unit, text, kind, spin }) => ({ at, n, unit, text, kind, spin }));
+  const hist = lastOf(list.filter((x) => x.n !== 0 || x.kind === 'ret' || x.spin || x.kind.startsWith('box')), 60).map(({ at, n, unit, text, kind, spin }) => ({ at, n, unit, text, kind, spin }));
   return {
     en: await shopEn(), pts, balance, rank, reg: s.reg, ftd: s.ftd, items, history: hist,
     ranks: s.ranks.map(({ icon, name, from, mult, cash, perk }) => ({ icon, name, from, mult, cash, perk })),
@@ -485,6 +526,49 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
       return { i: k, auto: win.auto, bonus: bonusN - (bonus ? 1 : 0) + (win.type === 'spin' ? win.n : 0), balance: me.balance - price + (win.type === 'tok' ? win.n : 0), freeLeft: free ? FREE_MS : it.free ? await freeLeft(tgId) : 0 };
     } finally { spending.delete(tgId); }
   });
+  // Подарок за вход: день 1–6 — токены, 7-й — бокс, подарок выбирает сервер по вероятностям из Office
+  app.post('/daily/claim', { preHandler: auth }, async (req: any, reply) => {
+    const tgId = req.tg!.id;
+    if (spending.has(tgId)) return reply.code(409).send({ error: 'Подождите, предыдущая операция ещё идёт' });
+    spending.add(tgId);
+    try {
+      const d = await dailyOf(tgId);
+      if (!d) return reply.code(400).send({ error: 'Подарки за вход сейчас недоступны' });
+      if (d.done) return await dailyGift(tgId, d.day);
+      let win: PrizeView | null = null;
+      const wheel = await wheelId();
+      if (d.n === 7) {
+        // Скрыли колесо или удалили товар — этот подарок не разыгрываем, шансы остальных сохраняют пропорции
+        let z = (await wheelPrizes(await dailySettings())).filter((x) => x.type !== 'none' && (x.type !== 'spin' || wheel));
+        if (!z.length) z = [{ type: 'tok', p: 100, n: 5, color: '', short: '', item_id: 0, label: '', icon: '', name: `+5 ${tokW(5)}`, val: 5, auto: true }];
+        const w = z.map((x) => Math.round(x.p * 1000));
+        let r = randomInt(w.reduce((a, x) => a + x, 0)), k = 0;
+        while (r >= w[k]) r -= w[k++];
+        win = z[k];
+      }
+      const c = await db.connect();
+      try {
+        await c.query('BEGIN');
+        const row = await c.query(`INSERT INTO daily_claims (tg_id, day, n, tokens) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING n`, [tgId, d.day, d.n, d.n < 7 ? d.days[d.n - 1] : 0]);
+        if (win && row.rowCount) {
+          const sp = (await c.query(
+            `INSERT INTO points_spins (tg_id, item_id, price, title, prize_type, prize_name, prize_icon, tokens, usd, spins, box) VALUES ($1,$2,0,$3,$4,$5,$6,$7,$8,$9,true) RETURNING id`,
+            [tgId, win.type === 'spin' ? wheel : 0, BOX, win.type, win.name, win.icon, win.type === 'tok' ? win.n : 0, win.type === 'usd' ? win.n : 0, win.type === 'spin' ? win.n : 0])).rows[0].id;
+          await c.query(`UPDATE daily_claims SET spin_id = $3 WHERE tg_id = $1 AND day = $2`, [tgId, d.day, sp]);
+          if (win.type === 'item') await c.query(
+            `INSERT INTO points_orders (tg_id, item_key, item_id, title, price, status, done_at, unit, spin_id) VALUES ($1,$2,$3,$4,0,$5,$6,'tok',$7)`,
+            [tgId, 'item' + win.item_id, win.item_id, win.name, win.auto ? 'done' : 'new', win.auto ? new Date() : null, sp]);
+        }
+        await c.query('COMMIT');
+      } catch (e) {
+        await c.query('ROLLBACK');
+        throw e;
+      } finally {
+        c.release();
+      }
+      return await dailyGift(tgId, d.day);
+    } finally { spending.delete(tgId); }
+  });
   // Обмен реферального баланса на токены по курсу из настроек (весь баланс или часть)
   app.post('/points/exchange', { preHandler: auth }, async (req: any, reply) => {
     if (!(await allowed(req))) return reply.code(403).send({ error: 'Магазин пока недоступен' });
@@ -559,7 +643,7 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
     const b = await balanceOf(tgId);
     const en = (await db.query('SELECT lang, trader_id FROM leads WHERE tg_id = $1', [tgId])).rows[0];
     const rew = (await db.query(`SELECT w.lead_amount::float AS n, w.created_at AS at, d.first_name AS name FROM referral_rewards w JOIN leads d ON d.tg_id = w.tg_id WHERE w.referrer_id = $1 AND w.lead_amount > 0 ORDER BY w.created_at DESC LIMIT 200`, [tgId])).rows;
-    const win = (await db.query(`SELECT id AS spin, usd::float AS n, created_at AS at FROM points_spins WHERE tg_id = $1 AND usd > 0 ORDER BY id DESC LIMIT 200`, [tgId])).rows;
+    const win = (await db.query(`SELECT CASE WHEN box THEN NULL ELSE id END AS spin, box, usd::float AS n, created_at AS at FROM points_spins WHERE tg_id = $1 AND usd > 0 ORDER BY id DESC LIMIT 200`, [tgId])).rows;
     const pay = (await db.query(`SELECT amount::float AS n, created_at AS at, method, status, reject_reason AS reason FROM referral_payouts WHERE tg_id = $1 ORDER BY id DESC LIMIT 200`, [tgId])).rows;
     const s = await pointsSettings();
     const shop = await allowed(req);
@@ -576,7 +660,7 @@ export async function pointsRoutes(app: FastifyInstance, auth: any): Promise<voi
       ].sort((x, y) => new Date(y.at).getTime() - new Date(x.at).getTime()).slice(0, 200),
       tok: shop ? {
         balance: sumUp(list, s).balance, rate: s.refOn ? s.refRate : 0,
-        hist: lastOf(list.filter((x) => x.unit === 'tok' && (x.n !== 0 || x.spin)), 200).map(({ at, n, text, kind, spin }) => ({ at, n, text, kind, spin })),
+        hist: lastOf(list.filter((x) => x.unit === 'tok' && (x.n !== 0 || x.spin || x.kind === 'box')), 200).map(({ at, n, text, kind, spin }) => ({ at, n, text, kind, spin })),
       } : null,
     };
   });
@@ -670,6 +754,44 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     }
     await db.query(`INSERT INTO app_settings (key, value) VALUES ('points_wheel_small_1', $1) ON CONFLICT (key) DO NOTHING`, [String(n)]);
   }
+  // Разово: подарки мистического бокса для начала — владелец меняет их в «Магазин» → «Подарки за вход»
+  if (!(await db.query(`SELECT 1 FROM app_settings WHERE key = 'daily_settings'`)).rowCount) {
+    const its = (await db.query(`SELECT id, name, opts FROM points_items WHERE kind = 'item' ORDER BY id`)).rows;
+    const base = { n: 0, item_id: 0, label: '', color: '', short: '' };
+    const z: Prize[] = [[5, 24], [10, 7]].map(([n, p]) => ({ ...base, type: 'tok' as const, n, p }));
+    for (const [n, p] of [[1, 12], [2, 6], [3, 2]]) z.push({ ...base, type: 'spin', n, p });
+    for (const [n, p] of [[1, 1.5], [3, 0.4]]) z.push({ ...base, type: 'usd', n, p });
+    for (const [re, p] of [[/без паузы/i, 4], [/разбор/i, 1.1]] as [RegExp, number][]) {
+      const x = its.find((y: any) => re.test(y.name));
+      if (x) z.push({ ...base, type: 'item', item_id: x.id, label: x.opts?.[0]?.label ?? '', p });
+    }
+    z.unshift({ ...base, type: 'tok', n: 3, p: Math.round(100000 - z.reduce((a, x) => a + x.p * 1000, 0)) / 1000 });
+    await db.query(`INSERT INTO app_settings (key, value) VALUES ('daily_settings', $1) ON CONFLICT (key) DO NOTHING`, [JSON.stringify({ on: true, days: [1, 2, 3, 4, 5, 6], prizes: z })]);
+  }
+  {
+    const d = await dailySettings();
+    console.log(`Колесо, бокс за вход: ${d.on ? 'включён' : 'выключен'}, дни ${d.days.join('/')}, подарки: ` + (await wheelPrizes(d)).map((p) => `${p.name} ${p.p} %`).join(' · '));
+  }
+  // «Подарки за вход»: токены по дням и содержимое бокса + сколько уже забрали
+  const dailyInfo = async () => ({
+    ...(await dailySettings()),
+    stat: (await db.query(
+      `SELECT count(*) FILTER (WHERE c.day = ${KDAY})::int AS today, count(DISTINCT c.tg_id)::int AS clients, coalesce(sum(c.tokens), 0)::int AS tokens,
+              count(c.spin_id)::int AS boxes, coalesce(sum(w.tokens), 0)::int AS box_tok, coalesce(sum(w.usd), 0)::float AS box_usd, coalesce(sum(w.spins), 0)::int AS box_spins
+         FROM daily_claims c JOIN leads d ON d.tg_id = c.tg_id LEFT JOIN points_spins w ON w.id = c.spin_id
+        WHERE coalesce(d.lead_role, 'lead') = 'lead' AND date_trunc('month', c.day) = date_trunc('month', ${KDAY})`)).rows[0],
+  });
+  app.get('/points/daily', { preHandler: admin }, dailyInfo);
+  app.put('/points/daily', { preHandler: admin }, async (req, reply) => {
+    const b = (req.body ?? {}) as Record<string, any>;
+    const days = (Array.isArray(b.days) ? b.days : []).map((x: unknown) => Math.round(Number(x)));
+    if (days.length !== 6 || days.some((n: number) => !(n > 0 && n <= 1e6))) return reply.code(400).send({ error: 'Токены за каждый из 6 дней — от 1' });
+    const z = await prizesBody(b.prizes, true);
+    if (typeof z === 'string') return reply.code(400).send({ error: z });
+    if (z.some((x) => x.type === 'spin') && !(await wheelId())) return reply.code(400).send({ error: 'Free Spin крутят на колесе, а включённого колеса сейчас нет' });
+    await db.query(`INSERT INTO app_settings (key, value) VALUES ('daily_settings', $1) ON CONFLICT (key) DO UPDATE SET value = $1`, [JSON.stringify({ on: !!b.on, days, prizes: z })]);
+    return dailyInfo();
+  });
   await wheelTotals().catch((e) => console.log('Колесо: итоги не посчитаны', e));
 
   // Промокоды (вкладка «Промокоды»)
@@ -745,7 +867,7 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
   });
 
   app.get('/points/items', { preHandler: admin }, async () =>
-    (await db.query(`SELECT i.*, CASE WHEN i.kind = 'wheel' THEN (SELECT count(*)::int FROM points_spins w WHERE w.item_id = i.id AND (i.sold_from IS NULL OR w.created_at > i.sold_from)) ELSE (SELECT count(*)::int FROM points_orders o WHERE o.item_id = i.id AND o.status <> 'rejected' AND o.spin_id IS NULL AND (i.sold_from IS NULL OR o.created_at > i.sold_from)) END AS sold FROM points_items i ORDER BY i.sort, i.id`)).rows);
+    (await db.query(`SELECT i.*, CASE WHEN i.kind = 'wheel' THEN (SELECT count(*)::int FROM points_spins w WHERE w.item_id = i.id AND NOT w.box AND (i.sold_from IS NULL OR w.created_at > i.sold_from)) ELSE (SELECT count(*)::int FROM points_orders o WHERE o.item_id = i.id AND o.status <> 'rejected' AND o.spin_id IS NULL AND (i.sold_from IS NULL OR o.created_at > i.sold_from)) END AS sold FROM points_items i ORDER BY i.sort, i.id`)).rows);
   const itemBody = (b: Record<string, any>) => {
     // несколько цен: [{label, price, rank}] — от 2 вариантов; цена и ранг продукта = наименьшие из них
     let opts = (Array.isArray(b.opts) ? b.opts : []).slice(0, 10).map((o: any) => ({
@@ -757,14 +879,15 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     return { icon: h.str(b.icon, 8).trim() || '🎁', name: h.str(b.name, 80).trim(), descr: h.str(b.descr, 300).trim(), price, rank, auto: !!b.auto, active: b.active !== false, opts: JSON.stringify(opts) };
   };
   // Подарки колеса: проверяем и приводим к виду для базы; строка — ошибка
-  const prizesBody = async (v: unknown): Promise<Prize[] | string> => {
+  const prizesBody = async (v: unknown, box = false): Promise<Prize[] | string> => {
     const list = Array.isArray(v) ? v : [];
-    if (list.length < 4 || list.length > 16) return 'На колесе должно быть от 4 до 16 подарков';
+    if (box ? list.length < 1 || list.length > 20 : list.length < 4 || list.length > 16) return box ? 'В боксе должно быть от 1 до 20 подарков' : 'На колесе должно быть от 4 до 16 подарков';
     const its = new Map<number, any>((await db.query(`SELECT id, opts FROM points_items WHERE kind = 'item'`)).rows.map((x: any) => [x.id, x]));
     const out: Prize[] = [];
     for (const [i, z] of list.entries()) {
       const type = z?.type === 'item' ? 'item' : z?.type === 'tok' ? 'tok' : z?.type === 'usd' ? 'usd' : z?.type === 'spin' ? 'spin' : 'none';
       const p = Math.round(Number(z?.p) * 1000) / 1000, n = type === 'usd' ? r2(Number(z?.n) || 0) : Math.round(Number(z?.n) || 0), id = Number(z?.item_id) || 0;
+      if (box && type === 'none') return `Подарок ${i + 1}: бокс не бывает пустым — выберите подарок`;
       if (!(p > 0 && p <= 100)) return `Подарок ${i + 1}: вероятность — от 0,001 до 100 %`;
       if (type === 'tok' && !(n > 0 && n <= 1e6)) return `Подарок ${i + 1}: укажите, сколько токенов`;
       if (type === 'usd' && !(n > 0 && n <= 10000)) return `Подарок ${i + 1}: укажите сумму в $`;
@@ -776,7 +899,7 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
       out.push({ type, p, color: COLORS.includes(z?.color) ? z.color : '', short: type === 'item' ? h.str(z?.short, 24).trim() : '', n: type === 'tok' || type === 'usd' || type === 'spin' ? n : 0, item_id: type === 'item' ? id : 0, label });
     }
     // Прокруты выигрывают новые прокруты: больше 0,5 в среднем — колесо раздаёт слишком много
-    if (out.reduce((a, z) => a + (z.type === 'spin' ? z.p * z.n : 0), 0) > 50) return 'Слишком много Free Spin: в среднем за один прокрут должно выпадать не больше 0,5. Уменьшите шанс или количество';
+    if (!box && out.reduce((a, z) => a + (z.type === 'spin' ? z.p * z.n : 0), 0) > 50) return 'Слишком много Free Spin: в среднем за один прокрут должно выпадать не больше 0,5. Уменьшите шанс или количество';
     const sum = out.reduce((a, z) => a + Math.round(z.p * 1000), 0);
     return sum === 100000 ? out : `Сумма вероятностей должна быть 100 %, сейчас ${String(sum / 1000).replace('.', ',')} %`;
   };
@@ -826,6 +949,7 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     if ((await db.query(`SELECT 1 FROM points_orders WHERE item_id = $1`, [id])).rowCount) return reply.code(409).send({ error: 'Продукт уже покупали — его можно только скрыть' });
     if ((await db.query(`SELECT 1 FROM points_spins WHERE item_id = $1`, [id])).rowCount) return reply.code(409).send({ error: 'Колесо уже крутили — его можно только скрыть' });
     if ((await db.query(`SELECT 1 FROM points_items WHERE kind = 'wheel' AND prizes @> $1::jsonb`, [JSON.stringify([{ item_id: id }])])).rowCount) return reply.code(409).send({ error: 'Продукт — подарок в «Колесе фортуны». Сначала уберите его из колеса или просто скройте' });
+    if ((await dailySettings()).prizes.some((z) => z.type === 'item' && z.item_id === id)) return reply.code(409).send({ error: 'Продукт — подарок в мистическом боксе. Сначала уберите его из бокса или просто скройте' });
     await db.query(`DELETE FROM points_items WHERE id = $1`, [id]);
     return { ok: true };
   });
@@ -838,7 +962,7 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
   app.get<{ Querystring: { status?: string } }>('/points/orders', { preHandler: admin }, async (req) => {
     const st = ['new', 'done', 'rejected', 'all'].includes(String(req.query.status)) ? String(req.query.status) : 'new';
     return (await db.query(
-      `SELECT o.id, o.tg_id, ${name('d')} AS lead_name, d.username, d.trader_id, s.name AS owner_name, o.title, o.price, o.status, o.answer, o.spin_id,
+      `SELECT o.id, o.tg_id, ${name('d')} AS lead_name, d.username, d.trader_id, s.name AS owner_name, o.title, o.price, o.status, o.answer, o.spin_id, (SELECT w.box FROM points_spins w WHERE w.id = o.spin_id) AS box,
               o.created_at, o.done_at, b.name AS done_name, i.auto
          FROM points_orders o JOIN leads d ON d.tg_id = o.tg_id LEFT JOIN staff s ON s.id = d.owner_id LEFT JOIN staff b ON b.id = o.done_by
          LEFT JOIN points_items i ON i.id = o.item_id
@@ -868,12 +992,16 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     const answer = h.str(b.answer, 300).trim();
     if (action === 'rejected' && !answer) return reply.code(400).send({ error: 'Укажите причину: её увидит клиент' });
     const r = (await db.query(
-      `UPDATE points_orders SET status = $2, answer = nullif($3, ''), done_by = $4, done_at = now() WHERE id = $1 AND status = 'new' RETURNING tg_id, title, price, spin_id`,
+      `UPDATE points_orders SET status = $2, answer = nullif($3, ''), done_by = $4, done_at = now() WHERE id = $1 AND status = 'new' RETURNING tg_id, title, price, spin_id, (SELECT w.box FROM points_spins w WHERE w.id = points_orders.spin_id) AS box`,
       [Number(req.params.id), action, answer, me.id])).rows[0];
     if (!r) return reply.code(409).send({ error: 'Запрос уже обработан' });
     const en = (await db.query('SELECT lang FROM leads WHERE tg_id = $1', [r.tg_id])).rows[0]?.lang === 'en';
     if (en) r.title = toEn(String(r.title), await shopEn());
-    const text = r.spin_id
+    const text = r.box
+      ? action === 'done'
+        ? (en ? `🎁 Your Mystery Box prize «${r.title}» is ready.` : `🎁 Ваш подарок из мистического бокса готов: «${r.title}».`) + (answer ? '\n\n' + answer : '')
+        : en ? `Your Mystery Box prize «${r.title}» was rejected: ${answer}.` : `Подарок «${r.title}» из мистического бокса отклонён: ${answer}.`
+      : r.spin_id
       ? action === 'done'
         ? (en ? `🎁 Your Wheel of Fortune prize «${r.title}» is ready.` : `🎁 Ваш выигрыш в «Колесе фортуны» готов: «${r.title}».`) + (answer ? '\n\n' + answer : '')
         : en ? `Your Wheel of Fortune prize «${r.title}» was rejected: ${answer}.` : `Выигрыш «${r.title}» в «Колесе фортуны» отклонён: ${answer}.`

@@ -1,6 +1,6 @@
 import { fraudCheck } from './fraud.js';
 import { referralAppRoutes } from './referral.js';
-import { pointsRoutes, pointsOpen, lessonReg, reviewBonus, LESSON_TOK } from './points.js';
+import { pointsRoutes, pointsOpen, dailyOf, lessonReg, reviewBonus, LESSON_TOK } from './points.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHash, createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import { db, attachLead } from './db.js';
@@ -392,6 +392,8 @@ export async function appRoutes(app: FastifyInstance): Promise<void> {
       tier,
       pocketId: l.trader_id,
       points: await pointsOpen(),
+      // Подарок за каждый день: день серии и забрал ли сегодня (null — подарков нет)
+      daily: await dailyOf(u.id),
       widget: await widgetAllowed(u.id),
       manager: l.manager,
       managerTg: l.manager_tg ?? null,

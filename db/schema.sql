@@ -1560,3 +1560,10 @@ ALTER TABLE leads ADD COLUMN IF NOT EXISTS access_until TIMESTAMPTZ;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS access_warned_at TIMESTAMPTZ;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS access_ended_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS leads_access_until ON leads (access_until) WHERE access_until IS NOT NULL;
+
+-- Подарок за каждый день (29.12): забрали подарок дня. n — день серии 1–7, tokens — токены дней 1–6, spin_id — что выпало в мистическом боксе (строка points_spins с box)
+CREATE TABLE IF NOT EXISTS daily_claims (
+  tg_id BIGINT NOT NULL, day DATE NOT NULL, n INT NOT NULL, tokens INT NOT NULL DEFAULT 0, spin_id INT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (tg_id, day)
+);
+ALTER TABLE points_spins ADD COLUMN IF NOT EXISTS box BOOLEAN NOT NULL DEFAULT false;
