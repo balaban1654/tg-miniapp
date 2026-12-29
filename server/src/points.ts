@@ -270,6 +270,17 @@ const giftName = (name: string, label: string) => {
   const w = name.trim().split(/\s+/)[0].toLowerCase();
   return !label ? name : w && label.toLowerCase().includes(w) ? label : name + ' — ' + label;
 };
+/** Разово (решение владельца 29.12): после уменьшения кешбэка у части клиентов баланс токенов ушёл в минус — доначисляем до нуля, чтобы новые токены не уходили на погашение */
+async function tokensToZero(): Promise<void> {
+  const s = await pointsSettings();
+  const neg = [...(await ledgers(null, s))].map(([tg, list]) => ({ tg, n: sumUp(list, s).balance })).filter((x) => x.n < 0);
+  const r = await db.query(
+    `WITH m AS (INSERT INTO app_settings (key, value) VALUES ('tokens_to_zero_1', now()::text) ON CONFLICT (key) DO NOTHING RETURNING 1)
+     INSERT INTO points_adj (tg_id, hp, kind, unit) SELECT x.tg::bigint, x.n, 'manual', 'tok' FROM unnest($1::text[], $2::int[]) AS x(tg, n) WHERE EXISTS (SELECT 1 FROM m) RETURNING hp`,
+    [neg.map((x) => x.tg), neg.map((x) => Math.ceil(-x.n))]);
+  if (r.rowCount) console.log(`Колесо, минус токенов убран: клиентов ${r.rowCount}, начислено ${r.rows.reduce((a: number, x: any) => a + x.hp, 0)} (по каждому: ${r.rows.map((x: any) => x.hp).join(', ')})`);
+  console.log(`Колесо, баланс токенов ниже нуля сейчас: ${[...(await ledgers(null, s)).values()].filter((l) => sumUp(l, s).balance < 0).length}`);
+}
 /** Итоги колеса и токенов клиентов (без команды и тестовых) — в лог запуска, строки «Колесо…»: куда уходят деньги */
 async function wheelTotals() {
   const cl = `r.lead_role = 'lead' AND NOT EXISTS (SELECT 1 FROM staff st WHERE lower(ltrim(st.tg_username, '@')) = lower(r.username))`;
@@ -794,6 +805,7 @@ export async function pointsOfficeRoutes(app: FastifyInstance, h: { need: Need; 
     await db.query(`INSERT INTO app_settings (key, value) VALUES ('daily_settings', $1) ON CONFLICT (key) DO UPDATE SET value = $1`, [JSON.stringify({ on: !!b.on, days, prizes: z })]);
     return dailyInfo();
   });
+  await tokensToZero().catch((e) => console.log('Колесо: минус токенов не убран', e));
   await wheelTotals().catch((e) => console.log('Колесо: итоги не посчитаны', e));
 
   // Промокоды (вкладка «Промокоды»)
