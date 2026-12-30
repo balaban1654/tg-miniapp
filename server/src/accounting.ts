@@ -1280,6 +1280,17 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     return { period, rows, expenses };
   });
 
+  /** Принятые бонусы за додепы по градациям — для текста отчёта о зарплате */
+  const depItemsOf = async (id: number, period: string, plan: KpiPlan) =>
+    ((await db.query(`SELECT tier, amount::float AS amount, count(*)::int AS n FROM dep_bonus_requests WHERE staff_id = $1 AND period = $2 AND status = 'approved' GROUP BY tier, amount ORDER BY tier`, [id, period])).rows as { tier: number; amount: number; n: number }[]).map((r) => ({ ...r, name: plan.depTiers[r.tier - 1]?.name ?? '', from: plan.depTiers[r.tier - 1]?.from ?? 0 }));
+  // Стримеру — подробный расчёт его зарплаты («Мой дашборд» → «Подробнее»). Скрытые комментарии к премиям и штрафам не отдаём
+  app.get<{ Querystring: { period?: string } }>('/my/pay-report', { preHandler: stream }, async (req) => {
+    const me = req.staff!;
+    const period = PERIOD.test(String(req.query.period)) ? String(req.query.period) : await currentPeriod();
+    const plan = await planFor(period);
+    const adjustments = (await db.query(`SELECT kind, amount::float AS amount, CASE WHEN visible THEN comment END AS comment FROM staff_adjustments WHERE staff_id = $1 AND period = $2 ORDER BY id`, [me.id, period])).rows;
+    return { plan, period, staff: { id: me.id, name: me.name }, kpi: withTeam(await kpiFor(me.id, period, plan), await teamPayFor(me, period, plan)), adjustments, depItems: await depItemsOf(me.id, period, plan) };
+  });
   app.get<{ Params: { id: string }; Querystring: { period?: string } }>('/kpi/:id', { preHandler: admin }, async (req, reply) => {
     const period = PERIOD.test(String(req.query.period)) ? String(req.query.period) : await currentPeriod();
     const plan = await planFor(period);
@@ -1288,8 +1299,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     if (!s) return reply.code(404).send({ error: 'Сотрудник не найден' });
     const adj = (await db.query(`SELECT a.id, a.kind, a.amount::float AS amount, a.comment, a.created_at, c.name AS by FROM staff_adjustments a LEFT JOIN staff c ON c.id = a.created_by WHERE a.staff_id = $1 AND a.period = $2 ORDER BY a.id`, [id, period])).rows;
     const pay = (await db.query(`SELECT id, kind, amount::float AS amount, note, created_at FROM staff_payouts WHERE staff_id = $1 AND period = $2 ORDER BY id`, [id, period])).rows;
-    // Принятые бонусы за додепы по градациям — для текста отчёта стримеру
-    const depItems = ((await db.query(`SELECT tier, amount::float AS amount, count(*)::int AS n FROM dep_bonus_requests WHERE staff_id = $1 AND period = $2 AND status = 'approved' GROUP BY tier, amount ORDER BY tier`, [id, period])).rows as { tier: number; amount: number; n: number }[]).map((r) => ({ ...r, name: plan.depTiers[r.tier - 1]?.name ?? '', from: plan.depTiers[r.tier - 1]?.from ?? 0 }));
+    const depItems = await depItemsOf(id, period, plan);
     return { plan, period, staff: s, kpi: withTeam(await kpiFor(id, period, plan), await teamPayFor(s, period, plan)), adjustments: adj, payouts: pay, depItems };
   });
 

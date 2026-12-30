@@ -2881,7 +2881,7 @@ function smSalary(d){
   if(a&&a.request)adv=el('div',{class:'sm-adv'},el('div',{class:'tx'},el('b',{},a.request.status==='paid'?'Аванс '+usd0(a.request.amount)+' выплачен.':'Аванс '+usd0(a.request.amount)+' запрошен.'),a.request.status==='paid'?' Получить можно один раз в месяц.':' Ждёт выплаты.'),el('button',{class:'btn',type:'button',disabled:''},'Запросить аванс'));
   else if(a)adv=el('div',{class:'sm-adv'+(a.can?'':' off')},el('div',{class:'tx'},a.can?el('b',{},'Аванс '+usd0(a.amount)+' доступен. '):null,a.can?(a.byRules?'Условия выполнены: '+a.needH+' ч и '+a.needF+' FTD. ':'По минимальным ставкам уже накопилось '+usd0(s.totalMin)+'. ')+'Получить можно один раз в месяц.':advLeftText(a,s.totalMin)+' Получить можно один раз в месяц.'),
     el('button',{class:'btn',type:'button',disabled:a.can?null:'',onclick:async e=>{const bt=e.currentTarget;bt.disabled=true;try{await api('/advance/request',{method:'POST'});toast('Аванс запрошен');render({soft:true})}catch(x){toast(x.message);bt.disabled=false}}},'Запросить аванс'));
-  return el('div',{class:'card sm-pay'},el('div',{class:'dx-lbl'},'Моя зарплата за месяц'),
+  return el('div',{class:'card sm-pay'},el('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:10px'},el('div',{class:'dx-lbl'},'Моя зарплата за месяц'),el('button',{class:'btn o s',type:'button',title:'Как посчитана зарплата: что за что начислено',onclick:()=>payMineDialog(d.month.period)},'Подробнее')),
     el('div',{style:'margin-top:8px'},el('div',{class:'big2'},pr(pay[0],pay[1])),el('div',{class:'cap'},'К выплате: план не выполнен / выполнен')),
     el('div',{class:'cols'},
       el('div',{class:'col2'},el('div',{class:'h'},'База'),row('Ставка ('+s.shifts+' смен)',el('b',{},pr(s.base[0],s.base[1]))),row('Лиды ('+s.leadsN+')',el('b',{},pr(s.leads[0],s.leads[1]))),s.smallN?row('FTD < $'+s.ftdMin+' ('+s.smallN+')',el('span',{class:'mut sm',title:'Депозиты клиента ещё меньше $'+s.ftdMin+': в количество FTD уже вошёл, оплата за лида — когда он додепнёт'},'ждут додепа')):null,el('div',{class:'h'},'Бонусы'),row('FTD (суммы больше)',el('b',{},sg(s.ftdBonus))),row('Дневной ('+d.plan.dayCount+' FTD)',el('b',{},sg(s.dayBonus))),row('Недельный ('+(d.plan.weekCount||10)+' FTD)',el('b',{},sg(s.weekBonus||0))),row('Месячный ('+(d.plan.monthCount||30)+' FTD)',el('b',{},sg(s.monthBonus||0))),row('Додепы (градации)',el('b',{},sg(s.depBonus||0))),s.adapt?el('div',{class:'dx-row',title:adaptTitle},el('span',{title:adaptLabel(s.adapt)},'Адаптация '+s.adapt.since+'–'+(s.adapt.until||'…')),el('b',{},sg(s.adapt.pay))):null,row('Премии',el('b',{},sg(s.bonus-(s.refBonus||0)-(s.adapt?s.adapt.pay:0)))),row('Рефералы'+(s.refN?' ('+s.refN+')':''),el('b',{},sg(s.refBonus||0)))),
@@ -5216,7 +5216,7 @@ function payReportText(d,withNotes){
     if(no.length)o.push('Не набраны: '+no.join(', ')+'. Считаются FTD от '+m(plan.day.min));
   }
   if(k.team&&k.team.accrued){if(o[o.length-1])o.push('');o.push('💼 СТАВКА: '+m(k.team.accrued))}
-  const note=a=>withNotes&&a.comment?' — '+a.comment.replace(/\s+/g,' ').trim():'';
+  const note=a=>withNotes&&a.comment?' — '+a.comment.replace(/\s+/g,' ').trim():' — '+(a.kind==='bonus'?'премия':'штраф')+' от руководителя';
   const bon=d.adjustments.filter(a=>a.kind==='bonus'),pen=d.adjustments.filter(a=>a.kind!=='bonus');
   if(bon.length)o.push('','🎁 ПРЕМИИ: '+m(k.adjBonus),...bon.map(a=>'• '+m(a.amount)+note(a)));
   if(pen.length)o.push('','⚠️ ШТРАФЫ: '+m(-k.adjPenalty),...pen.map(a=>'• '+m(-a.amount)+note(a)));
@@ -5245,6 +5245,28 @@ function payReportDialog(d){
     el('div',{class:'mut sm'},'Текст можно поправить перед копированием.'),
     el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),copy)));
   document.body.append(ov);
+}
+/** Стример: тот же расчёт своей зарплаты, блоками; можно скопировать */
+async function payMineDialog(period){
+  document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
+  const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true','aria-label':'Как посчитана зарплата'});
+  const close=()=>{ov.remove();document.removeEventListener('keydown',onKey)};
+  const onKey=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',onKey);
+  ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});
+  const body=el('div',{style:'display:grid;gap:10px'},el('div',{class:'mut'},'Загрузка…'));
+  const foot=el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn',type:'button',onclick:close},'Понятно'));
+  ov.append(el('div',{class:'lc',style:'width:min(560px,100%)'},
+    el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Как посчитана зарплата'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),body,foot));
+  document.body.append(ov);
+  let d;try{d=await api('/my/pay-report?period='+encodeURIComponent(period))}catch(x){body.replaceChildren(el('div',{class:'err'},x.message));return}
+  const text=payReportText(d,true),parts=text.split('\n\n').map(p=>p.split('\n'));
+  // Заголовок блока «🕒 СМЕНЫ: $184»: слева название, справа сумма
+  const head=l=>{const i=l.lastIndexOf(': ');return i<0?el('b',{},l):el('div',{style:'display:flex;justify-content:space-between;gap:12px;font-weight:700'},el('span',{},l.slice(0,i)),el('span',{style:'white-space:nowrap'},l.slice(i+2)))};
+  body.replaceChildren(el('div',{class:'mut sm'},perLabel(d.period)+(d.period===kyivToday().slice(0,7)?' · предварительно: месяц ещё идёт':'')),
+    ...parts.slice(1).map((p,i,a)=>i===a.length-1
+      ?el('div',{style:'display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px'},...p.map(head))
+      :el('div',{class:'stepc',style:'display:grid;grid-template-columns:minmax(0,1fr);gap:4px'},head(p[0]),...p.slice(1).map(l=>el('div',{class:'mut sm',style:'line-height:1.45;overflow-wrap:anywhere'},l)))));
+  foot.prepend(el('button',{class:'btn o',type:'button',onclick:async()=>{try{await navigator.clipboard.writeText(text);toast('Скопировано')}catch{toast('Не удалось скопировать')}}},'Скопировать'));
 }
 async function accDetail(box,id){
   const d=await api('/kpi/'+id+'?period='+accState.period);
