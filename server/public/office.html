@@ -2873,7 +2873,7 @@ function smAdapt(a){
 function smSalary(d){
   if(d.adapt)return smAdapt(d.adapt);
   const s=d.salary,tot=i=>s.base[i]+s.leads[i]+s.ftdBonus+s.dayBonus+(s.weekBonus||0)+(s.monthBonus||0)+(s.depBonus||0)+s.bonus-s.penalty,pay=[Math.max(0,tot(0)-s.paid),Math.max(0,tot(1)-s.paid)]; // выплатили больше начисленного — это не долг стримера, «к выплате» не уходит в минус
-  const pr=(a,b)=>el('span',{},el('span',{class:'dx-dm'},usd0(a)),el('span',{class:'dx-sl'},'/'),el('span',{},usd0(b)));
+  const pr=(a,b)=>s.fullRate?el('span',{},el('span',{},usd0(b))):el('span',{},el('span',{class:'dx-dm'},usd0(a)),el('span',{class:'dx-sl'},'/'),el('span',{},usd0(b)));
   const row=(a,v)=>el('div',{class:'dx-row'},el('span',{},a),v);
   const sg=n=>n?sgn0(n):'$0';
   let adv;
@@ -2882,10 +2882,10 @@ function smSalary(d){
   else if(a)adv=el('div',{class:'sm-adv'+(a.can?'':' off')},el('div',{class:'tx'},a.can?el('b',{},'Аванс '+usd0(a.amount)+' доступен. '):null,a.can?(a.byRules?'Условия выполнены: '+a.needH+' ч и '+a.needF+' FTD. ':'По минимальным ставкам уже накопилось '+usd0(s.totalMin)+'. ')+'Получить можно один раз в месяц.':advLeftText(a,s.totalMin)+' Получить можно один раз в месяц.'),
     el('button',{class:'btn',type:'button',disabled:a.can?null:'',onclick:async e=>{const bt=e.currentTarget;bt.disabled=true;try{await api('/advance/request',{method:'POST'});toast('Аванс запрошен');render({soft:true})}catch(x){toast(x.message);bt.disabled=false}}},'Запросить аванс'));
   return el('div',{class:'card sm-pay'},el('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:10px'},el('div',{class:'dx-lbl'},'Моя зарплата за месяц'),el('button',{class:'btn o s',type:'button',title:'Как посчитана зарплата: что за что начислено',onclick:()=>payMineDialog(d.month.period)},'Подробнее')),
-    el('div',{style:'margin-top:8px'},el('div',{class:'big2'},pr(pay[0],pay[1])),el('div',{class:'cap'},'К выплате: план не выполнен / выполнен')),
+    el('div',{style:'margin-top:8px'},el('div',{class:'big2'},pr(pay[0],pay[1])),el('div',{class:'cap'},s.fullRate?'К выплате · месяц с адаптацией: полные ставки':'К выплате: план не выполнен / выполнен')),
     el('div',{class:'cols'},
       el('div',{class:'col2'},el('div',{class:'h'},'База'),row('Ставка ('+s.shifts+' смен)',el('b',{},pr(s.base[0],s.base[1]))),row('Лиды ('+s.leadsN+')',el('b',{},pr(s.leads[0],s.leads[1]))),s.smallN?row('FTD < $'+s.ftdMin+' ('+s.smallN+')',el('span',{class:'mut sm',title:'Депозиты клиента ещё меньше $'+s.ftdMin+': в количество FTD уже вошёл, оплата за лида — когда он додепнёт'},'ждут додепа')):null,el('div',{class:'h'},'Бонусы'),row('FTD (суммы больше)',el('b',{},sg(s.ftdBonus))),row('Дневной ('+d.plan.dayCount+' FTD)',el('b',{},sg(s.dayBonus))),row('Недельный ('+(d.plan.weekCount||10)+' FTD)',el('b',{},sg(s.weekBonus||0))),row('Месячный ('+(d.plan.monthCount||30)+' FTD)',el('b',{},sg(s.monthBonus||0))),row('Додепы (градации)',el('b',{},sg(s.depBonus||0))),s.adapt?el('div',{class:'dx-row',title:adaptTitle},el('span',{title:adaptLabel(s.adapt)},'Адаптация '+s.adapt.since+'–'+(s.adapt.until||'…')),el('b',{},sg(s.adapt.pay))):null,row('Премии',el('b',{},sg(s.bonus-(s.refBonus||0)-(s.adapt?s.adapt.pay:0)))),row('Рефералы'+(s.refN?' ('+s.refN+')':''),el('b',{},sg(s.refBonus||0)))),
-      el('div',{class:'col2'},el('div',{class:'h'},'Итого начислено'),row('По минимальным',el('b',{},usd0(tot(0)))),row('По полным',el('b',{},usd0(tot(1)))),el('div',{class:'h push'},'Удержания'),row('Штрафы',el('b',{class:s.penalty?'dx-neg':''},s.penalty?sgn0(-s.penalty):'$0')),row('Выплачено (аванс)',el('b',{},s.paid?sgn0(-s.paid):'$0')))),
+      el('div',{class:'col2'},el('div',{class:'h'},'Итого начислено'),s.fullRate?null:row('По минимальным',el('b',{},usd0(tot(0)))),row('По полным',el('b',{},usd0(tot(1)))),el('div',{class:'h push'},'Удержания'),row('Штрафы',el('b',{class:s.penalty?'dx-neg':''},s.penalty?sgn0(-s.penalty):'$0')),row('Выплачено (аванс)',el('b',{},s.paid?sgn0(-s.paid):'$0')))),
     adv);
 }
 function smTasks(d){
@@ -4803,8 +4803,8 @@ async function kpiCardBlock(){
     pbRow('План по лидам (FTD)',k.ftdCount+' из '+planLeads,planLeads?k.ftdCount/planLeads*100:100,k.leadsDone),
     pbRow('Сегодня зачтено '+hmin(today)+' из '+plan.shiftH+' ч',toWhole?'ещё '+toWhole+' мин до целой смены':'смена закрыта',today/shiftMin*100,!toWhole),
     el('div',{class:'two-sums'},
-      el('div',{class:'sumbox'},el('span',{class:'sm mut'},'По полным ставкам'),el('span',{class:'v ok2'},usd2(k.fullTotal)),el('span',{class:'sm mut'},'если выполнишь оба плана')),
-      el('div',{class:'sumbox'},el('span',{class:'sm mut'},'По минимальным ставкам'),el('span',{class:'v'},usd2(k.minTotal)),el('span',{class:'sm mut'},'если планы не выполнены'))),
+      el('div',{class:'sumbox'},el('span',{class:'sm mut'},'По полным ставкам'),el('span',{class:'v ok2'},usd2(k.fullTotal)),el('span',{class:'sm mut'},k.fullRate?'месяц с адаптацией: без условий':'если выполнишь оба плана')),
+      k.fullRate?null:el('div',{class:'sumbox'},el('span',{class:'sm mut'},'По минимальным ставкам'),el('span',{class:'v'},usd2(k.minTotal)),el('span',{class:'sm mut'},'если планы не выполнены'))),
     el('div',{class:'sm mut'},'В суммы входят бонусы за FTD ('+usd2(k.ftdBonus)+'), дневные бонусы ('+usd2(k.dayBonus)+'), недельные ('+usd2(k.weekBonus||0)+'), месячный ('+usd2(k.monthBonus||0)+'), бонусы за додепы ('+usd2(k.depBonus||0)+'), доп. бонусы ('+usd2(k.adjBonus)+') и штрафы (−'+usd2(k.adjPenalty).replace('$','$')+').'),
     advNode);
 }
@@ -5190,9 +5190,11 @@ function payReportText(d,withNotes){
     // Смены: выполнен ли план, какая ставка из-за этого и как посчитано
     const hDone=k.hoursDone??k.shiftsDone,payMin=k.payMin??Math.min(k.hoursMin,k.planMin),ratePlan=k.ratePlanMin??k.planMin,needF=k.needFtd??plan.baseMinFtd,needL=k.needFtdLow??plan.baseLowMinFtd;
     o.push('🕒 СМЕНЫ: '+m(k.act.base),hmin(k.hoursMin)+' из '+fmtH(k.planMin)+' ч'+(k.planMin!==ratePlan?own:'')+' — план '+(hDone?'выполнен ✅':'не выполнен ❌'));
-    if(!hDone)o.push('Не хватило '+hmin(k.planMin-k.hoursMin));
-    if(needF)o.push(n+' FTD из '+needF+' для ставки '+m(plan.base)+(n>=needF?' ✅':' ❌'));
-    if(k.shiftsDone)o.push('Поэтому ставка полная: '+m(k.act.baseRate));
+    if(!hDone&&!k.fullRate)o.push('Не хватило '+hmin(k.planMin-k.hoursMin));
+    if(k.fullRate)o.push('🎓 Месяц с адаптацией: ставка полная — '+m(k.act.baseRate)+', план часов и '+needF+' FTD не обязательны');
+    else if(needF)o.push(n+' FTD из '+needF+' для ставки '+m(plan.base)+(n>=needF?' ✅':' ❌'));
+    if(k.fullRate);
+    else if(k.shiftsDone)o.push('Поэтому ставка полная: '+m(k.act.baseRate));
     else if(k.lowOk===false)o.push('За часы не начислено: нужно от '+needL+' FTD за месяц, а сейчас '+n);
     else o.push('Поэтому ставка минимальная: '+m(k.act.baseRate)+'. Для '+m(plan.base)+' нужн'+(needF?'ы и план часов, и '+needF+' FTD':'о выполнить план часов'));
     if(k.act.base)o.push(m(k.act.baseRate)+' за '+fmtH(ratePlan)+' ч × оплачено '+hmin(payMin)+' = '+m(k.act.base));
@@ -5200,7 +5202,7 @@ function payReportText(d,withNotes){
     if(k.overtimeMin)o.push('Сверх '+fmtH(ratePlan)+' ч: '+hmin(k.overtimeMin)+' — не оплачивается');
     // Лиды: цена зависит от плана FTD
     o.push('','👥 ЛИДЫ: '+m(k.act.leadsPay),n+' FTD из '+planN+(planN!==plan.leads?own:'')+' — план '+(k.leadsDone?'выполнен ✅':'не выполнен ❌'));
-    o.push(k.leadsDone?'Поэтому цена за лида '+(k.act.price>plan.price?'повышенная':'полная')+': '+m(k.act.price):'Не хватило '+(planN-n)+' FTD, поэтому цена минимальная: '+m(k.act.price)+' (при выполненном плане — '+m(plan.price)+')');
+    o.push(k.fullRate?'🎓 Месяц с адаптацией: цена за лида полная — '+m(k.act.price):k.leadsDone?'Поэтому цена за лида '+(k.act.price>plan.price?'повышенная':'полная')+': '+m(k.act.price):'Не хватило '+(planN-n)+' FTD, поэтому цена минимальная: '+m(k.act.price)+' (при выполненном плане — '+m(plan.price)+')');
     o.push(pay+' FTD × '+m(k.act.price)+' = '+m(k.act.leadsPay));
     if(k.smallN)o.push('Ещё '+k.smallN+' FTD с депозитами меньше '+m(k.ftdMin)+' — оплатятся, когда лид додепнёт');
     const adN=n-pay-refs-(k.smallN||0);if(k.adapt&&adN>0)o.push('FTD на адаптации ('+adN+') вошли в план, оплачены отдельно — в премиях');
@@ -5273,9 +5275,9 @@ async function accDetail(box,id){
   const d=await api('/kpi/'+id+'?period='+accState.period);
   const k=d.kpi,plan=d.plan,n=k.ftdCount;
   const step=(t,f,v,cls='')=>el('div',{class:'stepc'},el('b',{},t),el('span',{class:'r '+cls},v),el('span',{class:'f'},f));
-  const tierNote=k.leadsDone?(k.act.price>plan.price?' ('+n+' лидов, все по повышенной цене)':''):' (план по лидам не выполнен)';
+  const tierNote=k.fullRate?' (месяц с адаптацией: полная цена)':k.leadsDone?(k.act.price>plan.price?' ('+n+' лидов, все по повышенной цене)':''):' (план по лидам не выполнен)';
   const steps=[
-    step('Ставка за смены',(k.shiftsDone?(k.indPlan?'Личный план ('+fmtH(k.planMin)+' ч, '+k.planLeads+' FTD): смены выполнены':'План по сменам выполнен'):k.lowOk===false?'FTD '+k.ftdCount+' меньше '+(k.needFtdLow??plan.baseLowMinFtd)+': часы не оплачиваются':k.hoursDone?'Часы набраны, но FTD '+k.ftdCount+' меньше '+(k.needFtd??plan.baseMinFtd)+': ставка минимальная':'План по сменам не выполнен')+': $'+k.act.baseRate+' × '+(k.payMin??Math.min(k.hoursMin,k.planMin))+' ÷ '+(k.ratePlanMin??k.planMin)+' мин'+(k.adapt&&k.adapt.min?'. Из '+hmin(Math.min(k.hoursMin,k.ratePlanMin??k.planMin))+' часов плана '+hmin(k.adapt.min)+' — '+adaptLabel(k.adapt)+': ставкой не оплачиваются, за адаптацию отдельные бонусы ERP (ниже)':'')+(k.overtimeMin?'. Переработка '+hmin(k.overtimeMin)+' записана, но не оплачивается':''),usd2(k.act.base)),
+    step('Ставка за смены',(k.fullRate?'Месяц с адаптацией: полная ставка без условий':k.shiftsDone?(k.indPlan?'Личный план ('+fmtH(k.planMin)+' ч, '+k.planLeads+' FTD): смены выполнены':'План по сменам выполнен'):k.lowOk===false?'FTD '+k.ftdCount+' меньше '+(k.needFtdLow??plan.baseLowMinFtd)+': часы не оплачиваются':k.hoursDone?'Часы набраны, но FTD '+k.ftdCount+' меньше '+(k.needFtd??plan.baseMinFtd)+': ставка минимальная':'План по сменам не выполнен')+': $'+k.act.baseRate+' × '+(k.payMin??Math.min(k.hoursMin,k.planMin))+' ÷ '+(k.ratePlanMin??k.planMin)+' мин'+(k.adapt&&k.adapt.min?'. Из '+hmin(Math.min(k.hoursMin,k.ratePlanMin??k.planMin))+' часов плана '+hmin(k.adapt.min)+' — '+adaptLabel(k.adapt)+': ставкой не оплачиваются, за адаптацию отдельные бонусы ERP (ниже)':'')+(k.overtimeMin?'. Переработка '+hmin(k.overtimeMin)+' записана, но не оплачивается':''),usd2(k.act.base)),
     step('Лиды',(k.payCount??n)+' FTD × $'+k.act.price+tierNote+(k.smallN?'. Ещё '+k.smallN+' FTD с депозитами меньше $'+k.ftdMin+' — в количество FTD уже вошли, оплатятся, когда лид додепнёт':'')+((k.refCount??(n-(k.payCount??n)))?'. Рефералы ('+(k.refCount??(n-k.payCount))+') идут в план, но оплачиваются отдельной ставкой в «Доп.»':''),usd2(k.act.leadsPay)),
     step('Бонусы за FTD','Один уровень по сумме первого депозита, с запасом '+Math.round(plan.tol*100)+'% на курс',usd2(k.ftdBonus),'pos2'),
     step('Дневные бонусы',k.dayRows.filter(x=>x.hit).length+' дн. по $'+plan.day.bonus,usd2(k.dayBonus),'pos2'),

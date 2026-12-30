@@ -138,6 +138,7 @@ export interface KpiResult {
   smallN?: number; // FTD этого месяца, у которых депозиты лида ещё меньше plan.ftdMin (ждут додепа)
   ftdMin?: number; // из них оплачиваются как лиды (без рефералов)
   adapt?: { since: string; until: string | null; min: number; ftd: number; pay: number } | null; // ERP: адаптация в этом месяце
+  fullRate?: boolean; // в этом месяце была адаптация ERP: часы после неё и лиды — по полным ставкам без условий
   ratePlanMin?: number; // минуты общего плана: из них считается цена часа (planMin — план самого стримера, может быть личным)
   planLeads?: number; // план FTD стримера: личный или общий
   indPlan?: boolean; // у стримера личный план (streamer_goals)
@@ -252,6 +253,11 @@ export async function logIndPlans(): Promise<void> {
     const k = await kpiFor(x.staff_id, period, plan);
     console.log(`Бонус личный план: ${x.name} · часы ${(k.hoursMin / 60).toFixed(1)} из ${(k.planMin / 60).toFixed(1)} ${k.hoursDone ? '✓' : '✗'} · FTD ${k.ftdCount} из ${k.planLeads} ${k.leadsDone ? '✓' : '✗'} · ставка $${k.act.baseRate} → $${k.act.base} · лиды $${k.act.leadsPay} · всего $${k.total}`);
   }
+  const ad = (await db.query(`SELECT DISTINCT s.id, s.name FROM erp_pairs p JOIN staff s ON s.id = p.newbie_id ORDER BY s.name`)).rows as { id: number; name: string }[];
+  for (const x of ad) {
+    const k = await kpiFor(x.id, period, plan);
+    if (k.fullRate) console.log(`Бонус адаптация ${period}: ${x.name} · ${k.adapt?.since}–${k.adapt?.until ?? '…'} · оплачено ${((k.payMin ?? 0) / 60).toFixed(1)} ч по $${k.act.baseRate} → $${k.act.base} · лиды ${k.payCount} × $${k.act.price} · всего $${k.total}`);
+  }
 }
 
 /** Расчёт за месяц по правилам KPI. Часы берутся только из зачтённых отчётов, лиды это FTD по ссылкам стримера. */
@@ -342,9 +348,12 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
   const leadsDone = n >= planLeads;
   const tierPrice = () => plan.tiers.slice().sort((a, b) => b.from - a.from).find((t) => n >= t.from)?.price ?? plan.price;
   // Минимальная ставка тоже с условием: FTD меньше baseLowMinFtd - часы не оплачиваются (и в «по минимальным», и по факту)
-  const lowOk = n >= needFtdLow;
+  // Месяц с адаптацией ERP: остаток месяца — по полным ставкам, выполнены планы или нет (решение владельца 30.12)
+  const fullRate = adapt !== null;
+  const lowOk = fullRate || n >= needFtdLow;
   const low = lowOk ? plan.baseLow : 0;
-  const mode = (m: 'full' | 'min' | 'actual') => {
+  const mode = (want: 'full' | 'min' | 'actual') => {
+    const m = fullRate ? 'full' : want;
     const baseRate = m === 'full' ? plan.base : m === 'min' ? low : shiftsDone ? plan.base : low;
     const price = m === 'full' ? tierPrice() : m === 'min' ? plan.priceLow : leadsDone ? tierPrice() : plan.priceLow;
     return { base: r2((baseRate * payMin) / ratePlanMin), baseRate, price, leadsPay: r2(nPay * price) };
@@ -422,6 +431,7 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
     smallN,
     ftdMin,
     adapt,
+    fullRate,
     payMin,
     shiftsDone,
     hoursDone,
@@ -2431,6 +2441,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
         smallN: k.smallN ?? 0,
         ftdMin: k.ftdMin ?? 0,
         adapt: k.adapt ?? null,
+        fullRate: !!k.fullRate,
         shifts: k.shifts,
         ftdBonus: k.ftdBonus,
         dayBonus: k.dayBonus,
