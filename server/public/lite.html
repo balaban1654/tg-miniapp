@@ -434,9 +434,9 @@ function ringSvg(r, txt, col, mark) {
     '<text x="42" y="47" text-anchor="middle" fill="#f1ebff" font-weight="800" font-size="15">' + txt + '</text></svg>';
 }
 function teamHours(d) {
-  var pl = d.plan, n = 0, min = 0, done = 0, i;
-  for (i = 0; i < d.streamers.length; i++) { var s = d.streamers[i]; if (!s.active || s.role !== 'streamer') continue; n++; min += (s.month || {}).hoursMin || 0; if (((s.month || {}).hoursMin || 0) >= pl.planMin && ((s.month || {}).ftd || 0) >= pl.leads) done++; }
-  return { n: n, min: min, goal: n * pl.planMin, done: done };
+  var pl = d.plan, n = 0, min = 0, done = 0, goal = 0, i;
+  for (i = 0; i < d.streamers.length; i++) { var s = d.streamers[i]; if (!s.active || s.role !== 'streamer') continue; n++; min += (s.month || {}).hoursMin || 0; var sm = s.month || {}, sp = sm.planMin != null ? sm.planMin : pl.planMin; goal += sp; if ((sm.hoursMin || 0) >= sp && (sm.ftd || 0) >= (sm.planLeads != null ? sm.planLeads : pl.leads)) done++; }
+  return { n: n, min: min, goal: goal, done: done };
 }
 function pfItems(d) {
   var t = d.totals || {}, g = d.goals || null, pace = Number(d.pace) || 0, showMark = g && pace < 0.995, pc = function (x) { return Math.round(x * 100); };
@@ -690,11 +690,11 @@ function liveRows() {
   shownS = list;
   o += '<div style="margin-bottom:6px"><button class="pf-tab' + (liveSort === 'ftd' ? ' on' : '') + '" data-ls="ftd">по FTD</button><button class="pf-tab' + (liveSort === 'hours' ? ' on' : '') + '" data-ls="hours">по часам</button></div>';
   for (i = 0; i < list.length; i++) {
-    var s = list[i], mo = s.month || {}, hrs = mo.hoursMin || 0, f = mo.ftd || 0, lv = lvl(hrs, pl.paceMin), col = lv === 'pos' ? '#3ddc97' : lv === 'warn' ? '#ffb84d' : '#f2467a';
+    var s = list[i], mo = s.month || {}, hrs = mo.hoursMin || 0, f = mo.ftd || 0, sp = mo.planMin != null ? mo.planMin : pl.planMin, spc = pl.planMin ? pl.paceMin * sp / pl.planMin : 0, lv = lvl(hrs, spc), col = lv === 'pos' ? '#3ddc97' : lv === 'warn' ? '#ffb84d' : '#f2467a';
     var note = s.live ? hm(s.live.elapsed) + ' в эфире' : offText(s, d.today);
     o += '<div class="lr' + (s.noCard ? '' : ' cl') + '" data-sc="' + i + '"><span class="rk' + (i < 3 ? ' m' + i : '') + '">' + (i + 1) + '</span><span class="lt"><span class="lt1"><b>' + esc(s.name) +
       (s.live ? ' <span class="liv">LIVE</span>' + (s.live.stream_url ? (s.live.stream_url2 ? ' <a class="lo" href="' + esc(s.live.stream_url) + '" target="_blank" rel="noopener">LIVE 1</a> <a class="lo" href="' + esc(s.live.stream_url2) + '" target="_blank" rel="noopener">LIVE 2</a>' : ' <a class="lo" href="' + esc(s.live.stream_url) + '" target="_blank" rel="noopener">(открыть)</a>') : '') : '') + '</b><span><b>' + f + '</b> <span class="mut">FTD</span></span></span>' +
-      (s.role === 'streamer' ? '<span class="lt2"><span class="bar"><i style="width:' + Math.min(100, hrs / (pl.planMin || 1) * 100) + '%;background:' + col + '"></i><u style="left:' + Math.min(100, pl.paceMin / (pl.planMin || 1) * 100) + '%"></u></span><span class="mut">' + hw(hrs) + ' / ' + pl.hours + ' ч</span></span>' : '') +
+      (s.role === 'streamer' ? '<span class="lt2"><span class="bar"><i style="width:' + Math.min(100, hrs / (sp || 1) * 100) + '%;background:' + col + '"></i><u style="left:' + Math.min(100, spc / (sp || 1) * 100) + '%"></u></span><span class="mut">' + hw(hrs) + ' / ' + Math.round(sp / 6) / 10 + ' ч</span></span>' : '') +
       '<span class="' + (s.live ? 'lon' : 'mut') + '" style="font-size:13px">' + esc(note) + '</span></span>' + (s.noCard ? '' : '<span class="chv">›</span>') + '</div>';
   }
   if (!list.length) o += '<div class="mut" style="padding:12px 0;text-align:center">Стримеров пока нет</div>';
@@ -735,7 +735,7 @@ function taskRows(d) {
   if (T.advances && T.advances.length) rows.push([T.advances.length, 'w', 'Заявка на аванс', names(T.advances, function (x) { return x.staff_name + ' · ' + usd(x.amount); })]);
   if (T.lagging && T.lagging.length) {
     var bad = false; for (i = 0; i < T.lagging.length; i++) if (T.lagging[i].level === 'bad') bad = true;
-    rows.push([T.lagging.length, bad ? 'r' : 'w', 'Стримеры отстают от плана', names(T.lagging, function (x) { return x.name + ' ' + hw(x.hoursMin) + '/' + d.plan.hours + ' ч'; })]);
+    rows.push([T.lagging.length, bad ? 'r' : 'w', 'Стримеры отстают от плана', names(T.lagging, function (x) { return x.name + ' ' + hw(x.hoursMin) + '/' + Math.round((x.planMin != null ? x.planMin : d.plan.planMin) / 6) / 10 + ' ч'; })]);
   }
   if (T.shortfalls && T.shortfalls.length) rows.push([sum(T.shortfalls), 'w', 'Недобор часов без причины', names(T.shortfalls, function (x) { return x.name + ' ' + x.n; })]);
   if (T.monthWaiting) rows.push([T.monthWaiting.pending || '!', T.monthWaiting.pending ? 'w' : 'r', 'Месяц ' + perLabel(T.monthWaiting.period) + ' ждёт закрытия', T.monthWaiting.hold ? 'Открыт заново: закройте его после правок' : T.monthWaiting.pending + ' отчётов не проверено']);
@@ -967,6 +967,9 @@ function sgn(n) { n = Number(n) || 0; return (n < 0 ? '−' : '+') + usd(Math.ab
 function openStreamer(s) {
   if (!s || !last) return;
   var d = last.d, m = s.month || {}, plan = d.plan || {}, pace = plan.paceMin || 0, hrs = m.hoursMin || 0, planMin = plan.planMin || (plan.hours || 0) * 60 || 1;
+  // Личный план стримера вместо общего
+  if (m.planMin != null) { pace = pace * m.planMin / planMin; planMin = m.planMin || 1; }
+  var planH = Math.round((m.planMin != null ? m.planMin : planMin) / 6) / 10;
   var lv = lvl(hrs, pace), col = lv === 'pos' ? '#3ddc97' : lv === 'warn' ? '#ffb84d' : '#f2467a';
   var pct = Math.round(hrs / planMin * 100), pp = Math.round(pace / planMin * 100);
   var tot = function (k) { return [m.baseMin, m.baseFull][k] + [m.leadsMin, m.leadsFull][k] + (m.ftdBonus || 0) + (m.dayBonus || 0) + (m.weekBonus || 0) + (m.monthBonus || 0) + (m.depBonus || 0) + (m.bonus || 0) - (m.penalty || 0); };
@@ -974,7 +977,7 @@ function openStreamer(s) {
   var comm = m.commissionCard != null ? m.commissionCard : (m.commission || 0), cost = tot(1), profit = comm - cost, ratio = cost > 0 ? comm / cost : 99;
   var vc = 'g', vt = 'Выгоден', vx = 'приносит $' + ratio.toFixed(1).replace('.', ',') + ' комиссии на каждый $1 зарплаты';
   if (ratio < 1) { vc = 'r'; vt = 'Убыточен'; vx = 'зарплата больше комиссии'; } else if (ratio < 2) { vc = 'y'; vt = 'На грани'; vx = 'комиссия лишь в ' + ratio.toFixed(1).replace('.', ',') + ' раза больше зарплаты'; }
-  if (hrs < pace * 0.85 && vc === 'g') vx += '. Но сильно отстаёт по часам, ' + hw(hrs) + ' из ' + plan.hours + ' ч';
+  if (hrs < pace * 0.85 && vc === 'g') vx += '. Но сильно отстаёт по часам, ' + hw(hrs) + ' из ' + planH + ' ч';
   if (m.ftd) vx += '. Средний чек FTD ' + usd(m.ftdSum / m.ftd);
   var row = function (a, b, cls) { return '<div class="sm-row"><span>' + a + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + b + '</b></div>'; };
   var pair = function (a, b, last2) { return '<span class="sm-dm">' + usd(a) + '</span><span class="sm-sl">/</span><span' + (last2 ? ' class="' + last2 + '"' : '') + '>' + usd(b) + '</span>'; };
@@ -985,7 +988,7 @@ function openStreamer(s) {
   var h = '<div class="sm-h"><div class="sm-av"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>' +
     '<div><h2>' + esc(s.name) + '</h2><div class="tg">' + esc(s.tg ? '@' + String(s.tg).replace(/^@/, '') : (s.login || '')) + '</div></div><div class="sm-sp"></div>' +
     '<div style="white-space:nowrap"><span class="sm-st' + (s.live ? '' : ' off') + '">' + (s.live ? 'в эфире ' + hm(elapsed) : 'не в эфире · ' + esc(offText(s, d.today))) + '</span><button class="sm-x" id="cx" aria-label="Закрыть"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div></div>';
-  h += '<div class="g"><div class="sm-hd"><span class="sm-sec">Часы за месяц</span><span>' + (left !== null ? '<span class="sm-cl">До закрытия: ' + hm(left) + '</span>' : '') + '<b style="color:' + col + '">' + hw(hrs) + ' / ' + plan.hours + ' ч</b></span></div>' +
+  h += '<div class="g"><div class="sm-hd"><span class="sm-sec">Часы за месяц</span><span>' + (left !== null ? '<span class="sm-cl">До закрытия: ' + hm(left) + '</span>' : '') + '<b style="color:' + col + '">' + hw(hrs) + ' / ' + planH + ' ч</b></span></div>' +
     '<div class="sm-bar"><i style="width:' + Math.min(100, pct) + '%;background:' + col + '"></i><u style="left:' + Math.min(100, pp) + '%"></u></div>' +
     '<div class="sm-meta"><span>' + pct + '% плана</span><span>по графику на сегодня ' + hw(pace) + ' ч</span></div></div>';
   h += '<div class="sm-sg"><div class="c"><span>Смен</span><b>' + (m.shifts || 0) + '</b></div><div class="c"><span>FTD</span><b>' + (m.ftd || 0) + '</b></div><div class="c"><span>FTD $</span><b>' + usd(m.ftdSum) + '</b></div><div class="c"><span>Total $</span><b>' + usd(m.deposits) + '</b></div></div>';

@@ -4,7 +4,7 @@ import { proxyExpiryTick } from './ttacc.js';
 import { promoTermTick } from './promoaccess.js';
 import { sendChatRulesOnce } from './chat.js';
 import { chatFinesTick, chatFinesAudit } from './chatfines.js';
-import { moveContestBonusesToNov, shortTol90, logActionFtd } from './accounting.js';
+import { moveContestBonusesToNov, shortTol90, logActionFtd, logIndPlans } from './accounting.js';
 import { setPlanReportApp, startPlanReport } from './planReport.js';
 import { startBlockCheck } from './leadblock.js';
 import { monoHookRoutes, startMonoWorker } from './mono.js';
@@ -216,6 +216,7 @@ setTimeout(() => void sendAdaptPostOnce().then(() => console.log('Пост ERP (
 setTimeout(() => void sendLizaBdayOnce().then((r) => console.log('Поздравление:', r)).catch((e) => console.error('Поздравление: не ушло —', e?.description ?? e?.message ?? e)), 15000);
 setTimeout(() => void sendWeekMonthPostOnce().then(() => console.log('Пост «неделя и месяц»: проверено/отправлено в «Важное»')).catch((e) => console.log('Пост «неделя и месяц» в «Важное»: не отправлено —', (e as { description?: string }).description ?? String(e))), 35_000);
 setTimeout(() => void logActionFtd().catch((e) => console.log('Бонус FTD по акции: ошибка —', String(e))), 20_000);
+setTimeout(() => void logIndPlans().catch((e) => console.log('Бонус личный план: ошибка —', String(e))), 21_000);
 setTimeout(() => void chatFinesAudit().then((r) => {
   console.log(`Штраф чат: похожих на ошибочные в открытых месяцах — ${r.length}`);
   for (const x of r) console.log(`Штраф чат: #${x.id} · ${x.staff} · $${x.amount} · ${x.comment}`);

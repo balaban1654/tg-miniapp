@@ -1375,7 +1375,7 @@ let liveSort='ftd';
 function liveList(d){return d.streamers.concat(d.adminsLive||[]).filter(s=>(s.active||s.live)&&(s.role!=='admin'||s.live))}
 function liveFromColleagues(d,skew){
   const st=d.colleagues.map(c=>({id:c.id,name:c.name,role:c.role,active:true,live:c.live,lastEnd:c.lastEnd,lastMin:c.lastMin,month:{hoursMin:c.hoursMin||0,ftd:c.ftd||0},noCard:true}));
-  return{d:{streamers:st,adminsLive:[],plan:d.plan,pace:d.plan.pace,today:d.today},skew};
+  return{d:{streamers:st,adminsLive:[],plan:{...d.plan,...(d.plan.common||{})},pace:d.plan.pace,today:d.today},skew};
 }
 const liveRoles=()=>me&&['admin','teamlead','streamer'].includes(me.role);
 function dxLiveBtn(){
@@ -1404,13 +1404,13 @@ function openLiveList(){
     const key=s=>liveSort==='hours'?[-(s.month.hoursMin||0),-(s.month.ftd||0)]:[-(s.month.ftd||0),-(s.month.hoursMin||0)];
     const sorted=list.slice().sort((a,b)=>{const x=key(a),y=key(b);return x[0]-y[0]||x[1]-y[1]||(a.live?0:1)-(b.live?0:1)||String(a.name).localeCompare(b.name)});
     body.replaceChildren(...sorted.map((s,i)=>{
-      const hrs=s.month.hoursMin||0,lvl=dxLvl(hrs,pace),f=s.month.ftd||0;
+      const P=stPlan(s,pl),hrs=s.month.hoursMin||0,lvl=dxLvl(hrs,P.pace),f=s.month.ftd||0;
       const note=s.live?hm(Math.max(0,Math.floor((Date.now()+skew-Date.parse(s.live.started_at))/60000)))+' в эфире':dxOffText(s,d.today);
       const row=el(s.noCard?'div':'button',{type:s.noCard?null:'button',class:'dx-tk lv-r'+(s.noCard?' nc':''),title:s.noCard?'':'Открыть карточку'},
         el('span',{class:'lv-rk'+(i<3?' m'+i:'')},String(i+1)),
         el('span',{class:'lv-tx'},
           el('span',{class:'lv-top'},el('b',{},s.name,s.live?el('span',{class:'pf-live'},el('i'),'LIVE'):null,...(s.live&&s.live.stream_url?(s.live.stream_url2?[['LIVE 1',s.live.stream_url],['LIVE 2',s.live.stream_url2]]:[['(открыть)',s.live.stream_url]]).map(([t,u])=>el('a',{class:'lv-open',href:u,target:'_blank',rel:'noopener',title:'Открыть эфир',onclick:e=>e.stopPropagation()},t)):[])),el('span',{class:'lv-f'},el('b',{class:f>=pl.leads*d.pace?'ok':f>=pl.leads*d.pace*.7?'warn':'bad'},String(f)),' FTD')),
-          s.role==='streamer'?el('span',{class:'lv-h'},el('span',{class:'dx-bar'},el('i',{style:'width:'+Math.min(100,hrs/pl.planMin*100)+'%;background:var(--'+lvl+')'}),el('u',{style:'left:'+Math.min(100,pace/pl.planMin*100)+'%'})),el('span',{class:'mut'},hw(hrs)+' / '+pl.hours+' ч')):null,
+          s.role==='streamer'?el('span',{class:'lv-h'},el('span',{class:'dx-bar'},el('i',{style:'width:'+Math.min(100,hrs/(P.min||1)*100)+'%;background:var(--'+lvl+')'}),el('u',{style:'left:'+Math.min(100,P.pace/(P.min||1)*100)+'%'})),el('span',{class:'mut'},hw(hrs)+' / '+fmtH(P.min)+' ч')):null,
           el('span',{class:'ts'+(s.live?' lv-on':'')},note)),
         s.noCard?null:svgIcon(IC_CHEV,16));
       if(!s.noCard)row.addEventListener('click',e=>{e.stopPropagation();close();dxModal(row,s,d,skew,'tap')});
@@ -1489,10 +1489,10 @@ function dxLive(d,skew){
   // Видны 4 лучших (все, кто в эфире, видны всегда), остальные под кнопкой «Ещё»; выбор запоминается
   const top=list.filter((s,i)=>i<4||s.live),more=list.length-top.length;
   const cards=(dxLiveAll?list:top).map(s=>{
-    const lvl=dxLvl(s.month.hoursMin,pace);
+    const P=stPlan(s,d.plan),lvl=dxLvl(s.month.hoursMin,P.pace);
     const name=el('button',{type:'button',class:'dx-nm','aria-haspopup':'dialog'},s.name);
     if(!s.noCard)dxAttachCard(name,s,d,skew);else{name.style.cursor='default';name.style.borderBottom='0'}
-    const head=el('b',{},name,s.role==='streamer'?el('span',{class:'dx-hp '+lvl,title:'По графику сегодня '+hw(pace)+' ч'},hw(s.month.hoursMin)+'/'+d.plan.hours+' ч'):null,el('span',{class:'dx-fc',title:'FTD за месяц'},'FTD '+(s.month.ftd||0)));
+    const head=el('b',{},name,s.role==='streamer'?el('span',{class:'dx-hp '+lvl,title:'По графику сегодня '+hw(P.pace)+' ч'},hw(s.month.hoursMin)+'/'+fmtH(P.min)+' ч'):null,el('span',{class:'dx-fc',title:'FTD за месяц'},'FTD '+(s.month.ftd||0)));
     const time=s.live
       ?el('span',{class:'t'},el('span',{'data-live':s.live.started_at},hm(Math.max(0,Math.floor((Date.now()+skew-Date.parse(s.live.started_at))/60000)))))
       :el('span',{class:'t off'},dxOffText(s,d.today));
@@ -1529,8 +1529,10 @@ function dxAttachCard(btn,s,d,skew){
   btn.addEventListener('click',e=>{e.stopPropagation();clr();open(dxCanHover()?'hover':'tap')});
 }
 const dxPair=p=>el('span',{},el('span',{class:'dx-dm'},usd0(p[0])),el('span',{class:'dx-sl'},'/'),el('span',{},usd0(p[1])));
+/** План часов стримера: личный, если поставлен, иначе общий; pace — сколько по графику на сегодня */
+function stPlan(s,pl){const min=(s.month&&s.month.planMin)??pl.planMin;return{min,pace:pl.planMin?pl.paceMin*min/pl.planMin:0}}
 function dxModal(btn,s,d,skew,mode){
-  const m=s.month,plan=d.plan,pace=plan.paceMin,hrs=m.hoursMin;
+  const m=s.month,P=stPlan(s,d.plan),plan={...d.plan,planMin:P.min||1,hours:fmtH(P.min)},pace=P.pace,hrs=m.hoursMin;
   const col=({ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)'})[dxLvl(hrs,pace)];
   const pct=Math.round(hrs/plan.planMin*100),pp=Math.round(pace/plan.planMin*100);
   const tot=i=>[m.baseMin,m.baseFull][i]+[m.leadsMin,m.leadsFull][i]+m.ftdBonus+m.dayBonus+(m.weekBonus||0)+(m.monthBonus||0)+(m.depBonus||0)+m.bonus-m.penalty;
@@ -1903,14 +1905,14 @@ function dxTeamBack(d){
   const lv=pct=>pct>=pace?'ok':pct>=pace*.85?'warn':'bad';
   const sum=f=>act.reduce((a,s)=>a+f(s),0);
   const today=sum(s=>s.todayMin||0),shiftMin=pl.shiftH*60*N,live=act.filter(s=>s.live).length;
-  const hours=sum(s=>s.month.hoursMin),planMin=pl.planMin*N,shifts=sum(s=>s.month.shifts),planShifts=pl.hours/pl.shiftH*N;
-  const ftd=all.reduce((a,s)=>a+s.month.ftd,0),planLeads=pl.leads*N;
+  const hours=sum(s=>s.month.hoursMin),planMin=sum(s=>stPlan(s,pl).min)||1,shifts=sum(s=>s.month.shifts),planShifts=planMin/60/pl.shiftH;
+  const ftd=all.reduce((a,s)=>a+s.month.ftd,0),planLeads=sum(s=>s.month.planLeads??pl.leads);
   const hp=hours/planMin*100,sp=shifts/planShifts*100,lp=planLeads?ftd/planLeads*100:0,toGo=planLeads-ftd;
   const b=el('button',{type:'button',class:'dx-ib sm2 dx-flipb',title:'Назад к плану компании','aria-label':'Назад к плану компании'});b.append(svgIcon(IC_FLIP,18));
   const bm=el('button',{type:'button',class:'dx-ib sm2 dx-flipb only-m',title:'Назад к плану компании','aria-label':'Назад к плану компании'});bm.append(svgIcon(IC_FLIP,18));b.classList.add('only-d');
   return el('div',{class:'card dx-pf'},el('div',{class:'dx-hd'},el('div',{class:'l'},el('span',{class:'dx-lbl'},'Показатели стримеров · '+N+' чел.'),bm),el('div',{style:'display:flex;align-items:center;gap:10px;margin-left:auto'},mark!==null?el('span',{class:'mut mark',style:'font-size:12px'},'метка: план на сегодня'):null,b)),
     smTile('Сегодня в эфире',hm(today),'/ '+fmtH(shiftMin)+' ч',today/shiftMin*100,null,live?'сейчас в эфире: '+live:'никто не в эфире',Math.round(today/shiftMin*100)+'% дневного плана',live?'ok':''),
-    smTile('Часы в эфире',hw(hours),'/ '+n0(pl.hours*N)+' ч',hp,mark,Math.round(hp)+'% плана','по графику '+hw(pl.paceMin*N)+' ч',lv(hp)),
+    smTile('Часы в эфире',hw(hours),'/ '+n0(planMin/60)+' ч',hp,mark,Math.round(hp)+'% плана','по графику '+hw(sum(s=>stPlan(s,pl).pace))+' ч',lv(hp)),
     smTile('Закрытых смен',String(shifts),'/ '+n0(planShifts),sp,mark,Math.round(sp)+'% плана','смена = '+fmtH(pl.shiftH*60)+' ч',lv(sp)),
     smTile('Лиды (FTD)',String(ftd),'/ '+planLeads,lp,mark,Math.round(lp)+'% плана',toGo>0?'ещё '+toGo+' до плана':'план выполнен',lv(lp)));
 }
@@ -1973,7 +1975,7 @@ function pbBellItems(list){
 function dxTasks(d){
   const T=d.tasks,rows=[];
   const names=(a,f)=>a.map(f).join(' · ');
-  const hlag=T.lagging.map(x=>x.name+' '+hw(x.hoursMin)+'/'+d.plan.hours+' ч').join(' · ');
+  const hlag=T.lagging.map(x=>x.name+' '+hw(x.hoursMin)+'/'+fmtH(x.planMin??d.plan.planMin)+' ч').join(' · ');
   if(T.pending.length)rows.push([T.pending.reduce((a,x)=>a+x.n,0),'w','Отчёты ждут проверки',names(T.pending,x=>x.name+' '+x.n),'acc','review']);
   if(T.advances.length)rows.push([T.advances.length,'w','Заявка на аванс',names(T.advances,x=>x.staff_name+' · '+usd0(x.amount)),'acc','pay']);
   // «Стримеры отстают от плана» приходит раз в день в 12:00 по Киеву и пропадает, когда колокольчик открыли
@@ -2669,7 +2671,7 @@ async function plansGoals(){
   return[el('div',{class:'head'},el('h3',{style:'font-size:15px'},'Планы и цели')),
     el('div',{class:'card',style:'display:grid;gap:12px'},el('h4',{},'План стримера на месяц'),
       el('div',{class:'lc-two'},lab('Часов в эфире за месяц',f.hours),lab('Часов в одной смене',f.shiftH),lab('Минимум лидов (FTD) за месяц',f.leads)),err1,
-      el('div',{style:'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap'},el('button',{class:'btn',type:'button',onclick:()=>save({hours:+f.hours.value,shiftH:+f.shiftH.value,leads:+f.leads.value},err1,'План стримера сохранён')},'Сохранить'),el('button',{class:'btn o',type:'button',title:'Личный план стримера на месяц: по нему считается, выполнил ли он план для зарплаты тимлидера',onclick:()=>indPlanDialog()},'Индивидуальный план')),
+      el('div',{style:'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap'},el('button',{class:'btn',type:'button',onclick:()=>save({hours:+f.hours.value,shiftH:+f.shiftH.value,leads:+f.leads.value},err1,'План стримера сохранён')},'Сохранить'),el('button',{class:'btn o',type:'button',title:'Личный план стримера на месяц: по нему считается его зарплата и бонусы тимлидера',onclick:()=>indPlanDialog()},'Индивидуальный план')),
       el('div',{class:'mut sm'},'Эти цифры видят стримеры в «Моих показателях» и они же идут в расчёт KPI. Ставки и бонусы настраиваются в Бухгалтерии, вкладка «KPI-план».')),
     el('div',{class:'card',style:'display:grid;gap:12px'},el('h4',{},'Цели компании на месяц (план/факт на дашборде)'),
       el('div',{class:'lc-two'},lab('Регистрации, штук (0 — без плана)',f.gr),lab('FTD, штук',f.gf),lab('Пополнения по FTD, $',f.gs),lab('Все депозиты (FTD и додепы), $',f.gd),lab('Комиссия, $',f.gc),lab('Чистая прибыль, $',f.gn)),err2,
@@ -2677,8 +2679,8 @@ async function plansGoals(){
       el('div',{class:'mut sm'},'Для периода меньше месяца цели пересчитываются пропорционально дням. Метка на полоске показывает, где вы должны быть сегодня.')),
     await teamGoalsCard()];
 }
-/** Индивидуальный план стримеров на месяц (по командам): по нему считается, выполнил ли стример план, для бонусов тимлидера.
- *  Пустое поле — общий план. Зарплату самого стримера не меняет */
+/** Индивидуальный план стримеров на месяц (по командам): по нему считается, выполнил ли стример план, — для его зарплаты и бонусов тимлидера.
+ *  Пустое поле — общий план */
 function indPlanDialog(){
   document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
   const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true','aria-label':'Индивидуальный план'});
@@ -2708,7 +2710,7 @@ function indPlanDialog(){
     box.replaceChildren(
       el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Индивидуальный план'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
       el('div',{style:'display:flex;align-items:center;gap:8px'},el('button',{class:'btn o s',type:'button','aria-label':'Прошлый месяц',onclick:()=>{period=shift(period,-1);draw()}},'‹'),el('b',{style:'min-width:150px;text-align:center'},lbl),el('button',{class:'btn o s',type:'button','aria-label':'Следующий месяц',onclick:()=>{period=shift(period,1);draw()}},'›'),d.closed?el('span',{class:'pill p-bad'},'месяц закрыт'):null),
-      el('div',{class:'mut sm'},'Личный план стримера на месяц. По нему считается, выполнил ли стример план часов и FTD — для бонусов тимлидера. Пустое поле — общий план. Зарплату самого стримера это не меняет.'),
+      el('div',{class:'mut sm'},'Личный план стримера на месяц. Выполнил личный план — план считается выполненным: стримеру идут полная ставка за часы и полная цена лида, тимлидеру — бонусы. Часы оплачиваются по обычной цене часа, за сколько отработал. Пустое поле — общий план.'),
       tbl,err,
       el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),save));
   };
@@ -2740,6 +2742,7 @@ const IC_N_REG='<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 1
   IC_N_WD='<path d="M12 13.5v-10M8 7.5l4-4 4 4"/><path d="M4 14.5v3.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.5"/>';
 const IC_CHECK='<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',IC_ALERT='<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.2v.1"/>';
 function dxLiveCard(c,d,skew){
+  d={...d,plan:{...d.plan,...(d.plan.common||{})}}; // коллегам — общий план, не личный план смотрящего
   const head=el('b',{},el('span',{style:'font-weight:600'},c.name),c.role==='streamer'?el('span',{class:'dx-hp '+dxLvl(c.hoursMin,d.plan.paceMin),title:'По графику сегодня '+hw(d.plan.paceMin)+' ч'},hw(c.hoursMin)+'/'+d.plan.hours+' ч'):null,el('span',{class:'dx-fc',title:'FTD за месяц'},'FTD '+(c.ftd||0)));
   if(!c.live)return el('div',{class:'dx-lc'},head,el('span',{class:'t off'},dxOffText(c,d.today)));
   const time=el('span',{class:'t'},el('span',{'data-live':c.live.started_at},hm(Math.max(0,Math.floor((Date.now()+skew-Date.parse(c.live.started_at))/60000)))));
@@ -2770,7 +2773,7 @@ function smMetrics(d){
   // Слева эфир (сегодня, всего, закрытые смены), справа лиды (регистрации, FTD, сумма FTD); ниже - лиды по статусам
   const m=d.month,pl=d.plan,pace=pl.pace,mark=pace<0.995?pace:null,t=d.today_,f=d.funnel;
   const lv=r=>r>=pace?'ok':r>=pace*.85?'warn':'bad',pc=x=>Math.round(x*100);
-  const hr=m.hoursMin/pl.planMin,sr=m.shifts/m.planShifts,lr=m.ftd/pl.leads,tr=t.shiftMin?t.minutes/t.shiftMin:0,rtd=f.regs?f.ftd/f.regs:0;
+  const hr=pl.planMin?m.hoursMin/pl.planMin:1,sr=m.planShifts?m.shifts/m.planShifts:1,lr=pl.leads?m.ftd/pl.leads:1,tr=t.shiftMin?t.minutes/t.shiftMin:0,rtd=f.regs?f.ftd/f.regs:0;
   const toGo=pl.leads-m.ftd,left=t.shiftMin-((m.totalMin??m.hoursMin)%t.shiftMin),avg=f.ftd?(f.ftdSum||0)/f.ftd:0;
   const L=[
     pfCell(pfRing(tr,pc(tr)+'%','#f2467a',null),t.live?['Сегодня в эфире ',el('span',{class:'pf-live'},el('i'),'LIVE')]:'Сегодня в эфире',hm(t.minutes),fmtH(t.shiftMin)+' ч','до закрытия смены '+hm(left),'warn'),
@@ -4785,7 +4788,7 @@ const REPSTATUS={await:['ждёт отчёта','p-warn'],pending:['на про�
 async function kpiCardBlock(){
   const d=await api('/kpi/me');
   const {plan,kpi:k}=d,skew=Date.parse(d.now)-Date.now();
-  const shiftMin=plan.shiftH*60,planShifts=plan.hours/plan.shiftH;
+  const shiftMin=plan.shiftH*60,planShifts=Math.round(k.planMin/6/plan.shiftH)/10,planLeads=k.planLeads??plan.leads;
   let today=d.approvedToday+d.pendingToday;
   if(d.live)today+=Math.max(0,Math.floor((Date.now()+skew-Date.parse(d.live.started_at))/60000));
   const toWhole=Math.max(0,shiftMin-today);
@@ -4796,8 +4799,8 @@ async function kpiCardBlock(){
     el('span',{class:'mut sm'},adv.can?(adv.byRules?'Доступно: '+adv.needH+' ч и '+adv.needF+' FTD набраны':'Доступно: по минимальным ставкам набралось '+usd2(k.minTotal)):adv.byRules?advLeftText(adv,k.minTotal):'До аванса осталось '+usd2(adv.amount-k.minTotal)+' по минимальным ставкам'));
   return el('div',{class:'card kpi-card'},
     el('div',{class:'head'},el('h3',{style:'font-size:15px'},'Мой KPI · '+perLabel(k.period)),el('span',{class:'mut sm'},'считается только зачтённое время')),
-    pbRow('План по сменам',k.shifts+'/'+planShifts+' дн. · '+hmin(k.hoursMin)+' из '+plan.hours+' ч',k.hoursMin/k.planMin*100,k.hoursDone??k.shiftsDone,k.overtimeMin?'Переработал на '+hmin(k.overtimeMin)+': эти часы не оплачиваются, доплата на усмотрение руководителя':''),
-    pbRow('План по лидам (FTD)',k.ftdCount+' из '+plan.leads,k.ftdCount/plan.leads*100,k.leadsDone),
+    pbRow('План по сменам',k.shifts+'/'+planShifts+' дн. · '+hmin(k.hoursMin)+' из '+fmtH(k.planMin)+' ч',k.planMin?k.hoursMin/k.planMin*100:100,k.hoursDone??k.shiftsDone,k.overtimeMin?'Переработал на '+hmin(k.overtimeMin)+': эти часы не оплачиваются, доплата на усмотрение руководителя':''),
+    pbRow('План по лидам (FTD)',k.ftdCount+' из '+planLeads,planLeads?k.ftdCount/planLeads*100:100,k.leadsDone),
     pbRow('Сегодня зачтено '+hmin(today)+' из '+plan.shiftH+' ч',toWhole?'ещё '+toWhole+' мин до целой смены':'смена закрыта',today/shiftMin*100,!toWhole),
     el('div',{class:'two-sums'},
       el('div',{class:'sumbox'},el('span',{class:'sm mut'},'По полным ставкам'),el('span',{class:'v ok2'},usd2(k.fullTotal)),el('span',{class:'sm mut'},'если выполнишь оба плана')),
@@ -5014,7 +5017,7 @@ async function openFinishModal(live,skew,opts={}){
 async function reportsTab(){
   const [rows,d]=await Promise.all([api('/shifts/mine'),api('/kpi/me')]);
   const k=d.kpi;
-  const tiles=el('div',{class:'kpis'},...[['Зачтено за месяц',hmin(k.hoursMin)],['Смен',k.shifts+' из '+(d.plan.hours/d.plan.shiftH)],['На проверке',rows.filter(r=>r.status==='pending').length],['Доп. бонусы',usd2(k.adjBonus)],['Штрафы',usd2(k.adjPenalty)]].map(([a,b])=>el('div',{class:'kpi'},el('small',{},a),el('b',{style:'font-size:20px'},String(b)))));
+  const tiles=el('div',{class:'kpis'},...[['Зачтено за месяц',hmin(k.hoursMin)],['Смен',k.shifts+' из '+Math.round(k.planMin/6/d.plan.shiftH)/10],['На проверке',rows.filter(r=>r.status==='pending').length],['Доп. бонусы',usd2(k.adjBonus)],['Штрафы',usd2(k.adjPenalty)]].map(([a,b])=>el('div',{class:'kpi'},el('small',{},a),el('b',{style:'font-size:20px'},String(b)))));
   const fmtF=r=>r.fields.filter(f=>f.value!==null&&f.value!=='').map(f=>f.name+' '+(typeof f.value==='number'?f.value.toLocaleString('ru-RU'):f.value)).join(' · ')||'—';
   const del=r=>r.status==='approved'?null:el('button',{class:'btn o s',type:'button',onclick:async()=>{try{await api('/shifts/'+r.id,{method:'DELETE'});toast('Отчёт удалён');render({soft:true})}catch(x){toast(x.message)}}},'Удалить');
   const trs=rows.map(r=>[td(new Date(r.day+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})),
@@ -5114,8 +5117,8 @@ async function accSum(){
     const tr=el('tr',{class:'rowc',tabindex:'0'},
       td(r.staff.name),
       el('td',{class:'n'},hmin(k.hoursMin),k.overtimeMin?el('div',{class:'sm',style:'color:var(--warn)'},'переработал +'+hmin(k.overtimeMin)):null),
-      td(k.shifts+'/'+(d.plan.hours/d.plan.shiftH),'n'),el('td',{title:k.hoursDone&&!k.shiftsDone?'Часы набраны, но FTD меньше '+d.plan.baseMinFtd+': ставка за часы минимальная':''},planPill(k.hoursDone??k.shiftsDone)),
-      td(k.ftdCount,'n'),el('td',{},planPill(k.leadsDone)),
+      td(k.shifts+'/'+Math.round(k.planMin/6/d.plan.shiftH)/10,'n'),el('td',{title:k.hoursDone&&!k.shiftsDone?'Часы набраны, но FTD меньше '+(k.needFtd??d.plan.baseMinFtd)+': ставка за часы минимальная':''},planPill(k.hoursDone??k.shiftsDone),k.indPlan&&k.planMin!==k.ratePlanMin?el('div',{class:'sm mut'},'личный '+fmtH(k.planMin)+' ч'):null),
+      td(k.ftdCount,'n'),el('td',{},planPill(k.leadsDone),k.indPlan&&k.planLeads!==d.plan.leads?el('div',{class:'sm mut'},'личный '+k.planLeads+' FTD'):null),
       el('td',{class:'n'},usd2(k.act.base),el('div',{class:'sm mut'},'ставка $'+k.act.baseRate)),
       el('td',{class:'n'},usd2(k.act.leadsPay),el('div',{class:'sm mut'},(k.payCount??k.ftdCount)+'×$'+k.act.price)),
       td(usd2(k.ftdBonus),'n'),td(usd2(k.dayBonus+(k.weekBonus||0)+(k.monthBonus||0)),'n'),td(usd2(k.depBonus||0),'n'),
@@ -5137,15 +5140,14 @@ async function accSum(){
   const dim=(()=>{const m=d.period||accState.period||kyivToday().slice(0,7);const[y,mo]=m.split('-').map(Number);return new Date(Date.UTC(y,mo,0)).getUTCDate()})();
   const paceP=(d.period||accState.period)===kyivToday().slice(0,7)?Number(kyivToday().slice(8))/dim*100:100;
   const lvc=p=>p>=paceP?'ok':p>=paceP*.85?'warn':'bad';
-  const planShifts=d.plan.hours/d.plan.shiftH,planLeads=d.plan.leads||0;
   const row=(a,v,cls)=>el('div',{class:'sc-r'+(cls?' '+cls:'')},el('span',{class:'a'},a),el('span',{class:'ld'}),el('span',{class:'v'},v));
-  const cards=R.map((r,i)=>{const k=r.kpi;
+  const cards=R.map((r,i)=>{const k=r.kpi,planShifts=Math.round(k.planMin/6/d.plan.shiftH)/10,planLeads=k.planLeads??(d.plan.leads||0);
     const sp=planShifts?k.shifts/planShifts*100:0,lp=planLeads?k.ftdCount/planLeads*100:0;
     const c=el('div',{class:'card sc',tabindex:'0',onclick:()=>{trs[i]&&trs[i].click();setTimeout(()=>detail.scrollIntoView({behavior:'smooth',block:'start'}),50)}},
       el('div',{class:'sc-n'},r.staff.name),
       el('div',{class:'sc-p'},el('span',{},'Смены: ',el('b',{class:lvc(sp)},Math.round(sp)+'%')),el('span',{},'Лиды: ',el('b',{class:lvc(lp)},Math.round(lp)+'%'))),
       row('Часы в эфире',hmin(k.hoursMin)+(k.overtimeMin?' (+'+hmin(k.overtimeMin)+')':'')),
-      row('Смен',k.shifts+' из '+n0(planShifts)),
+      row('Смен',k.shifts+' из '+planShifts),
       row('Лидов (FTD)',k.ftdCount+(planLeads?' из '+planLeads:'')),k.smallN?row('Из них < $'+k.ftdMin+' — оплата после додепа',String(k.smallN)):null,
       el('div',{class:'sc-sep'}),
       row('За смены (ставка $'+k.act.baseRate+')',usd2(k.act.base)),
@@ -5182,7 +5184,7 @@ async function accDetail(box,id){
   const step=(t,f,v,cls='')=>el('div',{class:'stepc'},el('b',{},t),el('span',{class:'r '+cls},v),el('span',{class:'f'},f));
   const tierNote=k.leadsDone?(k.act.price>plan.price?' ('+n+' лидов, все по повышенной цене)':''):' (план по лидам не выполнен)';
   const steps=[
-    step('Ставка за смены',(k.shiftsDone?'План по сменам выполнен':k.lowOk===false?'FTD '+k.ftdCount+' меньше '+plan.baseLowMinFtd+': часы не оплачиваются':k.hoursDone?'Часы набраны, но FTD '+k.ftdCount+' меньше '+plan.baseMinFtd+': ставка минимальная':'План по сменам не выполнен')+': $'+k.act.baseRate+' × '+(k.payMin??Math.min(k.hoursMin,k.planMin))+' ÷ '+k.planMin+' мин'+(k.adapt&&k.adapt.min?'. Из '+hmin(Math.min(k.hoursMin,k.planMin))+' часов плана '+hmin(k.adapt.min)+' — '+adaptLabel(k.adapt)+': ставкой не оплачиваются, за адаптацию отдельные бонусы ERP (ниже)':'')+(k.overtimeMin?'. Переработка '+hmin(k.overtimeMin)+' записана, но не оплачивается':''),usd2(k.act.base)),
+    step('Ставка за смены',(k.shiftsDone?(k.indPlan?'Личный план ('+fmtH(k.planMin)+' ч, '+k.planLeads+' FTD): смены выполнены':'План по сменам выполнен'):k.lowOk===false?'FTD '+k.ftdCount+' меньше '+(k.needFtdLow??plan.baseLowMinFtd)+': часы не оплачиваются':k.hoursDone?'Часы набраны, но FTD '+k.ftdCount+' меньше '+(k.needFtd??plan.baseMinFtd)+': ставка минимальная':'План по сменам не выполнен')+': $'+k.act.baseRate+' × '+(k.payMin??Math.min(k.hoursMin,k.planMin))+' ÷ '+(k.ratePlanMin??k.planMin)+' мин'+(k.adapt&&k.adapt.min?'. Из '+hmin(Math.min(k.hoursMin,k.ratePlanMin??k.planMin))+' часов плана '+hmin(k.adapt.min)+' — '+adaptLabel(k.adapt)+': ставкой не оплачиваются, за адаптацию отдельные бонусы ERP (ниже)':'')+(k.overtimeMin?'. Переработка '+hmin(k.overtimeMin)+' записана, но не оплачивается':''),usd2(k.act.base)),
     step('Лиды',(k.payCount??n)+' FTD × $'+k.act.price+tierNote+(k.smallN?'. Ещё '+k.smallN+' FTD с депозитами меньше $'+k.ftdMin+' — в количество FTD уже вошли, оплатятся, когда лид додепнёт':'')+((k.refCount??(n-(k.payCount??n)))?'. Рефералы ('+(k.refCount??(n-k.payCount))+') идут в план, но оплачиваются отдельной ставкой в «Доп.»':''),usd2(k.act.leadsPay)),
     step('Бонусы за FTD','Один уровень по сумме первого депозита, с запасом '+Math.round(plan.tol*100)+'% на курс',usd2(k.ftdBonus),'pos2'),
     step('Дневные бонусы',k.dayRows.filter(x=>x.hit).length+' дн. по $'+plan.day.bonus,usd2(k.dayBonus),'pos2'),

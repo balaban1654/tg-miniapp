@@ -138,6 +138,11 @@ export interface KpiResult {
   smallN?: number; // FTD этого месяца, у которых депозиты лида ещё меньше plan.ftdMin (ждут додепа)
   ftdMin?: number; // из них оплачиваются как лиды (без рефералов)
   adapt?: { since: string; until: string | null; min: number; ftd: number; pay: number } | null; // ERP: адаптация в этом месяце
+  ratePlanMin?: number; // минуты общего плана: из них считается цена часа (planMin — план самого стримера, может быть личным)
+  planLeads?: number; // план FTD стримера: личный или общий
+  indPlan?: boolean; // у стримера личный план (streamer_goals)
+  needFtd?: number; // сколько FTD нужно для полной ставки за часы
+  needFtdLow?: number; // … для минимальной ставки
   payMin?: number; // минуты, оплачиваемые ставкой: часы до плана без адаптации
   shiftsDone: boolean;
   hoursDone?: boolean; // часы по плану набраны (полная ставка ещё требует FTD не меньше plan.baseMinFtd)
@@ -175,7 +180,7 @@ export async function teamleadPay(leadId: number, period: string, plan: KpiPlan)
   const shifts = Number((await db.query(`SELECT count(*)::int AS n FROM shift_reports WHERE staff_id = $1 AND team AND status = 'approved' AND to_char(day, 'YYYY-MM') = $2`, [leadId, period])).rows[0].n);
   const rate = r2(p.mode === 'shift' ? shifts * p.amount : p.amount);
   const team = (await db.query(`SELECT id, name FROM staff WHERE parent_id = $1 AND (role = 'streamer' OR streams) AND deleted_at IS NULL AND active ORDER BY name`, [leadId])).rows as { id: number; name: string }[];
-  // Индивидуальный план стримера (Планы → «Индивидуальный план»): только для бонусов тимлида, зарплату стримера не меняет
+  // Индивидуальный план стримера (Планы → «Индивидуальный план»): в kpiCompute по нему же считается и зарплата стримера
   const ind = new Map(((await db.query(`SELECT staff_id, hours::float AS hours, ftd FROM streamer_goals WHERE period = $1 AND staff_id = ANY($2::int[])`, [period, team.map((t) => t.id)])).rows as { staff_id: number; hours: number | null; ftd: number | null }[]).map((r) => [r.staff_id, r]));
   const members = [];
   for (const m of team) {
@@ -235,6 +240,18 @@ export async function logActionFtd(): Promise<void> {
   const small = r.filter((x) => x.dep_sum < 45);
   console.log(`Бонус FTD по акции: лидов с акцией с декабря ${r.length}, из них депозиты < $45: ${small.length}`);
   for (const x of small) console.log(`Бонус FTD по акции: ${x.name} · лид ${x.tg_id} · FTD $${x.ftd} · депозиты $${x.dep_sum} · подключён ${new Date(x.at).toISOString()}`);
+}
+
+/** В лог деплоя: у кого в этом месяце личный план и что по нему вышло */
+export async function logIndPlans(): Promise<void> {
+  const period = (await db.query(`SELECT to_char(now() AT TIME ZONE '${TZ}', 'YYYY-MM') AS m`)).rows[0].m as string;
+  const plan = await planFor(period);
+  const r = (await db.query(`SELECT g.staff_id, s.name FROM streamer_goals g JOIN staff s ON s.id = g.staff_id WHERE g.period = $1 AND (g.hours IS NOT NULL OR g.ftd IS NOT NULL) ORDER BY s.name`, [period])).rows as { staff_id: number; name: string }[];
+  console.log(`Бонус личный план ${period}: стримеров ${r.length}`);
+  for (const x of r) {
+    const k = await kpiFor(x.staff_id, period, plan);
+    console.log(`Бонус личный план: ${x.name} · часы ${(k.hoursMin / 60).toFixed(1)} из ${(k.planMin / 60).toFixed(1)} ${k.hoursDone ? '✓' : '✗'} · FTD ${k.ftdCount} из ${k.planLeads} ${k.leadsDone ? '✓' : '✗'} · ставка $${k.act.baseRate} → $${k.act.base} · лиды $${k.act.leadsPay} · всего $${k.total}`);
+  }
 }
 
 /** Расчёт за месяц по правилам KPI. Часы берутся только из зачтённых отчётов, лиды это FTD по ссылкам стримера. */
@@ -307,22 +324,29 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
   const depBonusRaw = Number((await db.query(`SELECT coalesce(sum(amount), 0)::float AS s FROM dep_bonus_requests WHERE staff_id = $1 AND period = $2 AND status = 'approved'`, [staffId, period])).rows[0].s);
   const paid = Number((await db.query(`SELECT coalesce(sum(amount), 0)::float AS s FROM staff_payouts WHERE staff_id = $1 AND period = $2`, [staffId, period])).rows[0].s);
 
-  const planMin = plan.hours * 60;
+  // Личный план стримера (streamer_goals) заменяет общий: выполнил его — план выполнен, ставка и цена лида полные.
+  // Пороги FTD для ставки за часы не выше личного плана FTD. Цена часа прежняя — от общего плана часов
+  const goal = (await db.query('SELECT hours::float AS hours, ftd FROM streamer_goals WHERE staff_id = $1 AND period = $2', [staffId, period])).rows[0] as { hours: number | null; ftd: number | null } | undefined;
+  const ratePlanMin = plan.hours * 60;
+  const planMin = goal?.hours != null ? Math.round(goal.hours * 60) : ratePlanMin;
+  const planLeads = goal?.ftd ?? plan.leads;
+  const needFtd = Math.min(plan.baseMinFtd || 0, goal?.ftd ?? Infinity);
+  const needFtdLow = Math.min(plan.baseLowMinFtd || 0, goal?.ftd ?? Infinity);
   const n = ftdAll;
   // Рефералы идут в FTD для плана и порогов цены (40, 50), но в «Лиды» не оплачиваются: за них отдельная ставка за реферала
   const nPay = ftd.filter((f) => !f.ref).length;
   // План по часам выполнен, только если ещё и FTD не меньше baseMinFtd: иначе часы оплачиваются по минимальной ставке
   const hoursDone = hoursMin >= planMin;
-  const shiftsDone = hoursDone && n >= (plan.baseMinFtd || 0);
-  const leadsDone = n >= plan.leads;
+  const shiftsDone = hoursDone && n >= needFtd;
+  const leadsDone = n >= planLeads;
   const tierPrice = () => plan.tiers.slice().sort((a, b) => b.from - a.from).find((t) => n >= t.from)?.price ?? plan.price;
   // Минимальная ставка тоже с условием: FTD меньше baseLowMinFtd - часы не оплачиваются (и в «по минимальным», и по факту)
-  const lowOk = n >= (plan.baseLowMinFtd || 0);
+  const lowOk = n >= needFtdLow;
   const low = lowOk ? plan.baseLow : 0;
   const mode = (m: 'full' | 'min' | 'actual') => {
     const baseRate = m === 'full' ? plan.base : m === 'min' ? low : shiftsDone ? plan.base : low;
     const price = m === 'full' ? tierPrice() : m === 'min' ? plan.priceLow : leadsDone ? tierPrice() : plan.priceLow;
-    return { base: r2((baseRate * payMin) / planMin), baseRate, price, leadsPay: r2(nPay * price) };
+    return { base: r2((baseRate * payMin) / ratePlanMin), baseRate, price, leadsPay: r2(nPay * price) };
   };
   const act = mode('actual');
   const full = mode('full');
@@ -384,6 +408,11 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
     period,
     hoursMin,
     planMin,
+    ratePlanMin,
+    planLeads,
+    indPlan: goal != null && (goal.hours != null || goal.ftd != null),
+    needFtd,
+    needFtdLow,
     shifts: Math.floor(hoursMin / (plan.shiftH * 60)),
     ftdCount: n,
     payCount: nPay,
@@ -397,7 +426,7 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
     hoursDone,
     lowOk,
     leadsDone,
-    overtimeMin: Math.max(0, hoursMin - planMin),
+    overtimeMin: Math.max(0, hoursMin - ratePlanMin),
     act,
     full,
     min,
@@ -1794,7 +1823,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     for (const l of leads) out.push({ ...l, ...(await teamGoals(l.id, plan)) });
     return out;
   });
-  // Индивидуальный план стримеров на месяц (для зарплаты тимлида), по командам
+  // Индивидуальный план стримеров на месяц (для зарплаты стримера и бонусов тимлида), по командам
   app.get<{ Querystring: { period?: string } }>('/streamer-goals', { preHandler: admin }, async (req, reply) => {
     const period = /^\d{4}-\d{2}$/.test(String(req.query.period)) ? String(req.query.period) : (await db.query(`SELECT to_char(now() AT TIME ZONE '${TZ}', 'YYYY-MM') AS m`)).rows[0].m as string;
     const plan = await planFor(period);
@@ -2009,6 +2038,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
           commissionCard: commMonth.get(s.id) ?? 0,
           hoursMin: k.hoursMin,
           planMin: k.planMin,
+          planLeads: k.planLeads ?? plan.leads,
           shifts: k.shifts,
           baseMin: k.min.base,
           baseFull: k.full.base,
@@ -2099,8 +2129,10 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const net = r2(commission - salaries - expenses);
 
     const lagging = out
-      .filter((x) => x.role === 'streamer' && x.active && paceMin > 0 && x.month.hoursMin < paceMin)
-      .map((x) => ({ id: x.id, name: x.name, hoursMin: x.month.hoursMin, level: x.month.hoursMin < paceMin * 0.85 ? 'bad' : 'warn' }))
+      // График — от плана самого стримера (личного, если поставлен)
+      .map((x) => ({ x, pm: plan.hours ? (paceMin * x.month.planMin) / (plan.hours * 60) : 0 }))
+      .filter(({ x, pm }) => x.role === 'streamer' && x.active && pm > 0 && x.month.hoursMin < pm)
+      .map(({ x, pm }) => ({ id: x.id, name: x.name, hoursMin: x.month.hoursMin, planMin: x.month.planMin, level: x.month.hoursMin < pm * 0.85 ? 'bad' : 'warn' }))
       .sort((a, b) => a.hoursMin - b.hoursMin);
 
     // Тимлиду: кольца общего результата компании (все стримеры) против плана месяца
@@ -2286,7 +2318,8 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const refMonth = ref.slice(0, 7);
     const curMonth = today.slice(0, 7);
     const k = await kpiFor(me.id, refMonth, plan);
-    const planMin = plan.hours * 60;
+    // План самого стримера: личный, если он поставлен
+    const planMin = k.planMin, planHours = Math.round(planMin / 6) / 10, planLeads = k.planLeads ?? plan.leads;
     const paceMin = planMin * (refMonth === curMonth ? Number(today.slice(8, 10)) / monthLen(refMonth) : 1);
     const pace = refMonth === curMonth ? Number(today.slice(8, 10)) / monthLen(refMonth) : 1;
 
@@ -2355,9 +2388,9 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
       now: new Date().toISOString(),
       today,
       range: { from, to, ref, refMonth, whole: from.endsWith('-01') && to === lastOfMonth(from.slice(0, 7)) },
-      plan: { hours: plan.hours, shiftH: plan.shiftH, leads: plan.leads, planMin, paceMin, pace, dayCount: plan.day.count, weekCount: plan.week?.count ?? 10, monthCount: plan.month?.count ?? 30, advance: plan.advance },
+      plan: { hours: planHours, shiftH: plan.shiftH, leads: planLeads, planMin, paceMin, pace, common: { hours: plan.hours, planMin: plan.hours * 60, paceMin: plan.hours * 60 * pace }, dayCount: plan.day.count, weekCount: plan.week?.count ?? 10, monthCount: plan.month?.count ?? 30, advance: plan.advance },
       me: { id: me.id, name: me.name },
-      month: { period: refMonth, hoursMin: k.hoursMin, totalMin: k.hoursMin + (refMonth === today.slice(0, 7) ? t.pendingToday + elapsed : 0), shifts: k.shifts, planShifts: plan.hours / plan.shiftH, ftd: k.ftdCount },
+      month: { period: refMonth, hoursMin: k.hoursMin, totalMin: k.hoursMin + (refMonth === today.slice(0, 7) ? t.pendingToday + elapsed : 0), shifts: k.shifts, planShifts: planHours / plan.shiftH, ftd: k.ftdCount },
       today_: { minutes: todayMin, shiftMin, minLeft: Math.max(0, shiftMin - todayMin), live },
       // Сумма только по FTD: додепы и комиссию стример не видит
       funnel: { clicks, regs: ev.reg, ftd: ev.ftd, ftdSum: r2(ev.ftdSum), churned: churnedN },

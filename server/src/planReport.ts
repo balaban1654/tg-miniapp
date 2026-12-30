@@ -67,13 +67,13 @@ export function buildPlanText(d: any): string {
   out.push(line('💳', 'FTD', t.ftd ?? 0, g.ftd ?? 0, grp));
   out.push(line('💰', 'Все депозиты', t.deposits ?? 0, g.deposits ?? 0, usd));
 
-  // По сотрудникам: только активные стримеры; план к сегодняшнему дню (личный план часов, FTD из KPI-плана)
+  // По сотрудникам: только активные стримеры; план к сегодняшнему дню (личный план стримера, если стоит, иначе общий)
   const planLeads = Number(d.plan?.leads) || 0;
   const S = ((d.streamers ?? []) as any[]).filter((s) => s.role === 'streamer' && s.active).map((s) => {
     const hMin = Number(s.month?.hoursMin) || 0;
     const hPlan = (Number(s.month?.planMin) || Number(d.plan?.planMin) || 0) * pace;
     const ftd = Number(s.month?.ftd) || 0;
-    const fPlan = planLeads * pace;
+    const fPlan = (Number(s.month?.planLeads ?? planLeads) || 0) * pace;
     const rh = hPlan > 0 ? hMin / hPlan : 1;
     const rf = fPlan > 0 ? ftd / fPlan : 1;
     const worst = Math.min(rh, rf);
