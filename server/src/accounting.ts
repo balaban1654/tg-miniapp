@@ -1288,7 +1288,9 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     if (!s) return reply.code(404).send({ error: 'Сотрудник не найден' });
     const adj = (await db.query(`SELECT a.id, a.kind, a.amount::float AS amount, a.comment, a.created_at, c.name AS by FROM staff_adjustments a LEFT JOIN staff c ON c.id = a.created_by WHERE a.staff_id = $1 AND a.period = $2 ORDER BY a.id`, [id, period])).rows;
     const pay = (await db.query(`SELECT id, kind, amount::float AS amount, note, created_at FROM staff_payouts WHERE staff_id = $1 AND period = $2 ORDER BY id`, [id, period])).rows;
-    return { plan, period, staff: s, kpi: withTeam(await kpiFor(id, period, plan), await teamPayFor(s, period, plan)), adjustments: adj, payouts: pay };
+    // Принятые бонусы за додепы по градациям — для текста отчёта стримеру
+    const depItems = ((await db.query(`SELECT tier, amount::float AS amount, count(*)::int AS n FROM dep_bonus_requests WHERE staff_id = $1 AND period = $2 AND status = 'approved' GROUP BY tier, amount ORDER BY tier`, [id, period])).rows as { tier: number; amount: number; n: number }[]).map((r) => ({ ...r, name: plan.depTiers[r.tier - 1]?.name ?? '', from: plan.depTiers[r.tier - 1]?.from ?? 0 }));
+    return { plan, period, staff: s, kpi: withTeam(await kpiFor(id, period, plan), await teamPayFor(s, period, plan)), adjustments: adj, payouts: pay, depItems };
   });
 
   // ----- Закрытие месяца -----

@@ -5178,6 +5178,74 @@ async function accSum(){
   return[tiles,R.length?tbl:el('div',{class:'card empty'},'Сотрудников пока нет. Добавьте их в разделе «Сотрудники».'),R.length?list:null,el('div',{class:'mut sm'},'Нажмите на строку, чтобы увидеть разбор начисления.'),detail,refBox];
 }
 
+/** Отчёт о зарплате стримеру обычным текстом (для сообщения в Telegram): из тех же цифр, что «Разбор начисления». Коротко: за что каждая сумма и почему такая ставка */
+function payReportText(d,withNotes){
+  const k=d.kpi,plan=d.plan,n=k.ftdCount,pay=k.payCount??n,refs=k.refCount??(n-pay),cur=d.period===kyivToday().slice(0,7);
+  const m=v=>(v<0?'−':'')+'$'+Math.abs(Number(v)||0).toLocaleString('ru-RU',{minimumFractionDigits:Number.isInteger(Number(v))?0:2,maximumFractionDigits:2});
+  const day=x=>new Date(x+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+  const planN=k.planLeads??plan.leads,own=k.indPlan?' (личный план)':'',sh=x=>new Date(x+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+  const o=['📊 Зарплата за '+perLabel(d.period).toLowerCase(),d.staff.name+(cur?' · предварительно, на '+day(kyivToday()):''),''];
+  // Кто не стримит (только ставка команды), тому блоки смен и лидов не нужны
+  if(k.hoursMin||n||!k.team){
+    // Смены: выполнен ли план, какая ставка из-за этого и как посчитано
+    const hDone=k.hoursDone??k.shiftsDone,payMin=k.payMin??Math.min(k.hoursMin,k.planMin),ratePlan=k.ratePlanMin??k.planMin,needF=k.needFtd??plan.baseMinFtd,needL=k.needFtdLow??plan.baseLowMinFtd;
+    o.push('🕒 СМЕНЫ: '+m(k.act.base),hmin(k.hoursMin)+' из '+fmtH(k.planMin)+' ч'+(k.planMin!==ratePlan?own:'')+' — план '+(hDone?'выполнен ✅':'не выполнен ❌'));
+    if(!hDone)o.push('Не хватило '+hmin(k.planMin-k.hoursMin));
+    if(k.shiftsDone)o.push('Поэтому ставка полная: '+m(k.act.baseRate));
+    else if(k.lowOk===false)o.push('За часы не начислено: нужно от '+needL+' FTD за месяц, а сейчас '+n);
+    else o.push(hDone?'Для полной ставки '+m(plan.base)+' нужно ещё и '+needF+' FTD, а сейчас '+n+' — поэтому ставка минимальная: '+m(k.act.baseRate):'Поэтому ставка минимальная: '+m(k.act.baseRate)+' (при выполненном плане — '+m(plan.base)+')');
+    if(k.act.base)o.push(m(k.act.baseRate)+' за '+fmtH(ratePlan)+' ч × оплачено '+hmin(payMin)+' = '+m(k.act.base));
+    if(k.adapt&&k.adapt.min)o.push('Часы адаптации ('+hmin(k.adapt.min)+') оплачены отдельно — в премиях');
+    if(k.overtimeMin)o.push('Сверх '+fmtH(ratePlan)+' ч: '+hmin(k.overtimeMin)+' — не оплачивается');
+    // Лиды: цена зависит от плана FTD
+    o.push('','👥 ЛИДЫ: '+m(k.act.leadsPay),n+' FTD из '+planN+(planN!==plan.leads?own:'')+' — план '+(k.leadsDone?'выполнен ✅':'не выполнен ❌'));
+    o.push(k.leadsDone?'Поэтому цена за лида '+(k.act.price>plan.price?'повышенная':'полная')+': '+m(k.act.price):'Не хватило '+(planN-n)+' FTD, поэтому цена минимальная: '+m(k.act.price)+' (при выполненном плане — '+m(plan.price)+')');
+    o.push(pay+' FTD × '+m(k.act.price)+' = '+m(k.act.leadsPay));
+    if(k.smallN)o.push('Ещё '+k.smallN+' FTD с депозитами меньше '+m(k.ftdMin)+' — оплатятся, когда лид додепнёт');
+    const adN=n-pay-refs-(k.smallN||0);if(k.adapt&&adN>0)o.push('FTD на адаптации ('+adN+') вошли в план, оплачены отдельно — в премиях');
+    if(refs>0)o.push('Рефералы ('+refs+') вошли в план, оплачены отдельно — в премиях');
+    // Бонусы: за что каждый
+    const B=[],no=[];
+    (k.tiers||[]).filter(t=>t.n).forEach(t=>B.push('• Первый депозит от '+m(t.over)+': '+t.n+' × '+m(t.bonus)+' = '+m(t.n*t.bonus)));
+    const dh=(k.dayRows||[]).filter(x=>x.hit),wh=(k.weekRows||[]).filter(x=>x.hit);
+    if(dh.length&&k.dayBonus)B.push('• '+plan.day.count+' FTD за день: '+dh.map(x=>sh(x.d)).join(', ')+' — '+(dh.length>1?dh.length+' × '+m(plan.day.bonus)+' = ':'')+m(k.dayBonus));else no.push('дневной ('+plan.day.count+' FTD за день)');
+    if(plan.week){if(k.weekBonus)B.push('• '+plan.week.count+' FTD за неделю: '+wh.map(x=>sh(x.from)+' – '+sh(x.to)).join(', ')+' — '+m(k.weekBonus));else if((k.weekRows||[]).length)no.push('недельный ('+plan.week.count+' FTD, лучшая неделя — '+Math.max(...k.weekRows.map(x=>x.n))+')')}
+    if(plan.month){if(k.monthBonus)B.push('• '+plan.month.count+' FTD за месяц — '+m(k.monthBonus));else if(d.period>=plan.month.from)no.push('месячный ('+(k.monthN||0)+' из '+plan.month.count+' FTD)')}
+    (d.depItems||[]).forEach(x=>B.push('• Додепы лида от '+m(x.from)+(x.name?' ('+x.name+')':'')+': '+x.n+' × '+m(x.amount)+' = '+m(x.n*x.amount)));
+    o.push('','💎 БОНУСЫ ЗА ДЕПОЗИТЫ И FTD: '+m((k.ftdBonus||0)+(k.dayBonus||0)+(k.weekBonus||0)+(k.monthBonus||0)+(k.depBonus||0)),...B);
+    if(no.length)o.push('Не набраны: '+no.join(', ')+'. Считаются FTD от '+m(plan.day.min));
+  }
+  if(k.team&&k.team.accrued){if(o[o.length-1])o.push('');o.push('💼 СТАВКА: '+m(k.team.accrued))}
+  const note=a=>withNotes&&a.comment?' — '+a.comment.replace(/\s+/g,' ').trim():'';
+  const bon=d.adjustments.filter(a=>a.kind==='bonus'),pen=d.adjustments.filter(a=>a.kind!=='bonus');
+  if(bon.length)o.push('','🎁 ПРЕМИИ: '+m(k.adjBonus),...bon.map(a=>'• '+m(a.amount)+note(a)));
+  if(pen.length)o.push('','⚠️ ШТРАФЫ: '+m(-k.adjPenalty),...pen.map(a=>'• '+m(-a.amount)+note(a)));
+  o.push('','ИТОГО: '+m(k.total));
+  if(k.paid)o.push('Уже выплачено: '+m(k.paid));
+  o.push('💵 К ВЫПЛАТЕ: '+m(k.due));
+  return o.join('\n');
+}
+/** Окно с отчётом: текст можно поправить перед копированием */
+function payReportDialog(d){
+  document.querySelectorAll('.lc-overlay').forEach(x=>x.remove());
+  const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true','aria-label':'Отчёт о зарплате'});
+  const close=()=>{ov.remove();document.removeEventListener('keydown',onKey)};
+  const onKey=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',onKey);
+  ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});
+  const ta=el('textarea',{class:'big',rows:'18','aria-label':'Текст отчёта',style:'min-height:min(440px,52vh);line-height:1.5;font-size:14px'});
+  const ch=el('input',{type:'checkbox',style:'width:18px;height:18px;flex:none;margin:0',onchange:()=>{ta.value=payReportText(d,ch.checked)}});ch.checked=true;
+  ta.value=payReportText(d,true);
+  const copy=el('button',{class:'btn',type:'button',onclick:async()=>{
+    try{await navigator.clipboard.writeText(ta.value)}catch{ta.focus();ta.select();if(!document.execCommand('copy')){toast('Не удалось скопировать — текст выделен, нажмите Ctrl+C');return}}
+    toast('Отчёт скопирован, можно вставлять в чат');close()}},'Скопировать');
+  ov.append(el('div',{class:'lc',style:'width:min(560px,100%)'},
+    el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Отчёт: '+d.staff.name+', '+perLabel(d.period)),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
+    ta,
+    d.adjustments.some(a=>a.comment)?el('label',{class:'ck',style:'display:flex;gap:8px;align-items:center;cursor:pointer'},ch,'С комментариями к премиям и штрафам'):null,
+    el('div',{class:'mut sm'},'Текст можно поправить перед копированием.'),
+    el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),copy)));
+  document.body.append(ov);
+}
 async function accDetail(box,id){
   const d=await api('/kpi/'+id+'?period='+accState.period);
   const k=d.kpi,plan=d.plan,n=k.ftdCount;
@@ -5198,7 +5266,7 @@ async function accDetail(box,id){
   const dayTbl=k.dayRows.length?ctrT(table(['День (до 03:00)','FTD от $'+plan.day.min,'Бонус'],k.dayRows.map(x=>[td(new Date(x.d+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'})),td(x.n+' из '+plan.day.count+(x.all>x.n?' (всего '+x.all+')':''),'n'),td(x.hit?'+$'+plan.day.bonus:'—','n')]),'')):el('div',{class:'mut sm'},'Дней с тремя и более FTD от $'+plan.day.min+' не было.');
   const pays=d.payouts.length?ctrT(table(['Выплата','Сумма','Заметка',''],d.payouts.map(p=>[td({advance:'Аванс',final:'Итоговая',extra:'Доплата'}[p.kind]+' · '+date(p.created_at)),td(usd2(p.amount),'n'),td(p.note||'—'),el('td',{style:'white-space:nowrap'},el('button',{class:'btn o s',type:'button',title:'Эта выплата за прошлый месяц: перенести её туда',onclick:async()=>{try{await api('/payouts/'+p.id,{method:'PATCH',body:{period:perShift(d.period,-1)}});toast('Выплата перенесена в '+perLabel(perShift(d.period,-1)));accRefresh()}catch(x){toast(x.message)}}},'← в '+perLabel(perShift(d.period,-1))),' ',el('button',{class:'btn o s',type:'button',onclick:async()=>{await api('/payouts/'+p.id,{method:'DELETE'});accRefresh()}},'Удалить'))]),'')):null;
   box.replaceChildren(el('div',{class:'detailc'},
-    el('div',{class:'head'},el('h3',{style:'font-size:15px'},'Разбор начисления: '+d.staff.name+', '+perLabel(d.period)),el('div',{style:'display:flex;gap:6px;align-items:center'},el('span',{class:'mut sm'},'смены'),planPill(k.hoursDone??k.shiftsDone),el('span',{class:'mut sm'},'лиды'),planPill(k.leadsDone))),
+    el('div',{class:'head'},el('h3',{style:'font-size:15px'},'Разбор начисления: '+d.staff.name+', '+perLabel(d.period)),el('div',{style:'display:flex;gap:6px;align-items:center;flex-wrap:wrap'},el('button',{class:'btn o s',type:'button',title:'Текст для сообщения стримеру',style:'margin-right:8px',onclick:()=>payReportDialog(d)},'Отчёт текстом'),el('span',{class:'mut sm'},'смены'),planPill(k.hoursDone??k.shiftsDone),el('span',{class:'mut sm'},'лиды'),planPill(k.leadsDone))),
     el('div',{class:'steps2'},steps),
     el('div',{class:'totalc'},el('span',{class:'mut'},'Итого начислено'),el('b',{class:'mono',style:'font-size:24px;color:var(--acc2)'},usd2(k.total))),
     el('div',{class:'totalc',style:'border:0;padding:0'},el('span',{class:'mut'},'Выплачено '+usd2(k.paid)),el('b',{class:'mono'},'К выплате '+usd2(k.due))),
