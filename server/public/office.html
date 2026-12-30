@@ -2710,7 +2710,7 @@ function indPlanDialog(){
     box.replaceChildren(
       el('div',{class:'lc-head'},el('h3',{style:'font-size:18px'},'Индивидуальный план'),el('button',{class:'btn o s',type:'button','aria-label':'Закрыть',onclick:close},'✕')),
       el('div',{style:'display:flex;align-items:center;gap:8px'},el('button',{class:'btn o s',type:'button','aria-label':'Прошлый месяц',onclick:()=>{period=shift(period,-1);draw()}},'‹'),el('b',{style:'min-width:150px;text-align:center'},lbl),el('button',{class:'btn o s',type:'button','aria-label':'Следующий месяц',onclick:()=>{period=shift(period,1);draw()}},'›'),d.closed?el('span',{class:'pill p-bad'},'месяц закрыт'):null),
-      el('div',{class:'mut sm'},'Личный план стримера на месяц. Выполнил личный план — план считается выполненным: стримеру идут полная ставка за часы и полная цена лида, тимлидеру — бонусы. Часы оплачиваются по обычной цене часа, за сколько отработал. Пустое поле — общий план.'),
+      el('div',{class:'mut sm'},'Личный план стримера на месяц. Выполнил личный план — план считается выполненным: стримеру идёт полная цена лида, тимлидеру — бонусы. Полная ставка за часы — если выполнен план часов и есть FTD не меньше порога из KPI-плана (15): при личном плане меньше порога ставка минимальная. Часы оплачиваются по обычной цене часа, за сколько отработал. Пустое поле — общий план.'),
       tbl,err,
       el('div',{style:'display:flex;gap:8px;justify-content:flex-end'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),save));
   };
@@ -5191,9 +5191,10 @@ function payReportText(d,withNotes){
     const hDone=k.hoursDone??k.shiftsDone,payMin=k.payMin??Math.min(k.hoursMin,k.planMin),ratePlan=k.ratePlanMin??k.planMin,needF=k.needFtd??plan.baseMinFtd,needL=k.needFtdLow??plan.baseLowMinFtd;
     o.push('🕒 СМЕНЫ: '+m(k.act.base),hmin(k.hoursMin)+' из '+fmtH(k.planMin)+' ч'+(k.planMin!==ratePlan?own:'')+' — план '+(hDone?'выполнен ✅':'не выполнен ❌'));
     if(!hDone)o.push('Не хватило '+hmin(k.planMin-k.hoursMin));
+    if(needF)o.push(n+' FTD из '+needF+' для ставки '+m(plan.base)+(n>=needF?' ✅':' ❌'));
     if(k.shiftsDone)o.push('Поэтому ставка полная: '+m(k.act.baseRate));
     else if(k.lowOk===false)o.push('За часы не начислено: нужно от '+needL+' FTD за месяц, а сейчас '+n);
-    else o.push(hDone?'Для полной ставки '+m(plan.base)+' нужно ещё и '+needF+' FTD, а сейчас '+n+' — поэтому ставка минимальная: '+m(k.act.baseRate):'Поэтому ставка минимальная: '+m(k.act.baseRate)+' (при выполненном плане — '+m(plan.base)+')');
+    else o.push('Поэтому ставка минимальная: '+m(k.act.baseRate)+'. Для '+m(plan.base)+' нужн'+(needF?'ы и план часов, и '+needF+' FTD':'о выполнить план часов'));
     if(k.act.base)o.push(m(k.act.baseRate)+' за '+fmtH(ratePlan)+' ч × оплачено '+hmin(payMin)+' = '+m(k.act.base));
     if(k.adapt&&k.adapt.min)o.push('Часы адаптации ('+hmin(k.adapt.min)+') оплачены отдельно — в премиях');
     if(k.overtimeMin)o.push('Сверх '+fmtH(ratePlan)+' ч: '+hmin(k.overtimeMin)+' — не оплачивается');

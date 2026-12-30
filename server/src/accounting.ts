@@ -324,13 +324,14 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
   const depBonusRaw = Number((await db.query(`SELECT coalesce(sum(amount), 0)::float AS s FROM dep_bonus_requests WHERE staff_id = $1 AND period = $2 AND status = 'approved'`, [staffId, period])).rows[0].s);
   const paid = Number((await db.query(`SELECT coalesce(sum(amount), 0)::float AS s FROM staff_payouts WHERE staff_id = $1 AND period = $2`, [staffId, period])).rows[0].s);
 
-  // Личный план стримера (streamer_goals) заменяет общий: выполнил его — план выполнен, ставка и цена лида полные.
-  // Пороги FTD для ставки за часы не выше личного плана FTD. Цена часа прежняя — от общего плана часов
+  // Личный план стримера (streamer_goals) заменяет общий: выполнил его — план выполнен, цена лида полная.
+  // Полная ставка за часы — план часов И baseMinFtd (15) FTD: личный план FTD этот порог не снижает (решение владельца 30.12), ставка тогда минимальная.
+  // Порог минимальной ставки (5) не выше личного плана FTD. Цена часа прежняя — от общего плана часов
   const goal = (await db.query('SELECT hours::float AS hours, ftd FROM streamer_goals WHERE staff_id = $1 AND period = $2', [staffId, period])).rows[0] as { hours: number | null; ftd: number | null } | undefined;
   const ratePlanMin = plan.hours * 60;
   const planMin = goal?.hours != null ? Math.round(goal.hours * 60) : ratePlanMin;
   const planLeads = goal?.ftd ?? plan.leads;
-  const needFtd = Math.min(plan.baseMinFtd || 0, goal?.ftd ?? Infinity);
+  const needFtd = plan.baseMinFtd || 0;
   const needFtdLow = Math.min(plan.baseLowMinFtd || 0, goal?.ftd ?? Infinity);
   const n = ftdAll;
   // Рефералы идут в FTD для плана и порогов цены (40, 50), но в «Лиды» не оплачиваются: за них отдельная ставка за реферала
