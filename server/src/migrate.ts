@@ -4,7 +4,7 @@ import { db } from './db.js';
 
 /** Удалённый сотрудник код кампании не держит: освобождаем, чтобы его можно было отдать другому */
 export async function freeCampaigns(): Promise<void> {
-  const r = (await db.query(`UPDATE staff s SET po_campaign = NULL FROM staff o WHERE o.id = s.id AND s.deleted_at IS NOT NULL AND s.po_campaign IS NOT NULL RETURNING s.name, o.po_campaign AS code`)).rows as { name: string; code: string }[];
+  const r = (await db.query(`UPDATE staff s SET po_campaign_was = s.po_campaign, po_campaign = NULL FROM staff o WHERE o.id = s.id AND s.deleted_at IS NOT NULL AND s.po_campaign IS NOT NULL RETURNING s.name, o.po_campaign AS code`)).rows as { name: string; code: string }[];
   for (const x of r) console.log(`Код кампании освобождён: ${x.code} (удалённый сотрудник ${x.name})`);
 }
 

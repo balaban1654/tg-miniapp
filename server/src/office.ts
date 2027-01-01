@@ -567,13 +567,39 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
     const id = Number(req.params.id);
     if (id === req.staff!.id) return reply.code(400).send({ error: 'Себя удалить нельзя' });
     const r = await db.query(
-      `UPDATE staff SET active = FALSE, deleted_at = now(), login = login || '~удалён' || id, totp_secret = NULL, po_campaign = NULL WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
+      `UPDATE staff SET active = FALSE, deleted_at = now(), login = login || '~удалён' || id, totp_secret = NULL, po_campaign_was = po_campaign, po_campaign = NULL WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
       [id],
     );
     if (!r.rowCount) return reply.code(404).send({ error: 'Сотрудник не найден' });
     await db.query('UPDATE staff SET parent_id = NULL WHERE parent_id = $1', [id]);
     await db.query('DELETE FROM sessions WHERE staff_id = $1', [id]).catch(() => {});
     return { ok: true };
+  });
+
+  // Удалённые сотрудники: данные их целы, можно вернуть
+  app.get('/staff/deleted', { preHandler: need('admin') }, async () =>
+    (await db.query(
+      `SELECT s.id, s.name, s.role, regexp_replace(s.login, '~удалён' || s.id || '$', '') AS login, s.deleted_at, s.po_campaign_was, p.name AS parent_name,
+              (SELECT count(*)::int FROM leads l WHERE l.owner_id = s.id) AS leads,
+              (SELECT count(*)::int FROM shift_reports r WHERE r.staff_id = s.id AND r.status = 'approved') AS shifts
+         FROM staff s LEFT JOIN staff p ON p.id = s.parent_id AND p.deleted_at IS NULL
+        WHERE s.deleted_at IS NOT NULL ORDER BY s.deleted_at DESC`)).rows);
+
+  // Вернуть удалённого: прежний логин и код кампании — если их за это время никто не занял
+  app.post<{ Params: { id: string } }>('/staff/:id/restore', { preHandler: need('admin') }, async (req, reply) => {
+    const id = Number(req.params.id);
+    const s = (await db.query(`SELECT name, po_campaign_was AS code, regexp_replace(login, '~удалён' || id || '$', '') AS login FROM staff WHERE id = $1 AND deleted_at IS NOT NULL`, [id])).rows[0] as { name: string; code: string | null; login: string } | undefined;
+    if (!s) return reply.code(404).send({ error: 'Среди удалённых такого сотрудника нет' });
+    const loginBusy = Boolean((await db.query('SELECT 1 FROM staff WHERE login = $1 AND id <> $2', [s.login, id])).rowCount);
+    const login = loginBusy ? `${s.login.slice(0, 32)}_${id}` : s.login;
+    const codeBusy = s.code ? ((await db.query('SELECT name FROM staff WHERE lower(po_campaign) = lower($1) AND id <> $2', [s.code, id])).rows[0]?.name as string | undefined) : undefined;
+    await db.query(
+      `UPDATE staff SET active = TRUE, deleted_at = NULL, login = $2, po_campaign = $3, po_campaign_was = NULL,
+              parent_id = (SELECT p.id FROM staff p WHERE p.id = staff.parent_id AND p.deleted_at IS NULL) WHERE id = $1`,
+      [id, login, s.code && !codeBusy ? s.code : null],
+    );
+    await syncAdminStreams();
+    return { ok: true, name: s.name, login, loginBusy, code: s.code, codeBusy: codeBusy ?? null };
   });
 
   app.patch<{ Params: { id: string } }>('/staff/:id', { preHandler: need('admin') }, async (req, reply) => {

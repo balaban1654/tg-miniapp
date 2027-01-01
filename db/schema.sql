@@ -174,6 +174,8 @@ ALTER TABLE push_templates ADD COLUMN IF NOT EXISTS to_staff_channel BOOLEAN NOT
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS taken_from INT REFERENCES staff(id) ON DELETE SET NULL;
 -- Удалённый сотрудник: скрыт из списков и не может войти, но остаётся в истории (лиды, зарплата, сообщения)
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+-- Код кампании удалённого сотрудника: при возврате ставится обратно, если его никто не занял
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS po_campaign_was TEXT;
 -- Блокировка лида админом (за поведение, второй аккаунт): без Mini App, пушей и воронки бота; в поддержку писать может
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS banned_at TIMESTAMPTZ;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS ban_reason TEXT;
