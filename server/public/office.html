@@ -1257,7 +1257,7 @@ const dxText=r=>dmy(r.from)+' - '+dmy(r.to);
 const dxSame=(a,b)=>a&&b&&a.from===b.from&&a.to===b.to;
 let dxFirst=null; // самая ранняя дата данных для «За всё время»
 function dxPresets(){const t=kyivToday();
-  return[['Сегодня',{from:t,to:t}],['Вчера',{from:addDay(t,-1),to:addDay(t,-1)}],['7 дней',{from:addDay(t,-6),to:t}],['30 дней',{from:addDay(t,-29),to:t}],['Этот месяц',dxMonthRange(0)],['Прошлый месяц',dxMonthRange(-1)],['Всё время',{from:dxFirst||(t.slice(0,4)+'-01-01'),to:t}]]}
+  return[['Сегодня',{from:t,to:t}],['Вчера',{from:addDay(t,-1),to:addDay(t,-1)}],['7 дней',{from:addDay(t,-6),to:t}],['30 дней',{from:addDay(t,-29),to:t}],['Текущий месяц',dxMonthRange(0)],['Прошлый месяц',dxMonthRange(-1)],['Всё время',{from:dxFirst||(t.slice(0,4)+'-01-01'),to:t}]]}
 const IC_CHEVD='<path d="M6 9l6 6 6-6"/>';
 function rangeBar(onApply){
   let sel={...dxCur()},anchor=null,view=perShift(sel.to.slice(0,7),-1);
@@ -1291,7 +1291,7 @@ function rangeBar(onApply){
     pillText.textContent=anchor?dmy(sel.from)+' - …':dxText(sel);
     days.length=0;
     const presets=dxPresets();
-    const ps=el('div',{class:'rb-ps'},...presets.map(([t,r])=>el('button',{type:'button',class:dxSame(r,sel)&&!anchor?'on':'',onclick:()=>{sel={...r};anchor=null;view=perShift(r.to.slice(0,7),-1);draw()}},t)));
+    const ps=el('div',{class:'rb-ps'},...presets.map(([t,r])=>el('button',{type:'button',class:dxSame(r,sel)&&!anchor?'on':'',onclick:async()=>{let x=r;if(t==='Всё время'&&!dxFirst){try{dxFirst=(await api('/range-start')).from||''}catch{}x=dxPresets().find(p=>p[0]===t)[1]}sel={...x};anchor=null;view=perShift(x.to.slice(0,7),-1);draw();go.click()}},t)));
     pop.replaceChildren(el('div',{class:'rb-top'},el('h3',{},'Период'),el('button',{type:'button',class:'rb-x','aria-label':'Закрыть',onclick:()=>dxCloseAll()},'×')),ps,el('div',{class:'rb-cal'},monthEl(view,'l'),monthEl(perShift(view,1),'r')),el('div',{class:'rb-sum'},anchor?'Выберите последний день':dmy(sel.from)+(sel.to!==sel.from?' – '+dmy(sel.to):'')),el('button',{type:'button',class:'btn rb-apply',onclick:()=>go.click()},'Применить'));
     paint(sel);
   }

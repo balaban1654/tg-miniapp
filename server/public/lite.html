@@ -783,7 +783,7 @@ var calOpen = false, calSel = null, calAnchor = null, calView = null;
 function presets() {
   var now = new Date(), t = ymd(now), y = now.getFullYear(), m = now.getMonth(), dow = (now.getDay() + 6) % 7;
   return [['Сегодня', t, t], ['Вчера', addDay(t, -1), addDay(t, -1)], ['Эта неделя', addDay(t, -dow), t],
-    ['Этот месяц', ymd(new Date(y, m, 1)), ymd(new Date(y, m + 1, 0))], ['Прошлый месяц', ymd(new Date(y, m - 1, 1)), ymd(new Date(y, m, 0))],
+    ['Текущий месяц', ymd(new Date(y, m, 1)), ymd(new Date(y, m + 1, 0))], ['Прошлый месяц', ymd(new Date(y, m - 1, 1)), ymd(new Date(y, m, 0))],
     ['Последние 30 дней', addDay(t, -29), t]];
 }
 function calHtml() {
@@ -812,7 +812,7 @@ function calBind() {
   if ($('calBtn')) $('calBtn').onclick = function () { calOpen = !calOpen; calSel = { from: rng.from, to: rng.to }; calAnchor = null; calView = rng.to.slice(0, 7); draw(); };
   if ($('calGo')) $('calGo').onclick = function () { if (calOpen && calSel) rng = { from: calSel.from, to: calSel.to }; calOpen = false; load(); };
   var b = document.querySelectorAll('[data-pr]'), i;
-  for (i = 0; i < b.length; i++) b[i].onclick = function () { var p = presets()[Number(this.getAttribute('data-pr'))]; calSel = { from: p[1], to: p[2] }; calAnchor = null; calView = p[2].slice(0, 7); draw(); };
+  for (i = 0; i < b.length; i++) b[i].onclick = function () { var p = presets()[Number(this.getAttribute('data-pr'))]; rng = { from: p[1], to: p[2] }; calSel = null; calAnchor = null; calOpen = false; draw(); load(); };
   b = document.querySelectorAll('[data-nav]');
   for (i = 0; i < b.length; i++) b[i].onclick = function () { calView = monthShift(calView, Number(this.getAttribute('data-nav'))); draw(); };
   b = document.querySelectorAll('[data-d]');
