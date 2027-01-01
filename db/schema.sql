@@ -176,6 +176,11 @@ ALTER TABLE leads ADD COLUMN IF NOT EXISTS taken_from INT REFERENCES staff(id) O
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 -- Код кампании удалённого сотрудника: при возврате ставится обратно, если его никто не занял
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS po_campaign_was TEXT;
+-- Лидов уволенного передали другому: события до передачи остаются в зарплате и статистике прежнего владельца (credit_to), новые — у нового
+ALTER TABLE events ADD COLUMN IF NOT EXISTS credit_to INT;
+CREATE INDEX IF NOT EXISTS events_ftd_tg ON events (tg_id) WHERE type = 'ftd';
+-- Когда лид передан: час на ответ в чате новому владельцу считается отсюда
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS owner_since TIMESTAMPTZ;
 -- Блокировка лида админом (за поведение, второй аккаунт): без Mini App, пушей и воронки бота; в поддержку писать может
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS banned_at TIMESTAMPTZ;
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS ban_reason TEXT;

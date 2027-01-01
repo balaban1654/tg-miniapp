@@ -46,7 +46,7 @@ export async function chatFinesTick(): Promise<number> {
     const who = `coalesce('@' || d.username, nullif(d.first_name, ''), d.tg_id::text)`;
     // 1) Нет ответа час: первое сообщение клиента после последнего ответа команды (сообщение сотрудника, не автоматическое)
     const noReply = (await db.query(
-      `SELECT d.tg_id, d.owner_id, ${who} AS who, f.id AS msg_id, greatest(f.created_at, coalesce(d.chat_open_from, '-infinity')) AS at
+      `SELECT d.tg_id, d.owner_id, ${who} AS who, f.id AS msg_id, greatest(f.created_at, coalesce(d.chat_open_from, '-infinity'), coalesce(d.owner_since, '-infinity')) AS at
          FROM leads d JOIN staff s ON s.id = d.owner_id AND s.role = 'streamer'
          JOIN LATERAL (SELECT m.id, m.created_at FROM messages m
                         WHERE m.tg_id = d.tg_id AND m.direction = 'in' AND m.created_at >= $1::timestamptz
@@ -56,7 +56,7 @@ export async function chatFinesTick(): Promise<number> {
         WHERE d.removed_at IS NULL AND coalesce(d.lead_role, 'lead') = 'lead' AND NOT d.ban_full AND d.status <> 'churned'
           -- чат открыт и сообщение в нём видно стримеру (в закрытый чат клиент пишет — бот спрашивает «нужна поддержка?», штрафа нет)
           AND (d.chat_closed_at IS NULL OR f.created_at > d.chat_closed_at)
-          AND greatest(f.created_at, coalesce(d.chat_open_from, '-infinity')) < now() - interval '1 hour'`,
+          AND greatest(f.created_at, coalesce(d.chat_open_from, '-infinity'), coalesce(d.owner_since, '-infinity')) < now() - interval '1 hour'`,
       [from],
     )).rows as { tg_id: number; owner_id: number; who: string; msg_id: number; at: Date }[];
     // 2) Не закрыл чат 30 минут: последнее сообщение — ответ владельца, чат после него не закрыт

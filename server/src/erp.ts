@@ -34,10 +34,10 @@ async function loadPairs(where = 'TRUE', args: unknown[] = []): Promise<Pair[]> 
             coalesce((SELECT sum(s.approved_min) FROM shift_reports s WHERE s.staff_id = p.newbie_id AND s.status = 'approved' AND NOT s.team
                        AND s.day >= (p.start_at AT TIME ZONE '${TZ}')::date), 0)::int AS minutes,
             (SELECT count(*) FROM events e JOIN leads d ON d.tg_id = e.tg_id
-              WHERE d.owner_id = p.newbie_id AND coalesce(d.lead_role, 'lead') = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
+              WHERE coalesce(e.credit_to, d.owner_id) = p.newbie_id AND coalesce(d.lead_role, 'lead') = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
                 AND e.created_at >= p.start_at)::int AS ftd,
             (SELECT count(*) FROM events e JOIN leads d ON d.tg_id = e.tg_id
-              WHERE d.owner_id = p.newbie_id AND coalesce(d.lead_role, 'lead') = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
+              WHERE coalesce(e.credit_to, d.owner_id) = p.newbie_id AND coalesce(d.lead_role, 'lead') = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
                 AND e.created_at >= p.start_at AND (p.adapt_done_at IS NULL OR e.created_at < p.adapt_done_at))::int AS adapt_ftd
        FROM erp_pairs p JOIN staff r ON r.id = p.referrer_id JOIN staff n ON n.id = p.newbie_id
        LEFT JOIN staff_adjustments ah ON ah.id = p.ad_hours_adj LEFT JOIN staff_adjustments af ON af.id = p.ad_ftd_adj LEFT JOIN staff_adjustments ra ON ra.id = p.ref_adj

@@ -253,6 +253,13 @@ export async function logIndPlans(): Promise<void> {
     const k = await kpiFor(x.staff_id, period, plan);
     console.log(`Бонус личный план: ${x.name} · часы ${(k.hoursMin / 60).toFixed(1)} из ${(k.planMin / 60).toFixed(1)} ${k.hoursDone ? '✓' : '✗'} · FTD ${k.ftdCount} из ${k.planLeads} ${k.leadsDone ? '✓' : '✗'} · ставка $${k.act.baseRate} → $${k.act.base} · лиды $${k.act.leadsPay} · всего $${k.total}`);
   }
+  // Уволенные за последние 2 месяца: что у них начислено и сколько лидов ещё за ними
+  const gone = (await db.query(`SELECT s.id, s.name, to_char(s.deleted_at AT TIME ZONE '${TZ}', 'DD.MM HH24:MI') AS at, (SELECT count(*)::int FROM leads WHERE owner_id = s.id) AS leads,
+      to_char((now() AT TIME ZONE '${TZ}') - interval '1 month', 'YYYY-MM') AS prev FROM staff s WHERE s.deleted_at > now() - interval '60 days' AND (s.role = 'streamer' OR s.streams) ORDER BY s.deleted_at`)).rows as { id: number; name: string; at: string; leads: number; prev: string }[];
+  for (const x of gone) for (const m of [x.prev, period]) {
+    const k = await kpiFor(x.id, m, await planFor(m));
+    console.log(`Бонус уволенный: ${x.name} (№${x.id}, удалён ${x.at}) · ${m} · часы ${(k.hoursMin / 60).toFixed(1)} · FTD ${k.ftdCount} · начислено $${k.total} · выплачено $${k.paid} · лидов за ним ${x.leads}`);
+  }
   const ad = (await db.query(`SELECT DISTINCT s.id, s.name FROM erp_pairs p JOIN staff s ON s.id = p.newbie_id ORDER BY s.name`)).rows as { id: number; name: string }[];
   for (const x of ad) {
     const k = await kpiFor(x.id, period, plan);
@@ -292,7 +299,7 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
                             WHERE x.run >= $4::numeric ORDER BY x.created_at LIMIT 1) END AS qat
            FROM events e JOIN leads d ON d.tg_id = e.tg_id
            LEFT JOIN LATERAL (SELECT min(c.connected_at) AS at FROM connect_sends c WHERE c.tg_id = e.tg_id AND c.connected_at IS NOT NULL AND c.reverted_at IS NULL) cs ON TRUE
-          WHERE d.owner_id = $1 AND d.lead_role = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
+          WHERE coalesce(e.credit_to, d.owner_id) = $1 AND d.lead_role = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
             AND e.created_at < ((to_date($2, 'YYYY-MM') + interval '1 month' + interval '1 day')::timestamp AT TIME ZONE '${TZ}'))
        SELECT amount, ref, fm, to_char(qat AT TIME ZONE '${TZ}', 'YYYY-MM') AS qm,
               EXISTS (SELECT 1 FROM erp_pairs p WHERE p.newbie_id = $1 AND f.created_at >= p.start_at AND (p.adapt_done_at IS NULL OR f.created_at < p.adapt_done_at)) AS adapt,
@@ -313,7 +320,7 @@ async function kpiCompute(staffId: number, period: string, plan: KpiPlan): Promi
   const ad = (await db.query(
     `SELECT to_char(p.start_at AT TIME ZONE '${TZ}', 'DD.MM') AS since, to_char(p.adapt_done_at AT TIME ZONE '${TZ}', 'DD.MM') AS until,
             (SELECT count(*) FROM events e JOIN leads d ON d.tg_id = e.tg_id
-              WHERE d.owner_id = p.newbie_id AND coalesce(d.lead_role, 'lead') = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
+              WHERE coalesce(e.credit_to, d.owner_id) = p.newbie_id AND coalesce(d.lead_role, 'lead') = 'lead' AND e.type = 'ftd' AND coalesce(e.raw->>'nopay', '') <> '1'
                 AND e.created_at >= p.start_at AND (p.adapt_done_at IS NULL OR e.created_at < p.adapt_done_at))::int AS ftd,
             coalesce((SELECT sum(a.amount) FROM staff_adjustments a WHERE a.id IN (p.ad_hours_adj, p.ad_ftd_adj) AND a.period = $2), 0)::float AS pay,
             to_char(p.start_at AT TIME ZONE '${TZ}', 'YYYY-MM') AS sm, to_char(coalesce(p.adapt_done_at, now()) AT TIME ZONE '${TZ}', 'YYYY-MM') AS em
@@ -1230,16 +1237,17 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const plan = await planFor(period);
     // Стримеры и все, у кого есть ставка в «ЗП (команда)» (админы, тимлиды, аналитики, медиабайеры)
     const staff = (await db.query(
-      `SELECT id, name, login, active, role, streams FROM staff
-        WHERE ${req.query.all ? 'active' : `(role = 'streamer' OR streams OR role = 'teamlead' OR id IN (SELECT staff_id FROM team_pay WHERE amount > 0) OR id IN (SELECT staff_id FROM staff_adjustments WHERE period = $1))`}
-          AND deleted_at IS NULL
+      `SELECT id, name || CASE WHEN deleted_at IS NULL THEN '' ELSE ' (уволен)' END AS name, login, active, role, streams, (deleted_at IS NOT NULL) AS gone FROM staff
+        WHERE ${req.query.all ? '(active OR deleted_at IS NOT NULL)' : `(role = 'streamer' OR streams OR role = 'teamlead' OR id IN (SELECT staff_id FROM team_pay WHERE amount > 0) OR id IN (SELECT staff_id FROM staff_adjustments WHERE period = $1))`}
+          AND (deleted_at IS NULL OR ((role = 'streamer' OR streams) AND to_char(deleted_at AT TIME ZONE '${TZ}', 'YYYY-MM') >= $1))
         ORDER BY active DESC, (role = 'streamer' OR streams) DESC, name`,
-      req.query.all ? [] : [period],
+      [period],
     )).rows;
     const rows = [];
     for (const s of staff) {
       const team = await teamPayFor(s, period, plan);
       const k = await kpiFor(s.id, period, plan);
+      if (s.gone && !k.total && !k.paid && !k.hoursMin && !k.ftdCount) continue; // уволенный без работы в этом месяце
       if (!req.query.all && s.role !== 'streamer' && !s.streams && !team && !k.adjBonus && !k.adjPenalty) continue;
       rows.push({ staff: s, kpi: withTeam(k, team) });
     }
@@ -1255,20 +1263,20 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const plan = await planFor(period);
     const lead = teamScope(req);
     const staff = (await db.query(
-      `SELECT id, name, role, streams, active FROM staff
-        WHERE deleted_at IS NULL AND ($1::int IS NULL AND (role = 'streamer' OR streams OR role = 'teamlead' OR id IN (SELECT staff_id FROM team_pay WHERE amount > 0))
+      `SELECT id, name || CASE WHEN deleted_at IS NULL THEN '' ELSE ' (уволен)' END AS name, role, streams, active FROM staff
+        WHERE (deleted_at IS NULL OR ((role = 'streamer' OR streams) AND to_char(deleted_at AT TIME ZONE '${TZ}', 'YYYY-MM') >= $2)) AND ($1::int IS NULL AND (role = 'streamer' OR streams OR role = 'teamlead' OR id IN (SELECT staff_id FROM team_pay WHERE amount > 0))
                                   OR parent_id = $1 AND (role = 'streamer' OR streams))
         ORDER BY name`,
-      [lead],
+      [lead, period],
     )).rows as { id: number; name: string; role: string; streams: boolean; active: boolean }[];
     const money = new Map(
       ((await db.query(
-        `SELECT d.owner_id, coalesce(sum(e.amount) FILTER (WHERE e.type = 'comm'), 0)::float AS comm,
+        `SELECT coalesce(e.credit_to, d.owner_id) AS owner_id, coalesce(sum(e.amount) FILTER (WHERE e.type = 'comm'), 0)::float AS comm,
                 coalesce(sum(e.amount) FILTER (WHERE e.type IN ('ftd','dep')), 0)::float AS deps,
                 coalesce(sum(e.amount) FILTER (WHERE e.type = 'ftd'), 0)::float AS ftd_sum,
                 count(*) FILTER (WHERE e.type = 'ftd' AND e.amount IS NOT NULL)::int AS ftd_n
            FROM events e JOIN leads d ON d.tg_id = e.tg_id
-          WHERE d.lead_role = 'lead' AND to_char(e.created_at AT TIME ZONE '${TZ}', 'YYYY-MM') = $1 GROUP BY d.owner_id`,
+          WHERE d.lead_role = 'lead' AND to_char(e.created_at AT TIME ZONE '${TZ}', 'YYYY-MM') = $1 GROUP BY 1`,
         [period],
       )).rows as { owner_id: number; comm: number; deps: number; ftd_sum: number; ftd_n: number }[]).map((r) => [r.owner_id, r]),
     );
@@ -1579,8 +1587,8 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const amount = Number(b.amount);
     const sid = Number(b.staff_id);
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1e6) return reply.code(400).send({ error: 'Укажите сумму выплаты' });
-    // Любой сотрудник: стример, админ, тимлид, аналитик, медиабайер (у них ставка из «ЗП (команда)», бонусы и штрафы)
-    if (!(await db.query(`SELECT 1 FROM staff WHERE id = $1 AND deleted_at IS NULL`, [sid])).rowCount) return reply.code(404).send({ error: 'Сотрудник не найден' });
+    // Любой сотрудник, и уволенный тоже (расчёт после увольнения): стример, админ, тимлид, аналитик, медиабайер (у них ставка из «ЗП (команда)», бонусы и штрафы)
+    if (!(await db.query(`SELECT 1 FROM staff WHERE id = $1`, [sid])).rowCount) return reply.code(404).send({ error: 'Сотрудник не найден' });
     const period = PERIOD.test(String(b.period)) ? String(b.period) : await currentPeriod();
     await db.query('INSERT INTO staff_payouts (staff_id, period, kind, amount, note, created_by) VALUES ($1,$2,$3,$4,$5,$6)', [sid, period, kind, amount, str(b.note, 300) || null, req.staff!.id]);
     return { ok: true };
@@ -1771,7 +1779,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const rows = (await db.query(
       `SELECT to_char((e.created_at AT TIME ZONE '${TZ}')::date, 'YYYY-MM-DD') AS d, e.type, count(*)::int AS n, coalesce(sum(e.amount), 0)::float AS s
          FROM events e JOIN leads d ON d.tg_id = e.tg_id
-        WHERE d.owner_id = ANY($3::int[]) AND d.lead_role = 'lead' AND e.type IN ('reg','ftd','dep','comm','wd')
+        WHERE coalesce(e.credit_to, d.owner_id) = ANY($3::int[]) AND d.lead_role = 'lead' AND e.type IN ('reg','ftd','dep','comm','wd')
           AND (e.created_at AT TIME ZONE '${TZ}')::date BETWEEN $1::date AND $2::date
         GROUP BY 1, 2`,
       [from, to, owners],
@@ -1791,11 +1799,11 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
   const aggEvents = async (from: string, to: string): Promise<Map<number, Agg>> => {
     const rows = (
       await db.query(
-        `SELECT d.owner_id, e.type, count(*)::int AS n, coalesce(sum(e.amount), 0)::float AS s
+        `SELECT coalesce(e.credit_to, d.owner_id) AS owner_id, e.type, count(*)::int AS n, coalesce(sum(e.amount), 0)::float AS s
            FROM events e JOIN leads d ON d.tg_id = e.tg_id
-          WHERE d.owner_id IS NOT NULL AND d.lead_role = 'lead' AND e.type IN ('reg','ftd','dep','comm','wd')
+          WHERE coalesce(e.credit_to, d.owner_id) IS NOT NULL AND d.lead_role = 'lead' AND e.type IN ('reg','ftd','dep','comm','wd')
             AND (e.created_at AT TIME ZONE '${TZ}')::date BETWEEN $1::date AND $2::date
-          GROUP BY d.owner_id, e.type`,
+          GROUP BY 1, e.type`,
         [from, to],
       )
     ).rows as { owner_id: number; type: string; n: number; s: number }[];
@@ -1941,7 +1949,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const tgl = lead ? (await teamGoals(lead, plan))! : null;
     // Тимлид всегда видит только свою команду (решение владельца 21.12); план «0» в «Планах» — тогда план команды считается автоматически
     const scopeLead = lead;
-    const staffRows = (await db.query(`SELECT id, name, login, tg_username, active, role FROM staff WHERE (role = 'streamer' OR streams) AND ($1::int IS NULL OR parent_id = $1) AND deleted_at IS NULL ORDER BY id`, [scopeLead])).rows as { id: number; name: string; login: string; tg_username: string | null; active: boolean; role: string }[];
+    const staffRows = (await db.query(`SELECT id, name || CASE WHEN deleted_at IS NULL THEN '' ELSE ' (уволен)' END AS name, login, tg_username, active, role FROM staff WHERE (role = 'streamer' OR streams) AND ($1::int IS NULL OR parent_id = $1) AND (deleted_at IS NULL OR ((role = 'streamer' OR streams) AND to_char(deleted_at AT TIME ZONE '${TZ}', 'YYYY-MM') >= $2)) ORDER BY id`, [scopeLead, from.slice(0, 7)])).rows as { id: number; name: string; login: string; tg_username: string | null; active: boolean; role: string }[];
     const ids = staffRows.map((s) => s.id);
     // План команды тимлида: доля плана компании по числу активных стримеров в команде (см. teamGoals)
     // Если админ прописал план команды в «Планах», берём его
@@ -2374,7 +2382,7 @@ export async function accountingRoutes(app: FastifyInstance, h: Helpers): Promis
     const hoursBy = new Map(((await db.query(`SELECT staff_id, coalesce(sum(approved_min), 0)::int AS m FROM shift_reports WHERE status = 'approved' AND NOT team AND to_char(day, 'YYYY-MM') = $1 GROUP BY staff_id`, [refMonth])).rows as any[]).map((r) => [r.staff_id, r.m]));
     // FTD за месяц по стримерам (только количество, без денег)
     const ftdBy = new Map(
-      ((await db.query(`SELECT d.owner_id, count(*)::int AS n FROM events e JOIN leads d ON d.tg_id = e.tg_id WHERE e.type = 'ftd' AND d.lead_role = 'lead' AND d.owner_id IS NOT NULL AND to_char(e.created_at AT TIME ZONE '${TZ}', 'YYYY-MM') = $1 GROUP BY d.owner_id`, [refMonth])).rows as any[]).map((r) => [r.owner_id, r.n]),
+      ((await db.query(`SELECT coalesce(e.credit_to, d.owner_id) AS owner_id, count(*)::int AS n FROM events e JOIN leads d ON d.tg_id = e.tg_id WHERE e.type = 'ftd' AND d.lead_role = 'lead' AND d.owner_id IS NOT NULL AND to_char(e.created_at AT TIME ZONE '${TZ}', 'YYYY-MM') = $1 GROUP BY 1`, [refMonth])).rows as any[]).map((r) => [r.owner_id, r.n]),
     );
     // Общая сумма команды (FTD + додепы): без разбивки, кто сколько внёс
     const teamDeposits = Number(

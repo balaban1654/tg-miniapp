@@ -3702,15 +3702,44 @@ function renameStaff(r,btn){
   btn.replaceWith(inp);inp.focus();inp.select();
 }
 async function delStaff(r){
-  if(!await askC('Удалить сотрудника «'+r.name+'»? Он больше не сможет войти и пропадёт из списков. Его лиды, выплаты и сообщения останутся в истории. Вернуть можно внизу этой страницы, в «Удалённых».'))return;
-  try{await api('/staff/'+r.id,{method:'DELETE'});toast('Сотрудник удалён');render({soft:true})}catch(x){toast(x.message)}
+  transferDialog(r,true);
 }
 const ctrT=t=>{t.classList.add('ctr');return t};
+/** Передать лидов сотрудника другому. del — окно увольнения: после передачи сотрудник удаляется */
+async function transferDialog(r,del){
+  let c,st;try{[c,st]=await Promise.all([api('/staff/'+r.id+'/transfer'),allStaffList()])}catch(x){toast(x.message);return}
+  st=st.filter(x=>x.id!==r.id&&['streamer','teamlead','admin'].includes(x.role));
+  const has=c.leads>0||c.links>0;
+  const who=el('select',{},el('option',{value:''},'Выберите…'),del?el('option',{value:'none'},'Не передавать'):null,...staffGroups(st));
+  const lk=el('input',{type:'checkbox',checked:true,style:'width:auto;flex:none;margin-top:3px'});
+  who.addEventListener('change',()=>{err.textContent=''});
+  const err=el('div',{class:'err',role:'alert'});
+  const close=()=>{ov.remove();document.removeEventListener('keydown',key,true)};
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();close()}};
+  const ok=el('button',{class:'btn',type:'button',onclick:async()=>{err.textContent='';
+    if(has&&!who.value){err.textContent='Выберите, кому передать лидов';return}
+    ok.disabled=true;let m='';
+    try{
+      if(has&&who.value!=='none'){const x=await api('/staff/'+r.id+'/transfer',{method:'POST',body:{to:Number(who.value),links:lk.checked}});m='Передано лидов: '+x.leads+' → '+x.to}
+      if(del){await api('/staff/'+r.id,{method:'DELETE'});m=m?'Сотрудник удалён. '+m:'Сотрудник удалён'}
+      close();toast(m);render({soft:true});
+    }catch(x){err.textContent=(del&&m?m+'. ':'')+x.message;ok.disabled=false}
+  }},del?'Удалить сотрудника':'Передать');
+  const title=(del?'Удалить сотрудника':'Передать лидов')+' «'+r.name+'»';
+  const ov=el('div',{class:'lc-overlay',role:'dialog','aria-modal':'true','aria-label':title,onclick:e=>{if(e.target===ov)close()}},
+    el('div',{class:'lc',style:'width:min(460px,100%);gap:12px'},el('h3',{style:'font-size:16px'},title),
+      del?el('div',{class:'mut',style:'line-height:1.5'},'Он больше не сможет войти и пропадёт из списков. Расчёт зарплаты останется в «Бухгалтерии». Вернуть сотрудника можно внизу этой страницы.'):null,
+      has?el('label',{style:'display:grid;gap:6px'},'Кому передать лидов ('+c.leads+')',who):el('div',{class:'mut'},'Лидов у него нет.'),
+      c.links?el('label',{class:'inl',style:'gap:8px;flex-wrap:nowrap;align-items:flex-start'},lk,el('span',{},'Передать и его ссылки ('+c.links+'): новые клиенты по ним пойдут к новому владельцу')):null,
+      has?el('div',{class:'mut sm',style:'line-height:1.5'},'Депозиты, которые были до передачи, остаются в зарплате сотрудника «'+r.name+'». Новые — у того, кому переданы лиды.'):null,
+      err,el('div',{class:'inl',style:'justify-content:flex-end;gap:8px'},el('button',{class:'btn o',type:'button',onclick:close},'Отмена'),ok)));
+  document.addEventListener('keydown',key,true);document.body.append(ov);(has?who:ok).focus();
+}
 // Удалённые сотрудники (админ): список под таблицей, «Вернуть» — со всеми лидами, сменами и зарплатой
 function staffDeleted(){
   const box=el('div',{style:'display:grid;gap:10px;margin-top:22px'});
   api('/staff/deleted').then(l=>{if(!l.length)return;
-    box.append(el('h2',{style:'font-size:20px'},'Удалённые ('+l.length+')'),ctrT(table(['Имя','Логин','Роль','Тимлидер','Лидов','Смен','Удалён',''],l.map(r=>[td(r.name),td(r.login),td(ROLE[r.role]),td(r.parent_name||'—'),td(String(r.leads)),td(String(r.shifts)),td(new Date(r.deleted_at).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})),el('td',{},el('button',{class:'btn o',type:'button',onclick:()=>restoreStaff(r)},'Вернуть'))]))));
+    box.append(el('h2',{style:'font-size:20px'},'Удалённые ('+l.length+')'),ctrT(table(['Имя','Логин','Роль','Тимлидер','Лидов','Смен','Удалён',''],l.map(r=>[td(r.name),td(r.login),td(ROLE[r.role]),td(r.parent_name||'—'),td(String(r.leads)),td(String(r.shifts)),td(new Date(r.deleted_at).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})),el('td',{style:'white-space:nowrap'},r.leads?el('button',{class:'btn o s',type:'button',style:'margin-right:8px',onclick:()=>transferDialog(r,false)},'Передать лидов'):null,el('button',{class:'btn o s',type:'button',onclick:()=>restoreStaff(r)},'Вернуть'))]))));
   }).catch(x=>box.append(el('div',{class:'err'},x.message)));
   return box;
 }
@@ -5485,7 +5514,7 @@ async function accPay(){
   for(const i of ord){const k=sum.rows[i].staff.role;const g=gOrd[k]===undefined?'other':k;
     if(g!==prevG){const n=ord.filter(j=>{const kk=sum.rows[j].staff.role;return (gOrd[kk]===undefined?'other':kk)===g}).length;rows.push([el('td',{class:'grp-c',colspan:'7'},grpTitle(k)+' · '+n)]);prevG=g}
     rows.push(payRow(i))}
-  const who=el('select',{},...staffGroups(st));
+  const who=el('select',{},...staffGroups(st.concat(sum.rows.filter(r=>r.staff.gone).map(r=>r.staff))));
   const kind=el('select',{},el('option',{value:'final'},'Итоговая выплата'),el('option',{value:'advance'},'Аванс (вручную)'),el('option',{value:'extra'},'Доплата'));
   const amount=el('input',{type:'number',min:'0',step:'0.01',placeholder:'Сумма, $'});
   const note=el('input',{placeholder:'Заметка (необязательно)',maxlength:'300'});

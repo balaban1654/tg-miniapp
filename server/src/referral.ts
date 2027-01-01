@@ -99,7 +99,8 @@ export async function syncRefReward(tgId: number | string): Promise<void> {
     `SELECT w.tg_id, w.owner_id, w.staff_amount::float AS staff_amount, w.adjustment_id, to_char(w.created_at AT TIME ZONE 'Europe/Kyiv', 'YYYY-MM') AS period,
             d.owner_id AS cur_owner, d.lead_role, d.username, d.first_name, r.lead_role AS ref_role, s.role AS cur_role, s.active AS cur_active
        FROM referral_rewards w JOIN leads d ON d.tg_id = w.tg_id LEFT JOIN leads r ON r.tg_id = w.referrer_id LEFT JOIN staff s ON s.id = d.owner_id
-      WHERE w.tg_id = $1`, [tgId])).rows[0];
+      -- лид передан при увольнении: бонус за его первый депозит остаётся у того, кто его привёл
+      WHERE w.tg_id = $1 AND NOT EXISTS (SELECT 1 FROM events e WHERE e.tg_id = w.tg_id AND e.type = 'ftd' AND e.credit_to = w.owner_id)`, [tgId])).rows[0];
   if (!w || w.owner_id === w.cur_owner) return;
   if ((await db.query('SELECT 1 FROM month_closes WHERE period = $1', [w.period])).rowCount) return; // закрытый месяц не трогаем
   if (w.adjustment_id) await db.query('DELETE FROM staff_adjustments WHERE id = $1', [w.adjustment_id]);
@@ -122,6 +123,7 @@ export async function syncRefRewardsAll(): Promise<void> {
   const rows = (await db.query(
     `SELECT w.tg_id FROM referral_rewards w JOIN leads d ON d.tg_id = w.tg_id
       WHERE w.owner_id IS DISTINCT FROM d.owner_id
+        AND NOT EXISTS (SELECT 1 FROM events e WHERE e.tg_id = w.tg_id AND e.type = 'ftd' AND e.credit_to = w.owner_id)
         AND NOT EXISTS (SELECT 1 FROM month_closes c WHERE c.period = to_char(w.created_at AT TIME ZONE 'Europe/Kyiv', 'YYYY-MM'))`)).rows;
   for (const r of rows) await syncRefReward(r.tg_id).catch((e) => console.warn('ref sync', r.tg_id, e));
 }

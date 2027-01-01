@@ -585,6 +585,30 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
          FROM staff s LEFT JOIN staff p ON p.id = s.parent_id AND p.deleted_at IS NULL
         WHERE s.deleted_at IS NOT NULL ORDER BY s.deleted_at DESC`)).rows);
 
+  // Передать всех лидов (и ссылки) сотрудника другому — при увольнении. Всё, что было до передачи (рег, FTD, депозиты, комиссии),
+  // остаётся в зарплате и статистике прежнего владельца (events.credit_to), новое — у нового
+  app.get<{ Params: { id: string } }>('/staff/:id/transfer', { preHandler: need('admin') }, async (req) =>
+    (await db.query(`SELECT (SELECT count(*)::int FROM leads WHERE owner_id = $1) AS leads, (SELECT count(*)::int FROM links WHERE owner_id = $1) AS links`, [Number(req.params.id)])).rows[0]);
+  app.post<{ Params: { id: string } }>('/staff/:id/transfer', { preHandler: need('admin') }, async (req, reply) => {
+    const me = req.staff!;
+    const id = Number(req.params.id);
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const to = Number(b.to);
+    if (!Number.isInteger(to) || to === id) return reply.code(400).send({ error: 'Выберите, кому передать лидов' });
+    const from = (await db.query('SELECT name FROM staff WHERE id = $1', [id])).rows[0];
+    const dst = (await db.query('SELECT name FROM staff WHERE id = $1 AND active AND deleted_at IS NULL', [to])).rows[0];
+    if (!from || !dst) return reply.code(404).send({ error: 'Сотрудник не найден' });
+    const r = await db.query(
+      `WITH m AS (UPDATE leads SET owner_id = $2, taken_from = NULL, owner_since = now() WHERE owner_id = $1 RETURNING tg_id),
+            ev AS (UPDATE events e SET credit_to = $1 FROM m WHERE e.tg_id = m.tg_id AND e.credit_to IS NULL),
+            lg AS (INSERT INTO lead_log (tg_id, kind, text, staff_id) SELECT tg_id, 'owner', $3, $4 FROM m),
+            ln AS (UPDATE links SET owner_id = $2 WHERE owner_id = $1 AND $5::boolean RETURNING id)
+       SELECT (SELECT count(*)::int FROM m) AS leads, (SELECT count(*)::int FROM ln) AS links`,
+      [id, to, `${me.name} передал всех лидов: ${from.name} → ${dst.name}`, me.id, b.links === true],
+    );
+    return { ok: true, ...r.rows[0], to: dst.name };
+  });
+
   // Вернуть удалённого: прежний логин и код кампании — если их за это время никто не занял
   app.post<{ Params: { id: string } }>('/staff/:id/restore', { preHandler: need('admin') }, async (req, reply) => {
     const id = Number(req.params.id);
