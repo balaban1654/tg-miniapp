@@ -567,7 +567,7 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
     const id = Number(req.params.id);
     if (id === req.staff!.id) return reply.code(400).send({ error: 'Себя удалить нельзя' });
     const r = await db.query(
-      `UPDATE staff SET active = FALSE, deleted_at = now(), login = login || '~удалён' || id, totp_secret = NULL WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
+      `UPDATE staff SET active = FALSE, deleted_at = now(), login = login || '~удалён' || id, totp_secret = NULL, po_campaign = NULL WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
       [id],
     );
     if (!r.rowCount) return reply.code(404).send({ error: 'Сотрудник не найден' });
@@ -668,7 +668,10 @@ export async function officeRoutes(app: FastifyInstance): Promise<void> {
     try {
       r = await db.query(`UPDATE staff SET ${sets.join(', ')} WHERE id = $${vals.length} RETURNING id`, vals);
     } catch (e: any) {
-      if (e.code === '23505') return reply.code(409).send({ error: 'Такой код кампании уже у другого человека' });
+      if (e.code === '23505') {
+        const h = (await db.query('SELECT name, active FROM staff WHERE lower(po_campaign) = lower($1) AND id <> $2', [str(b.po_campaign, 40), id])).rows[0] as { name: string; active: boolean } | undefined;
+        return reply.code(409).send({ error: h ? `Такой код кампании уже у сотрудника: ${h.name}${h.active ? '' : ' (отключён)'}` : 'Такой код кампании уже у другого человека' });
+      }
       throw e;
     }
     if (!r.rowCount) return reply.code(404).send({ error: 'Не найден' });
