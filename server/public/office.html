@@ -3759,7 +3759,15 @@ async function ttAccBody(){
   const box=el('div',{});
   const fmtT=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   const copy=async(v,what)=>{try{await navigator.clipboard.writeText(v);toast(what+' скопирован'+(what.endsWith('а')?'а':''))}catch{toast('Не удалось скопировать — выделите вручную')}};
-  const cpBtn=(title,get)=>el('button',{type:'button',class:'tt-cp',title:'Скопировать: '+title,'aria-label':'Скопировать: '+title,onclick:async()=>{try{await copy(await get(),title)}catch(x){toast(x.message)}}},svgIcon(COPYI,15));
+  // iPhone разрешает копировать только сразу по нажатию: значение, которое ещё едет с сервера, отдаём в буфер обещанием
+  const copyGet=async(get,what)=>{
+    const v=get();v.catch(()=>{});
+    if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){
+      try{await navigator.clipboard.write([new ClipboardItem({'text/plain':v.then(x=>new Blob([x],{type:'text/plain'}))})]);toast(what+' скопирован'+(what.endsWith('а')?'а':''));return}catch{}
+    }
+    try{await copy(await v,what)}catch(x){toast(x.message)}
+  };
+  const cpBtn=(title,get)=>el('button',{type:'button',class:'tt-cp',title:'Скопировать: '+title,'aria-label':'Скопировать: '+title,onclick:()=>copyGet(get,title)},svgIcon(COPYI,15));
   const secret=(id,f)=>api('/tt/accounts/'+id+'/secret?f='+f).then(x=>x.v);
   const row=(k,v,title,get,ed)=>el('div',{class:'tt-row'},el('span',{class:'tt-k'},k),el('span',{class:'tt-v'},v),ed||null,cpBtn(title,get));
   const TT_STAT=[['new','Новый'],['warming','На прогреве'],['free','Свободен'],['assigned','У стримера'],['banned','Заблокирован']];
@@ -3938,7 +3946,7 @@ async function ttAccBody(){
       prow('Сервер',r.ip||'—','Сервер',async()=>r.ip||''),
       prow('Порт',String(r.port||'—'),'Порт',async()=>String(r.port||'')),
       prow('Логин',r.login||'—','Логин',async()=>r.login||''),
-      prow('Пароль','••••••••••','Пароль',()=>api('/tt/proxies/'+r.id+'/secret?f=pass').then(x=>x.v)));
+      prow('Пароль',el('span',{style:'white-space:normal;word-break:break-all'},r.pass||'—'),'Пароль',async()=>r.pass||''));
   };
   let pFlt='all';
   const PFLT=[['all','Все'],['free','Свободные'],['asg','У стримера'],['exp','Не активны']];

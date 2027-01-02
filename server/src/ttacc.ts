@@ -386,9 +386,11 @@ export async function ttaccRoutes(app: FastifyInstance, need: (...roles: Role[])
   app.get('/tt/proxies', anyStaff, async (req) => {
     const level = await levelOf(req);
     const mine = level === 'member';
-    const r = await db.query(`SELECT p.id, p.type, p.scheme, p.login, p.ip, p.port, p.country, p.assigned_to, p.expires_at, s.name AS assigned_name, p.created_at
+    const r = await db.query(`SELECT p.id, p.type, p.scheme, p.login, p.pass, p.ip, p.port, p.country, p.assigned_to, p.expires_at, s.name AS assigned_name, p.created_at
       FROM tt_proxies p LEFT JOIN staff s ON s.id = p.assigned_to ${mine ? 'WHERE p.assigned_to = $1' : ''} ORDER BY p.sort, p.id DESC`, mine ? [req.staff!.id] : []);
-    return { items: r.rows, key: !!process.env.CODES_KEY, level };
+    // Пароль прокси виден в карточке (решение владельца); сотруднику приходят только его прокси
+    const open = (v: string | null) => { try { return v ? decrypt(v) : ''; } catch { return ''; } };
+    return { items: r.rows.map((x) => ({ ...x, pass: open(x.pass) })), key: !!process.env.CODES_KEY, level };
   });
 
   app.post('/tt/proxies', preManage, async (req, reply) => {
