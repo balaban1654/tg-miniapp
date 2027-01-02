@@ -825,7 +825,10 @@ function support(){
   try{if(tg&&tg.close)setTimeout(()=>tg.close(),300)}catch{}
 }
 let liveSignalOn=false;
-function clearTimers(){timers.forEach(clearInterval);timers.forEach(clearTimeout);timers=[];liveSignalOn=false;sigView=null}
+// flowOn — открыт экран анализа или сигнала: фоновые обновления и опоздавшие ответы других разделов его не перерисовывают (см. shell);
+// prepOn — идут шаги анализа. Уйти можно только своим нажатием: любой переход начинается с clearTimers
+let flowOn=false,prepOn=false;
+function clearTimers(){timers.forEach(clearInterval);timers.forEach(clearTimeout);timers=[];liveSignalOn=false;sigView=null;flowOn=prepOn=false}
 let sigView=null;   // открыт полный экран сигнала
 
 const ICON={profile:'<circle cx="12" cy="8" r="4.2"/><path d="M4.2 20.5c.7-4 3.9-6.2 7.8-6.2s7.1 2.2 7.8 6.2"/>',home:'<circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M8 16a5.7 5.7 0 0 1 0-8M16 8a5.7 5.7 0 0 1 0 8M5 19a9.9 9.9 0 0 1 0-14M19 5a9.9 9.9 0 0 1 0 14"/>',tasks:'<rect x="4.5" y="4.5" width="15" height="16.5" rx="3"/><path d="M9 4.5V3h6v1.5"/><path d="M8.8 13.2l2.3 2.3 4.3-4.8"/>',deals:'<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',trainer:'<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',media:'<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2l5 2.8-5 2.8z"/>',shop:'<path d="M5 8h14l-1.2 12.2H6.2z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/>'};
@@ -854,6 +857,7 @@ function navBar(){
 }
 let topFor='';
 function shell(title,body){
+  if(title==='Анализ'||title==='Сигнал')flowOn=true;else if(flowOn)return;   // опоздавший экран поверх анализа не рисуем
   const isSig=title==='Сигнал';
   const nav=navBar(),kids=[
     el('div',{class:'hd'+(isSig?' hd-sig':'')},
@@ -1270,10 +1274,12 @@ async function dailyCheck(){
   if(!dailyWait()||dgBusy||document.querySelector('.dg,.dg-sc'))return;
   const later=ms=>{clearTimeout(dgTimer);dgTimer=setTimeout(dailyCheck,ms)};
   if(document.getElementById('splash'))return later(300);
+  if(flowOn)return later(2000);   // идёт анализ или открыт сигнал — подарок подождёт
   if(me.welcome||document.querySelector('.wt-ov,.wf,.rv-sheet,.ask,.ph-hole,.tr-hole'))return later(1500);
   // Активный сигнал важнее подарка: иначе можно пропустить время входа
   dgBusy=true;let a=null;try{a=await Promise.race([api('/signals/active'),new Promise(k=>setTimeout(k,3000,null))])}catch{}dgBusy=false;
   if(!dailyWait())return;
+  if(flowOn)return later(2000);
   if(a&&a.signals&&a.signals.length)return later(10000);
   if(document.querySelector('.wt-ov,.wf,.rv-sheet,.ask,.ph-hole,.tr-hole'))return later(1500);
   dailyGate();
@@ -1435,7 +1441,7 @@ async function renderHome(cached){
   await viewHome();
   const was=hState(),m0=mutN,node=root.querySelector('main');
   Promise.all([api('/me'),...ps.filter(p=>!/past|stats/.test(p)).map(p=>api(p))]).then(([m])=>{
-    if(mutN!==m0||tab!=='home'||!node.isConnected)return;   // ушли с экрана или уже что-то нажали
+    if(mutN!==m0||tab!=='home'||flowOn||!node.isConnected)return;   // ушли с экрана или уже что-то нажали
     me=m;if(hState()!==was)render();
   }).catch(()=>{});
 }
@@ -1452,6 +1458,7 @@ async function render(){
     else if(tab==='referral')viewReferral();
     else if(tab==='balance')await viewBalance();
   }catch(e){shell('Hunter AI',el('div',{class:'card err'},e.message))}
+  if(flowOn){rDone=Math.max(rDone,n);return dailyCheck()}   // пока грузился раздел, открыли анализ — он и остаётся
   if(rDone>n)return sigView?signalResult(sigView):render();   // этот раздел ответил позже, чем открыли следующий: возвращаем открытый
   rDone=n;
   dailyCheck();
@@ -1694,6 +1701,7 @@ async function signalPrep(pair,sec){
   const bar=el('i',{style:'display:block;height:100%;width:0;background:var(--acc2);border-radius:99px;transition:width .5s linear'});
   const holder=el('div',{});
   shell('Анализ',[tip,el('div',{style:'height:4px;background:#ffffff1a;border-radius:99px;overflow:hidden'},bar),el('div',{class:'ck'},rows.map(r=>r.node)),holder]);
+  prepOn=true;
   let req=null;
   let at=0;
   rows.forEach((r,i)=>{
@@ -1804,14 +1812,15 @@ function signalRated(sg,result,step){
 async function goSignal(){
   if(wfClose)wfClose('home');
   if(sigView){scrollTo({top:0,behavior:'smooth'});return}
+  if(prepOn)return;   // анализ уже идёт на этом экране
   const f=FN();
   if(f&&(f.demo||f.stage!=='trial'))return go('home');
   const nv=root.querySelector('nav.tabs');if(nv)navOn(nv,'home');
-  const n=++rSeq,c=HC.get('/signals/active');
+  const n=++rSeq,fl=flowOn,c=HC.get('/signals/active');
   // Помним свежий ответ с сигналом — открываем сразу; иначе ждём сервер не дольше 0,7 сек, чтобы кнопка не «висела»
   let a=c&&Date.now()-c.t<6e4?hcGet('/signals/active'):null;
   if(!a||!a.signals.length)a=await Promise.race([api('/signals/active').catch(()=>null),new Promise(k=>setTimeout(k,700,null))]);
-  if(rSeq!==n)return;   // уже нажали другой раздел
+  if(rSeq!==n||prepOn||(flowOn&&!fl))return;   // уже нажали другой раздел
   const l=(a&&a.signals)||[],own=l.filter(x=>x.requested_by),sg=(own.length?own:l).slice(-1)[0];
   if(!sg)return go('home');
   tab=shownTab='home';rDone=n;
@@ -1845,8 +1854,8 @@ function syncLang(){
 /** Пока доступ закрыт, раз в 15 секунд спрашиваем статус: регистрация и депозит приходят постбеком, экран обновится сам */
 function watchAccess(){
   timers.push(setInterval(async()=>{
-    if(tab!=='home')return;
-    try{const prev=me.status+'|'+me.access;await refreshMe();if(me.status+'|'+me.access!==prev)render()}catch{}
+    if(tab!=='home'||flowOn)return;
+    try{const prev=me.status+'|'+me.access;await refreshMe();if(me.status+'|'+me.access!==prev&&tab==='home'&&!flowOn)render()}catch{}
   },15000));
 }
 const cfgPocketUrl=()=>'https://pocketoption.com/';
@@ -1884,7 +1893,7 @@ function fdPlat(back){
 /** Окно «Включите демо-счёт» / «Вернитесь на реальный счёт» */
 function fdDemoSheet(back){
   if(!back){try{localStorage.setItem('fd_demo_seen','1')}catch{}}
-  const close=()=>{v.remove();if(tab==='home')render()};
+  const close=()=>{v.remove();if(tab==='home'&&!flowOn)render()};
   const v=el('div',{class:'rv-sheet',role:'dialog','aria-modal':'true',onclick:e=>{if(e.target===v)close()}},
     el('div',{class:'rv-form',style:'display:grid;gap:12px'},
       el('div',{class:'rv-head'},el('h3',{},back?'Вернитесь на реальный счёт':'Включите демо-счёт'),el('button',{class:'rv-x',type:'button','aria-label':'Закрыть',onclick:close},'×')),
@@ -1898,7 +1907,7 @@ let fdDemoSeen=false;try{fdDemoSeen=localStorage.getItem('fd_demo_seen')==='1'}c
 function fdWait(){
   const due=me.funnelDemo&&me.funnelDemo.due?Date.parse(me.funnelDemo.due):0;
   timers.push(setTimeout(async()=>{const was=me.funnelDemo&&me.funnelDemo.stage;await refreshMe().catch(()=>{});
-    if(tab!=='home')return;
+    if(tab!=='home'||flowOn)return;
     if(!me.funnelDemo&&was==='depwait'){toast('Демонстрация завершена');setTimeout(()=>welcomeTeam(true),300)}
     else if(me.funnelDemo&&me.funnelDemo.stage==='trial'&&was==='wait')toast('Регистрация подтверждена');
     render()},Math.max(600,due-Date.now()+400)));
@@ -2122,8 +2131,8 @@ async function viewHome(){
   let sig0=null;
   homeSig().then(x=>{sig0=x}).catch(()=>{});
   timers.push(setInterval(async()=>{
-    if(tab!=='home'||liveSignalOn)return;
-    try{const x=await homeSig();if(sig0!==null&&x!==sig0)render()}catch{}
+    if(tab!=='home'||liveSignalOn||flowOn)return;
+    try{const x=await homeSig();if(sig0!==null&&x!==sig0&&tab==='home'&&!flowOn)render()}catch{}
   },20000));
   items.push(...await pastSignals().catch(()=>[]),teamBlock());
   items.push(el('p',{class:'sm',style:'margin:0;text-align:center'},'Торговля бинарными опционами связана с риском потери капитала. Сигналы не гарантируют результат.'));
@@ -3489,7 +3498,7 @@ async function viewReferral(){
   const ln=root.querySelector('.rf-bal-ln');for(let f=36;ln&&f>16&&ln.scrollWidth>ln.clientWidth;)ln.style.fontSize=--f+'px';
 }
 
-document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&!me.access&&tab==='home'){try{await refreshMe();if(me.access)render()}catch{}}});
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&!me.access&&tab==='home'&&!flowOn){try{await refreshMe();if(me.access&&!flowOn)render()}catch{}}});
 
 (async()=>{
   if(!tg||!tg.initData){root.setAttribute('data-ok','1');if(window.__splashHide)window.__splashHide();root.replaceChildren(el('main',{style:'padding:calc(40px + var(--fs-t,0px)) 16px 40px;text-align:center;display:grid;gap:12px'},el('div',{class:'logo',style:'margin:auto;width:48px;height:48px;font-size:20px'},'H'),el('h2',{style:'font-size:18px'},'Hunter AI'),el('p',{class:'mut'},'Откройте приложение из Telegram, через бота @hunters_aibot.')));return}
