@@ -3935,10 +3935,10 @@ async function ttAccBody(){
           canManage()?el('button',{class:'del-ib',type:'button',title:'Таймер прокси','aria-label':'Таймер прокси',onclick:timerDialog},svgIcon(CLOCKI,17)):null,
           canManage()?el('button',{class:'del-ib',type:'button',title:'Выдать прокси стримеру','aria-label':'Выдать прокси стримеру',onclick:assignDialog},svgIcon(ASSIGNI,17)):null,
           canDelete()?el('button',{class:'del-ib',type:'button',title:'Удалить прокси','aria-label':'Удалить прокси',onclick:async()=>{if(!await askC('Удалить прокси '+r.ip+':'+r.port+'?'))return;try{await api('/tt/proxies/'+r.id,{method:'DELETE'});toast('Удалено');drawProx()}catch(x){toast(x.message)}}},svgIcon(TRASH,17)):null)),
+      prow('Сервер',r.ip||'—','Сервер',async()=>r.ip||''),
+      prow('Порт',String(r.port||'—'),'Порт',async()=>String(r.port||'')),
       prow('Логин',r.login||'—','Логин',async()=>r.login||''),
-      prow('Пароль','••••••••••','Пароль',()=>api('/tt/proxies/'+r.id+'/secret?f=pass').then(x=>x.v)),
-      prow('Айпи',r.ip||'—','Айпи',async()=>r.ip||''),
-      prow('Порт',String(r.port||'—'),'Порт',async()=>String(r.port||'')));
+      prow('Пароль','••••••••••','Пароль',()=>api('/tt/proxies/'+r.id+'/secret?f=pass').then(x=>x.v)));
   };
   let pFlt='all';
   const PFLT=[['all','Все'],['free','Свободные'],['asg','У стримера'],['exp','Не активны']];
